@@ -38,17 +38,21 @@ private actor CaptureWorker {
         var count: UInt32 = 0
         guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return nil }
         let crop = CaptureOCR.crop(around: point, on: CGDisplayBounds(display))
+        return await CaptureOCR.readScreen(in: crop, at: point, detail: detail)
+    }
+}
+
+enum CaptureOCR {
+    static func readScreen(in crop: CGRect, at point: CGPoint, detail: CaptureDetail) async -> Passage? {
         let config = SCScreenshotConfiguration()
         config.showsCursor = false
         config.dynamicRange = .sdr
         guard let output = try? await SCScreenshotManager.captureScreenshot(rect: crop, configuration: config),
               let image = output.sdrImage, !Task.isCancelled else { return nil }
-        let passage = autoreleasepool { CaptureOCR.read(image: image, in: crop, at: point, detail: detail) }
+        let passage = autoreleasepool { read(image: image, in: crop, at: point, detail: detail) }
         return Task.isCancelled ? nil : passage
     }
-}
 
-enum CaptureOCR {
     /// Keep a full line in view even with the pointer at either end. Crop vertically
     /// so that Vision sees only a few lines at the display's native resolution.
     static func crop(around point: CGPoint, on display: CGRect) -> CGRect {

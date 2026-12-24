@@ -35,6 +35,25 @@ struct Preferences: Codable, Equatable {
     var tint = Tint.palette[0]
     var opacity = 0.42
 
+    init() {}
+
+    // Decode fields independently so adding a control in an update, or
+    // removing an old option, preserves the user's other choices.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hover = (try? c.decode(Bool.self, forKey: .hover)) ?? hover
+        delay = (try? c.decode(Double.self, forKey: .delay)) ?? delay
+        shortcut = (try? c.decode(Shortcut.self, forKey: .shortcut)) ?? shortcut
+        providerID = (try? c.decode(String.self, forKey: .providerID)) ?? providerID
+        if SpeechProvider(rawValue: providerID) == nil { providerID = SpeechProvider.kokoro.rawValue }
+        voices = (try? c.decode([String: String].self, forKey: .voices)) ?? voices
+        speed = (try? c.decode(Double.self, forKey: .speed)) ?? speed
+        scope = (try? c.decode(Scope.self, forKey: .scope)) ?? scope
+        style = (try? c.decode(Mark.self, forKey: .style)) ?? style
+        tint = (try? c.decode(Tint.self, forKey: .tint)) ?? tint
+        opacity = (try? c.decode(Double.self, forKey: .opacity)) ?? opacity
+    }
+
     var provider: SpeechProvider {
         get { SpeechProvider(rawValue: providerID) ?? .kokoro }
         set { providerID = newValue.rawValue }

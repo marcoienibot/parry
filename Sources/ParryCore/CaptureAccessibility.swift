@@ -1,7 +1,10 @@
+import AppKit
 import ApplicationServices
 import Foundation
 
 enum CaptureAccessibility {
+    static let protectedContentAttribute = NSAccessibility.Attribute.containsProtectedContent.rawValue
+
     private struct UnavailableElement: Error {}
     enum Result {
         case found(Passage)
@@ -229,7 +232,7 @@ private extension AXUIElement {
     var isProtected: Bool {
         get throws {
             try checkedValue(kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
-                || checkedValue("AXProtectedContent") as? Bool == true
+                || checkedValue(CaptureAccessibility.protectedContentAttribute) as? Bool == true
         }
     }
 

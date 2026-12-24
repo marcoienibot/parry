@@ -5,6 +5,10 @@ import Foundation
 import Testing
 @testable import ParryCore
 
+@Test func captureChecksTheProtectedContentAttributeAdvertisedByAppKit() {
+    #expect(CaptureAccessibility.protectedContentAttribute == "AXContainsProtectedContent")
+}
+
 @Test func captureClipsSoftWrapsAndHardBreaksToTheSelection() {
     // The selection starts partway through one visual line and ends partway through another.
     let text = "one two three\r\nfour"

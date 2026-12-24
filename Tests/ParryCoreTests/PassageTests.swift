@@ -18,6 +18,18 @@ import Testing
     #expect(label.bounds(for: a.range, scope: .word) == line.rect)
 }
 
+@Test func highlightsFallBackToTheMatchingLineWhenOnlySomeWordBoundsAreMissing() {
+    let first = TextBox(range: NSRange(location: 0, length: 3), rect: CGRect(x: 0, y: 0, width: 20, height: 15))
+    let second = TextBox(range: NSRange(location: 4, length: 10), rect: CGRect(x: 0, y: 20, width: 70, height: 15))
+    let last = TextBox(range: NSRange(location: 9, length: 5), rect: CGRect(x: 30, y: 20, width: 40, height: 15))
+    let passage = Passage(text: "one\nbird soars", words: [first, last], lines: [first, second])
+    let missing = NSRange(location: 4, length: 4)
+    #expect(passage.bounds(for: missing, scope: .word) == second.rect)
+    #expect(passage.bounds(for: last.range, scope: .word) == last.rect)
+    #expect(passage.bounds(for: missing, scope: .off) == nil)
+    #expect(passage.bounds(for: NSRange(location: 3, length: 1), scope: .word) == nil)
+}
+
 @Test func dwellFiltersJitterAndDoesNotRepeatTheSameLine() {
     var dwell = Dwell()
     #expect((dwell.moved(to: CGPoint(x: -120, y: 37))) == true)

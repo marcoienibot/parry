@@ -94,3 +94,45 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase() async throws {
     #expect(result == nil)
     #expect(ContinuousClock.now - started < .seconds(5))
 }
+
+@Test func speechSplitsAtNaturalBreaksAndPacesPrefetch() {
+    let source = "Dr. Green arrived. She sat down, opened a book and started to read aloud to her friends."
+    let phrases = SpeechPhrases(source).map(\.text)
+    #expect(phrases.first == "Dr. Green arrived.")
+    #expect(phrases.dropFirst().first == "She sat down,")
+    #expect(phrases.dropFirst(2).first?.count ?? 0 <= 32)
+    #expect(phrases.joined(separator: " ") == source)
+    #expect(SpeechPhrases("Hi. It is good to see you!").map(\.text) == ["Hi. It is good to see you!"])
+}
+
+@Test func speechRetainsOffsetsAcrossHardWrapsAndZeroWidthSpaces() throws {
+    let source = "\u{200B}  Green\r\nparrots fly\nhigh.\n\n\u{200B}Next paragraph."
+    let parts = Array(SpeechPhrases(source))
+    let first = try #require(parts.first)
+    #expect(first.spokenText == "Green  parrots fly high.")
+    #expect(first.range.location == 3)
+    #expect(parts.count == 2)
+    for part in parts {
+        #expect((source as NSString).substring(with: part.range) == part.text)
+    }
+    #expect(parts.flatMap(\.onsets).map { (source as NSString).substring(with: $0.range) } ==
+            ["Green", "parrots", "fly", "high", "Next", "paragraph"])
+}
+
+@Test func speechPrefetchDeliversSuccessOrFailureOnlyAfterPlaybackEnds() {
+    let phrase = SpeechPhrase(text: "Ready", range: NSRange(location: 0, length: 5))
+    var next = SpeechPrefetch<Int>.ready(1, phrase)
+    guard case .waiting = next.take(playing: true),
+          case .ready(1, _) = next.take(playing: false),
+          case .waiting = next.take(playing: false) else {
+        Issue.record("Prefetched audio must be delivered once, after the current phrase.")
+        return
+    }
+    next = .finished(false)
+    guard case .waiting = next.take(playing: true),
+          case .finished(false) = next.take(playing: false),
+          case .waiting = next.take(playing: false) else {
+        Issue.record("A failed prefetch must not interrupt the current phrase.")
+        return
+    }
+}
