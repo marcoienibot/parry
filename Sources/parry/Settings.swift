@@ -177,13 +177,9 @@ struct Settings: View {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
             }
-            if !reader.voices.isEmpty {
-                Picker(L("voice"), selection: Binding(get: { reader.voice }, set: {
-                    reader.preferences.voices[reader.preferences.providerID] = $0
-                })) {
-                    ForEach(reader.voices, id: \.id) { voice in Text(voice.name).tag(voice.id) }
-                }
-            }
+            VoicePicker(voices: reader.voices, selection: Binding(get: { reader.voice }, set: {
+                reader.preferences.voices[reader.preferences.providerID] = $0
+            }))
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
         }
         sample

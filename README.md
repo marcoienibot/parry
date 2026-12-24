@@ -41,7 +41,7 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 
 ## Make it yours
 
-**Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
+**Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
 
 **Highlight** follows one word or the current line. Choose a fill, outline or underline and adjust its color and opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
 
