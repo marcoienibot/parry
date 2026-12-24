@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import ParryCore
 import Testing
 @testable import parry
@@ -39,7 +39,7 @@ import Testing
     var dwell = Dwell()
     let selected = Passage(text: "selected text", isSelection: true)
     #expect((dwell.remember(selected)) == true)
-    dwell.scrolled()
+    dwell.resetPosition()
     #expect((dwell.remember(selected)) == false)
 }
 
@@ -51,4 +51,43 @@ import Testing
     #expect(preferences.voices["kokoro"] == "35")
     #expect(preferences.style == .fill)
     #expect(preferences.opacity == Preferences().opacity)
+}
+
+@Test func shortcutSelectionOutlivesTheMenuAndHoverChanges() {
+    var dwell = Dwell()
+    let selection = Passage(text: "read only this", isSelection: true)
+    #expect((dwell.remember(selection, trigger: .shortcut)) == true)
+    dwell.resetPosition()
+    #expect((dwell.remember(selection, trigger: .hover)) == false)
+    #expect((dwell.remember(selection, trigger: .shortcut)) == true)
+    #expect((dwell.remember(selection, trigger: .hover)) == false)
+}
+
+@Test @MainActor func pointerChangesCancelPendingShortcutReads() async {
+    _ = NSApplication.shared
+    let reader = Reader()
+    for event in [NSEvent.EventType.leftMouseDown, .scrollWheel] {
+        reader.lookup(for: .shortcut) { nil }
+        #expect(reader.active == .shortcut)
+        reader.pointerInteraction(event)
+        #expect(reader.active == nil)
+        await Task.yield()
+        #expect(reader.feedback == nil)
+    }
+}
+
+@Test @MainActor func shortcutTakesPriorityOverHoverButCancelsItsOwnLookup() {
+    _ = NSApplication.shared
+    let reader = Reader()
+    var requestedAccess = false
+    reader.showPermissions = { requestedAccess = true }
+    reader.lookup(for: .shortcut) { nil }
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == nil)
+    #expect(reader.feedback == nil)
+    reader.lookup(for: .hover) { nil }
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == nil)
+    #expect(reader.feedback == L("empty"))
+    #expect(!requestedAccess)
 }

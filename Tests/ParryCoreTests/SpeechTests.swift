@@ -102,14 +102,27 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase() async throws {
     #expect(phrases.dropFirst().first == "She sat down,")
     #expect(phrases.dropFirst(2).first?.count ?? 0 <= 32)
     #expect(phrases.joined(separator: " ") == source)
+    let titleAtLimit = "The final speaker this week is Dr. Green from London."
+    #expect(SpeechPhrases(titleAtLimit).contains { $0.text.contains("Dr. Green") })
     #expect(SpeechPhrases("Hi. It is good to see you!").map(\.text) == ["Hi. It is good to see you!"])
+}
+
+@Test func speechKeepsWordsIntactOutsideThePreferredBreakWindow() {
+    for source in ["He paid up. $1,250,000 was raised today.",
+                   "See https://github.com/marcoieni/parry for details.",
+                   String(repeating: "a", count: 48) + " after the long token."] {
+        #expect(SpeechPhrases(source).map(\.text).joined(separator: " ") == source)
+    }
+    let unbroken = String(repeating: "x", count: 160)
+    #expect(SpeechPhrases(unbroken).allSatisfy { $0.text.count <= 52 })
+    #expect(SpeechPhrases("नमस्ते। यह तोता है।").map(\.text) == ["नमस्ते।", "यह तोता है।"])
 }
 
 @Test func speechRetainsOffsetsAcrossHardWrapsAndZeroWidthSpaces() throws {
     let source = "\u{200B}  Green\r\nparrots fly\nhigh.\n\n\u{200B}Next paragraph."
     let parts = Array(SpeechPhrases(source))
     let first = try #require(parts.first)
-    #expect(first.spokenText == "Green  parrots fly high.")
+    #expect(first.spokenText == "Green parrots fly high.")
     #expect(first.range.location == 3)
     #expect(parts.count == 2)
     for part in parts {

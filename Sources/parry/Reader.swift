@@ -42,7 +42,7 @@ struct Dwell {
         return true
     }
 
-    mutating func scrolled() {
+    mutating func resetPosition() {
         anchor = nil
         lastLine = nil
     }
@@ -50,11 +50,11 @@ struct Dwell {
     /// Selections have priority regardless of the pointer's position. Keep a
     /// fingerprint only, so a long selection isn't held after reading ends.
     @discardableResult
-    mutating func remember(_ passage: Passage) -> Bool {
+    mutating func remember(_ passage: Passage, trigger: Trigger = .hover) -> Bool {
         lastLine = passage.isSelection ? nil : passage.lines.first?.rect
         let key = passage.isSelection ? passage.text.hashValue : nil
         defer { lastSelection = key }
-        return key == nil || key != lastSelection
+        return trigger == .shortcut || key == nil || key != lastSelection
     }
 }
 
@@ -182,7 +182,7 @@ struct Dwell {
     private func configureHover() {
         if let movementMonitor { NSEvent.removeMonitor(movementMonitor) }
         movementMonitor = nil
-        resetHover()
+        resetHover(keepingSelection: true)
         if active == .hover { stop() }
         updateInteractionMonitors()
         guard preferences.hover else { return }
@@ -207,20 +207,17 @@ struct Dwell {
         let local = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
             // The Settings button must see the active session on mouse-up
             // so that clicking Stop doesn't start another preview.
-            self?.pointerInteraction(event.type, insideSettings: true)
+            self?.pointerInteraction(event.type, local: true)
             return event
         }
         interactionMonitors = [external, local].compactMap { $0 }
     }
 
-    private func pointerInteraction(_ event: NSEvent.EventType, insideSettings: Bool = false) {
-        if event == .scrollWheel {
-            pendingHover?.cancel()
-            dwell.scrolled()
-        } else {
-            resetHover()
-        }
-        if active == .hover && !(insideSettings && event == .leftMouseDown) { stop() }
+    func pointerInteraction(_ event: NSEvent.EventType, local: Bool = false) {
+        // Scrolling and interacting with our own menu leave the app's selection intact.
+        resetHover(keepingSelection: local || event == .scrollWheel)
+        cancelLookup()
+        if active == .hover && !(local && event == .leftMouseDown) { stop() }
         invalidateGeometry()
     }
 
@@ -239,10 +236,20 @@ struct Dwell {
         }
     }
 
-    func resetHover() {
+    func resetHover(keepingSelection: Bool = false) {
         pendingHover?.cancel()
         pendingHover = nil
-        dwell = Dwell()
+        if keepingSelection { dwell.resetPosition() }
+        else { dwell = Dwell() }
+    }
+
+    /// The pointer or document moved. Discard outstanding work without
+    /// interrupting speech that was already playing during a lookup.
+    private func cancelLookup() {
+        guard let pendingRead else { return }
+        pendingRead.cancel()
+        self.pendingRead = nil
+        if !playing { active = nil; onStatusChange?() }
     }
 
     func sampleMoved(to point: CGPoint) {
@@ -254,13 +261,7 @@ struct Dwell {
         guard !recording, active == nil || active == .hover, NSEvent.pressedMouseButtons == 0,
               dwell.moved(to: point) else { return }
         pendingHover?.cancel()
-        if pendingRead != nil {
-            // Moving away invalidates this lookup, not the speech that was
-            // already playing while we checked for a new selection.
-            pendingRead?.cancel()
-            pendingRead = nil
-            if !playing { active = nil; onStatusChange?() }
-        }
+        cancelLookup()
         let delay = preferences.delay
         pendingHover = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
@@ -278,7 +279,8 @@ struct Dwell {
     }
 
     func toggle(at point: CGPoint? = nil, local: Bool = false) {
-        if active != nil { stop(); return }
+        // A pending hover lookup must yield to a deliberate shortcut.
+        if playing || active == .shortcut { stop(); return }
         guard let point = point ?? CGEvent(source: nil)?.location else { return }
         read(at: point, trigger: .shortcut, local: local)
     }
@@ -289,25 +291,34 @@ struct Dwell {
         let detail = preferences.scope.captureDetail
         if local || NSApp.isActive {
             if let passage = sampleView?.passage(at: point, detail: detail) {
-                if trigger != .hover || dwell.remember(passage) { play(passage, trigger: trigger) }
-                return
+                if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger) }
+            } else if trigger == .shortcut {
+                feedback = L("empty")
+                onStatusChange?()
             }
-            if trigger == .hover { return }
+            return
         }
         refreshPermissions()
         guard access else {
             if trigger == .shortcut { feedback = L("missing"); showPermissions?() }
             return
         }
+        lookup(for: trigger) { [capture, screen] in
+            await capture.read(at: point, allowOCR: screen, detail: detail)
+        }
+    }
+
+    func lookup(for trigger: Trigger, fetch: @escaping () async -> Passage?) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
         if active == nil { active = trigger; onStatusChange?() }
-        pendingRead = Task { [weak self, capture, screen] in
-            let passage = await capture.read(at: point, allowOCR: screen, detail: detail)
+        pendingRead = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let passage = await fetch()
             guard !Task.isCancelled, let self else { return }
             self.pendingRead = nil
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front, let passage,
-                  trigger != .hover || self.dwell.remember(passage) else {
+                  self.dwell.remember(passage, trigger: trigger) else {
                 if trigger == .shortcut { self.feedback = L("empty") }
                 if !self.playing { self.active = nil; self.onStatusChange?() }
                 return

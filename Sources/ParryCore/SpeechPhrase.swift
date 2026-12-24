@@ -6,7 +6,7 @@ struct SpeechPhrase {
 
     /// Flatten hard wraps only for synthesis. Highlight offsets stay relative
     /// to the original text, including both UTF-16 units of a CRLF.
-    var spokenText: String { text.components(separatedBy: .newlines).joined(separator: " ") }
+    var spokenText: String { String(text.map { $0.isNewline ? " " : $0 }) }
 
     /// The model emits an unaligned waveform. Estimate onsets using word length
     /// and punctuation, resetting the clock at each actual phrase boundary.
@@ -74,6 +74,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         var word: String.Index?
         var length = 0
         var lineBreak = false
+        var afterTitle = false
         while end < remaining.endIndex {
             let current = remaining[end]
             end = remaining.index(after: end)
@@ -81,22 +82,27 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             if isSpace(current) {
                 if current.isNewline && lineBreak { return end }
                 lineBreak = lineBreak || current.isNewline
-                if length <= budget { word = end }
+                if !afterTitle && (word == nil || (budget / 3...budget).contains(length)) { word = end }
             } else {
                 lineBreak = false
-                if "。！？".contains(current) { return end }
+                afterTitle = false
+                if "。！？।".contains(current) { return end }
                 let atSpace = end == remaining.endIndex || isSpace(remaining[end])
                 if atSpace && ".!?".contains(current) {
                     let token = remaining[..<end].split(whereSeparator: isSpace).last?.lowercased() ?? ""
-                    let title = ["dr.", "mr.", "mrs.", "ms.", "prof.", "e.g.", "i.e."].contains(token)
-                    if !title && (length >= 10 || end == remaining.endIndex || remaining[end].isNewline) { return end }
+                    afterTitle = ["dr.", "mr.", "mrs.", "ms.", "prof.", "e.g.", "i.e."].contains(token)
+                    if !afterTitle && (length >= 10 || end == remaining.endIndex || remaining[end].isNewline) { return end }
                 }
                 if length >= budget / 3 && ("，；—".contains(current) || (atSpace && ",;:".contains(current))) {
                     clause = end
                 }
             }
             // Look a few characters past the target for a natural ending.
-            if length >= budget + 8 && end != remaining.endIndex { return clause ?? word ?? end }
+            if length >= budget + 8 && end != remaining.endIndex {
+                if let pause = clause ?? word { return pause }
+                // Allow a long token to finish, but bound unbroken input.
+                if length >= 52 { return end }
+            }
         }
         return end
     }
