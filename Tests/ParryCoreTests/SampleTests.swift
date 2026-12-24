@@ -38,3 +38,43 @@ import Testing
     #expect(hovered.words[1].rect.contains(point))
     #expect(sample.passage(at: .zero, detail: .words) == nil)
 }
+
+@Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
+    _ = NSApplication.shared
+    let frame = CGRect(x: 150, y: 200, width: 650, height: 110)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    let sample = SampleText(frame: CGRect(origin: .zero, size: frame.size))
+    sample.update("The parrot is green.", preferences: Preferences(), range: nil, externalMarker: true)
+    window.contentView = sample
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let reader = Reader()
+    let original = reader.preferences
+    defer { reader.stop(); reader.preferences = original }
+    reader.sampleView = sample
+    reader.preferences.delay = 0.3
+    reader.preferences.hover = true
+    let rect = sample.accessibilityFrame(for: NSRange(location: 4, length: 6))
+    let screen = try #require(NSScreen.screens.first)
+    let point = CGPoint(x: rect.midX, y: screen.frame.height - rect.midY)
+    var starts = [Trigger]()
+    reader.onStatusChange = { [weak reader] in
+        if let trigger = reader?.active { starts.append(trigger) }
+    }
+    reader.sampleMoved(to: point)
+    reader.resetHover()
+    try await Task.sleep(for: .milliseconds(360))
+    #expect(starts.isEmpty)
+    reader.sampleMoved(to: point)
+    try await Task.sleep(for: .milliseconds(410))
+    #expect(starts == [.hover])
+    reader.stop()
+    #expect(reader.active == nil)
+    reader.toggle(at: point, local: true)
+    #expect(reader.active == .shortcut)
+    reader.toggle(at: point, local: true)
+    #expect(reader.active == nil)
+    #expect(starts == [.hover, .shortcut])
+}

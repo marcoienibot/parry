@@ -5,7 +5,12 @@ import SwiftUI
 extension Passage {
     func bounds(for range: NSRange, scope: Scope) -> CGRect? {
         guard scope != .off, range.location != NSNotFound else { return nil }
-        let boxes = scope == .word && !words.isEmpty ? words : lines
+        // A host can provide precise bounds for only some of the words.
+        if scope == .word, let word = bounds(for: range, in: words) { return word }
+        return bounds(for: range, in: lines)
+    }
+
+    private func bounds(for range: NSRange, in boxes: [TextBox]) -> CGRect? {
         // Text boxes are sorted by UTF-16 offset, even in a right-to-left script.
         var lower = 0, upper = boxes.count
         while lower < upper {

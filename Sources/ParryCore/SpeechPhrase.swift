@@ -4,6 +4,10 @@ struct SpeechPhrase {
     let text: String
     let range: NSRange
 
+    /// Flatten hard wraps only for synthesis. Highlight offsets stay relative
+    /// to the original text, including both UTF-16 units of a CRLF.
+    var spokenText: String { text.components(separatedBy: .newlines).joined(separator: " ") }
+
     /// The model emits an unaligned waveform. Estimate onsets using word length
     /// and punctuation, resetting the clock at each actual phrase boundary.
     var onsets: [(range: NSRange, fraction: Double)] {
@@ -28,51 +32,71 @@ struct SpeechPhrase {
 struct SpeechPhrases: Sequence, IteratorProtocol {
     private var remaining: Substring
     private var offset = 0
-    private var first = true
+    private var budget = 36
 
     init(_ text: String = "") { remaining = text[...] }
 
     mutating func next() -> SpeechPhrase? {
         while let initial = remaining.first {
-            if initial.isWhitespace {
+            if isSpace(initial) {
                 offset += remaining.removeFirst().utf16.count
                 continue
             }
-            let start = remaining.startIndex
             let end = boundary()
-            let piece = remaining[start..<end]
-            let text = String(piece).trimmingCharacters(in: .whitespacesAndNewlines)
-            let range = NSRange(location: offset, length: text.utf16.count)
-            remaining = remaining[end...]
+            var piece = remaining[..<end]
+            let start = offset
             offset += piece.utf16.count
+            remaining = remaining[end...]
+            while let last = piece.last, isSpace(last) { piece.removeLast() }
+            let text = String(piece)
             if text.rangeOfCharacter(from: .alphanumerics) != nil {
-                first = false
-                return SpeechPhrase(text: text, range: range)
+                // Inference for the next phrase overlaps this one's playback. Avoid
+                // following a short phrase with a disproportionately expensive one.
+                budget = Swift.min(40, Swift.max(24, text.reduce(0) { $0 + cost($1) } + 6))
+                return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count))
             }
         }
         return nil
     }
 
+    private func isSpace(_ character: Character) -> Bool {
+        character.isWhitespace || character == "\u{200B}"
+    }
+
+    // Digits and Han characters can expand to several phonemes each.
+    private func cost(_ character: Character) -> Int {
+        character.isNumber || character.unicodeScalars.first?.properties.isIdeographic == true ? 3 : 1
+    }
+
     private func boundary() -> String.Index {
-        let limit = first ? 32 : 52
         var end = remaining.startIndex
-        var lastBreak: String.Index?
-        var cost = 0
+        var clause: String.Index?
+        var word: String.Index?
+        var length = 0
+        var lineBreak = false
         while end < remaining.endIndex {
             let current = remaining[end]
             end = remaining.index(after: end)
-            // Digits and Han characters can expand to many more phonemes than letters.
-            cost += current.isNumber || current.unicodeScalars.first?.properties.isIdeographic == true ? 3 : 1
-            if current.isWhitespace && cost >= limit / 3 { lastBreak = end }
-            if current.isNewline || "。！？".contains(current) ||
-                (".!?;".contains(current) && (end == remaining.endIndex || remaining[end].isWhitespace)) ||
-                (cost >= 22 && ",，:".contains(current)) { return end }
-            if cost >= limit && end != remaining.endIndex {
-                // Keep a short final word attached to the rest of the sentence.
-                if first && remaining[end...].prefix(11).count <= 10 { continue }
-                if remaining[end].isWhitespace { return end }
-                return lastBreak ?? end
+            length += cost(current)
+            if isSpace(current) {
+                if current.isNewline && lineBreak { return end }
+                lineBreak = lineBreak || current.isNewline
+                if length <= budget { word = end }
+            } else {
+                lineBreak = false
+                if "。！？".contains(current) { return end }
+                let atSpace = end == remaining.endIndex || isSpace(remaining[end])
+                if atSpace && ".!?".contains(current) {
+                    let token = remaining[..<end].split(whereSeparator: isSpace).last?.lowercased() ?? ""
+                    let title = ["dr.", "mr.", "mrs.", "ms.", "prof.", "e.g.", "i.e."].contains(token)
+                    if !title && (length >= 10 || end == remaining.endIndex || remaining[end].isNewline) { return end }
+                }
+                if length >= budget / 3 && ("，；—".contains(current) || (atSpace && ",;:".contains(current))) {
+                    clause = end
+                }
             }
+            // Look a few characters past the target for a natural ending.
+            if length >= budget + 8 && end != remaining.endIndex { return clause ?? word ?? end }
         }
         return end
     }

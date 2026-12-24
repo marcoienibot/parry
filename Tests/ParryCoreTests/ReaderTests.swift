@@ -34,3 +34,21 @@ import Testing
     #expect(previewRangeInSample(NSRange(location: 6, length: 8), selection: selected) == nil)
     #expect(previewRangeInSample(NSRange(location: NSNotFound, length: 0), selection: selected) == nil)
 }
+
+@Test func scrollingPreservesTheCurrentSelectionFingerprint() {
+    var dwell = Dwell()
+    let selected = Passage(text: "selected text", isSelection: true)
+    #expect((dwell.remember(selected)) == true)
+    dwell.scrolled()
+    #expect((dwell.remember(selected)) == false)
+}
+
+@Test func partialPreferencesKeepUnrelatedSettings() throws {
+    let saved = Data(#"{"hover":true,"speed":1.3,"style":"oldStyle","voices":{"kokoro":"35"}}"#.utf8)
+    let preferences = try JSONDecoder().decode(Preferences.self, from: saved)
+    #expect(preferences.hover)
+    #expect(preferences.speed == 1.3)
+    #expect(preferences.voices["kokoro"] == "35")
+    #expect(preferences.style == .fill)
+    #expect(preferences.opacity == Preferences().opacity)
+}

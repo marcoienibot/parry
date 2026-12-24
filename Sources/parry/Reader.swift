@@ -42,6 +42,11 @@ struct Dwell {
         return true
     }
 
+    mutating func scrolled() {
+        anchor = nil
+        lastLine = nil
+    }
+
     /// Selections have priority regardless of the pointer's position. Keep a
     /// fingerprint only, so a long selection isn't held after reading ends.
     @discardableResult
@@ -85,6 +90,7 @@ struct Dwell {
     private let capture = TextCapture()
     private let highlight = Highlight()
     private var keyMonitor: Any?
+    private var localShortcut: Any?
     private var movementMonitor: Any?
     private var interactionMonitors: [Any] = []
     private var positionValid = true
@@ -101,6 +107,14 @@ struct Dwell {
     func start() {
         hotKey.action = { [weak self] in self?.toggle() }
         if !hotKey.register(preferences.shortcut) { shortcutError = L("taken") }
+        // App-directed key events can arrive without going through the
+        // system hot-key dispatcher. Handle them only inside our own window.
+        localShortcut = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, !self.recording, self.shortcutError == nil,
+                  Shortcut(event: event) == self.preferences.shortcut else { return event }
+            if !event.isARepeat { self.toggle(local: true) }
+            return nil
+        }
         configureHover()
         refreshVoices()
     }
@@ -110,8 +124,11 @@ struct Dwell {
     }
 
     func refreshPermissions() {
-        access = AXIsProcessTrusted()
-        screen = CGPreflightScreenCaptureAccess()
+        let trusted = AXIsProcessTrusted()
+        let captureAllowed = CGPreflightScreenCaptureAccess()
+        if access != trusted { access = trusted }
+        if screen != captureAllowed { screen = captureAllowed }
+        if access && feedback == L("missing") { feedback = nil }
     }
 
     func request(_ accessibility: Bool) {
@@ -184,20 +201,39 @@ struct Dwell {
         }
         guard interactionMonitors.isEmpty else { return }
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
-        let external = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            self?.pointerInteraction()
+        let external = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.pointerInteraction(event.type)
         }
         let local = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            self?.pointerInteraction()
+            // The Settings button must see the active session on mouse-up
+            // so that clicking Stop doesn't start another preview.
+            self?.pointerInteraction(event.type, insideSettings: true)
             return event
         }
         interactionMonitors = [external, local].compactMap { $0 }
     }
 
-    private func pointerInteraction() {
+    private func pointerInteraction(_ event: NSEvent.EventType, insideSettings: Bool = false) {
+        if event == .scrollWheel {
+            pendingHover?.cancel()
+            dwell.scrolled()
+        } else {
+            resetHover()
+        }
+        if active == .hover && !(insideSettings && event == .leftMouseDown) { stop() }
+        invalidateGeometry()
+    }
+
+    func changedApp() {
         resetHover()
-        if active == .hover { stop() }
-        if active == .shortcut && positionValid {
+        if active == .hover || pendingRead != nil { stop() }
+        // A shortcut starts explicit playback. Keep listening while working
+        // in another app, without drawing over the newly active window.
+        invalidateGeometry()
+    }
+
+    private func invalidateGeometry() {
+        if (active == .shortcut || active == .hover) && positionValid {
             positionValid = false
             highlight.hide()
         }
@@ -209,8 +245,8 @@ struct Dwell {
         dwell = Dwell()
     }
 
-    func sampleMoved() {
-        guard preferences.hover, let point = CGEvent(source: nil)?.location else { return }
+    func sampleMoved(to point: CGPoint) {
+        guard preferences.hover else { return }
         moved(to: point, sample: true)
     }
 
@@ -229,23 +265,29 @@ struct Dwell {
         pendingHover = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             guard let self, !Task.isCancelled, !self.recording, self.active == nil || self.active == .hover,
-                  let now = CGEvent(source: nil)?.location, hypot(point.x - now.x, point.y - now.y) < 6,
-                  NSEvent.pressedMouseButtons == 0, NSApp.isActive == sample else { return }
-            self.read(at: now, trigger: .hover)
+                  NSEvent.pressedMouseButtons == 0 else { return }
+            // The sample's tracking area cancels this task on exit. Elsewhere,
+            // check that the pointer is still where the external event was.
+            if sample {
+                self.read(at: point, trigger: .hover, local: true)
+            } else if !NSApp.isActive, let now = CGEvent(source: nil)?.location,
+                      hypot(point.x - now.x, point.y - now.y) < 6 {
+                self.read(at: now, trigger: .hover)
+            }
         }
     }
 
-    func toggle(at point: CGPoint? = nil) {
+    func toggle(at point: CGPoint? = nil, local: Bool = false) {
         if active != nil { stop(); return }
         guard let point = point ?? CGEvent(source: nil)?.location else { return }
-        read(at: point, trigger: .shortcut)
+        read(at: point, trigger: .shortcut, local: local)
     }
 
-    private func read(at point: CGPoint, trigger: Trigger) {
+    private func read(at point: CGPoint, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
         positionValid = true
         let detail = preferences.scope.captureDetail
-        if NSApp.isActive {
+        if local || NSApp.isActive {
             if let passage = sampleView?.passage(at: point, detail: detail) {
                 if trigger != .hover || dwell.remember(passage) { play(passage, trigger: trigger) }
                 return

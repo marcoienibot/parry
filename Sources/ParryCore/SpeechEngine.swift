@@ -1,6 +1,20 @@
 import AVFoundation
 import Foundation
 
+/// Rendering a later phrase may finish, or fail, before the current audio ends.
+/// Hold either outcome until the playback delegate asks for it.
+enum SpeechPrefetch<Audio> {
+    case waiting
+    case ready(Audio, SpeechPhrase)
+    case finished(Bool)
+
+    mutating func take(playing: Bool) -> Self {
+        guard !playing else { return .waiting }
+        defer { self = .waiting }
+        return self
+    }
+}
+
 @MainActor
 public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     private lazy var synthesizer: AVSpeechSynthesizer = {
@@ -16,7 +30,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var session = UUID()
     private var job: SpeechJob?
     private var phrases = SpeechPhrases()
-    private var next: (AVAudioPlayer, SpeechPhrase)?
+    private var next: SpeechPrefetch<AVAudioPlayer> = .waiting
     private var player: AVAudioPlayer?
     private var highlight: Task<Void, Never>?
     private var speaker = SpeechVoice.kokoro[0]
@@ -46,7 +60,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         highlight = nil
         player?.stop()
         player = nil
-        next = nil
+        next = .waiting
         phrases = SpeechPhrases()
     }
 
@@ -83,27 +97,31 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     // Prepare at most one phrase ahead while the current one plays.
     private func prefetch() {
         guard let phrase = phrases.next() else {
-            if player == nil { finish(false) }
+            next = .finished(player != nil)
+            playNext()
             return
         }
-        job = worker.render(phrase.text, voice: speaker, speed: rate) { [weak self, session] data in
+        job = worker.render(phrase.spokenText, voice: speaker, speed: rate) { [weak self, session] data in
             guard let self, self.session == session else { return }
             self.job = nil
-            guard let data, let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else {
-                self.finish(false)
-                return
+            if let data, let audio = try? AVAudioPlayer(data: data), audio.prepareToPlay() {
+                self.next = .ready(audio, phrase)
+            } else {
+                self.next = .finished(false)
             }
-            self.next = (player, phrase)
-            if self.player == nil { self.playNext() }
+            self.playNext()
         }
     }
 
     private func playNext() {
-        guard let (audio, phrase) = next else {
-            if job == nil { finish(true) }
-            return
+        switch next.take(playing: player != nil) {
+        case .waiting: return
+        case .finished(let success): finish(success)
+        case .ready(let audio, let phrase): play(audio, phrase: phrase)
         }
-        next = nil
+    }
+
+    private func play(_ audio: AVAudioPlayer, phrase: SpeechPhrase) {
         player = audio
         audio.delegate = self
         guard audio.play() else { finish(false); return }

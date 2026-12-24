@@ -1,0 +1,33 @@
+import AppKit
+import Carbon.HIToolbox
+import Testing
+@testable import parry
+
+/// Test directly against the test process's Carbon application target. No
+/// keyboard input is posted to other applications on the test machine.
+@Test @MainActor func hotKeyHandlesOnlyItsOwnApplicationEvent() throws {
+    _ = NSApplication.shared
+    let key = HotKey()
+    let binding = Shortcut(code: UInt32(kVK_ANSI_9), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
+    var calls = 0
+    key.action = { calls += 1 }
+    try #require(key.register(binding))
+    defer { key.unregister() }
+    func deliver(_ signature: UInt32) throws {
+        var event: EventRef?
+        try #require(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+                                 0, EventAttributes(kEventAttributeNone), &event) == noErr)
+        guard let event else { Issue.record("Missing event"); return }
+        defer { ReleaseEvent(event) }
+        var id = EventHotKeyID(signature: signature, id: 1)
+        try #require(SetEventParameter(event, EventParamName(kEventParamDirectObject),
+                                      EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id) == noErr)
+        SendEventToEventTarget(event, GetApplicationEventTarget())
+    }
+    try deliver(0x00000000)
+    #expect(calls == 0)
+    try deliver(0x50525259)
+    #expect(calls == 1)
+    key.unregister()
+    #expect(key.register(binding))
+}

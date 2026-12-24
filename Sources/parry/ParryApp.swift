@@ -46,8 +46,7 @@ import SwiftUI
     }
 
     @objc private func changedApp() {
-        reader.resetHover()
-        if reader.active != .preview { reader.stop() }
+        reader.changedApp()
     }
 
     private func updateStatus() {
@@ -63,10 +62,9 @@ import SwiftUI
             entry.target = self
             return entry
         }
-        if let message = reader.feedback, reader.active == nil {
-            _ = add(message, nil)
-            menu.addItem(.separator())
-        }
+        let status = reader.active == nil ? (reader.feedback ?? L("ready")) : L("reading")
+        _ = add("parry · " + status, nil)
+        menu.addItem(.separator())
         let title = reader.active == nil ? L("readNow") + "    " + reader.preferences.shortcut.description : L("stop")
         _ = add(title, #selector(toggle))
         add(L("hover"), #selector(toggleHover)).state = reader.preferences.hover ? .on : .off
@@ -121,6 +119,7 @@ import SwiftUI
         if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.close() }
         if NSApp.isActive { previousApp?.activate() }
         previousApp = nil
+        settings = nil
     }
     func applicationWillTerminate(_ notification: Notification) { reader.stop() }
 }

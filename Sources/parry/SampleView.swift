@@ -33,12 +33,20 @@ final class SampleText: NSTextView {
     private var target: NSRange?
     private var follow = Scope.word
 
-    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); reader?.sampleMoved() }
-    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); reader?.sampleMoved() }
+    private func track(_ event: NSEvent) {
+        guard let window, let height = NSScreen.screens.first?.frame.height else { return }
+        let p = window.convertPoint(toScreen: event.locationInWindow)
+        reader?.sampleMoved(to: CGPoint(x: p.x, y: height - p.y))
+    }
+
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); track(event) }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); track(event) }
     override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); reader?.resetHover() }
     override func mouseDown(with event: NSEvent) {
         reader?.resetHover()
         super.mouseDown(with: event)
+        if let up = NSApp.currentEvent, up.type == .leftMouseUp,
+           bounds.contains(convert(up.locationInWindow, from: nil)) { track(up) }
     }
 
     func update(_ text: String, preferences: Preferences, range: NSRange?, externalMarker: Bool) {
