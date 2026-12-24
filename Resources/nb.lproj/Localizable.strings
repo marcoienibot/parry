@@ -9,7 +9,7 @@
 "settings" = "Innstillinger…";
 "quit" = "Avslutt parry";
 "hover" = "Les opp ved peking";
-"hoverHelp" = "Hold pekeren i ro over en linje for å få den lest opp.";
+"hoverHelp" = "Hold pekeren i ro over linjen der du vil at opplesingen skal starte.";
 "delay" = "Ventetid før opplesing";
 "shortcut" = "Tastatursnarvei";
 "shortcutHelp" = "Trykk én gang for å lese opp og en gang til for å stoppe. Markert tekst har forrang.";
@@ -35,7 +35,7 @@
 "color" = "Farge";
 "opacity" = "Dekkevne";
 "access" = "Tilgjengelighet";
-"accessHelp" = "La parry lese opp markert tekst og linjen under pekeren.";
+"accessHelp" = "La parry lese opp markert tekst eller starte fra linjen under pekeren.";
 "screen" = "Skjermopptak";
 "screenHelp" = "Valgfritt. Gjenkjenner tekst i bilder og i apper som ikke gir tilgang til teksten. Bildene blir på denne Macen.";
 "allow" = "Tillat…";

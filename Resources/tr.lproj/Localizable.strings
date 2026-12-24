@@ -9,7 +9,7 @@
 "settings" = "Ayarlar…";
 "quit" = "parry’den çık";
 "hover" = "İşaretçiyi üzerinde tutunca oku";
-"hoverHelp" = "Bir satırı dinlemek için işaretçiyi satırın üzerinde sabit tutun.";
+"hoverHelp" = "İşaretçiyi okumanın başlamasını istediğiniz satırın üzerinde sabit tutun.";
 "delay" = "Bekleme süresi";
 "shortcut" = "Klavye kestirmesi";
 "shortcutHelp" = "Okumak için bir kez, durdurmak için tekrar basın. Seçili metne öncelik verilir.";
@@ -35,7 +35,7 @@
 "color" = "Renk";
 "opacity" = "Opaklık";
 "access" = "Erişilebilirlik";
-"accessHelp" = "parry’nin seçili metni ve işaretçinin altındaki satırı okumasına izin verin.";
+"accessHelp" = "parry’nin seçili metni okumasına veya işaretçinin altındaki satırdan okumaya başlamasına izin verin.";
 "screen" = "Ekran kaydı";
 "screenHelp" = "İsteğe bağlıdır. Görüntülerdeki ve metne erişim sağlamayan uygulamalardaki yazıları tanır. Görüntüler bu Mac’te kalır.";
 "allow" = "İzin ver…";

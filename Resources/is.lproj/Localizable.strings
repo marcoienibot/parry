@@ -9,7 +9,7 @@
 "settings" = "Stillingar…";
 "quit" = "Hætta í parry";
 "hover" = "Lesa þegar bendillinn staldrar við";
-"hoverHelp" = "Haltu bendlinum kyrrum yfir línu til að heyra hana.";
+"hoverHelp" = "Haltu bendlinum kyrrum yfir línunni þar sem lesturinn á að hefjast.";
 "delay" = "Biðtími fyrir lestur";
 "shortcut" = "Flýtilykill";
 "shortcutHelp" = "Ýttu einu sinni til að lesa og aftur til að stöðva. Valinn texti hefur forgang.";
@@ -35,7 +35,7 @@
 "color" = "Litur";
 "opacity" = "Ógagnsæi";
 "access" = "Aðgengi";
-"accessHelp" = "Leyfðu parry að lesa valinn texta og línuna undir bendlinum.";
+"accessHelp" = "Leyfðu parry að lesa valinn texta eða hefja lestur frá línunni undir bendlinum.";
 "screen" = "Skjáupptaka";
 "screenHelp" = "Valfrjálst. Greinir texta í myndum og forritum sem deila ekki texta. Myndir fara ekki af þessari Mac-tölvu.";
 "allow" = "Leyfa…";

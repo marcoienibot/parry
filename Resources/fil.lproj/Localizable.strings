@@ -9,7 +9,7 @@
 "settings" = "Mga setting…";
 "quit" = "Isara ang parry";
 "hover" = "Basahin kapag itinapat ang pointer";
-"hoverHelp" = "Panatilihing nakatapat ang pointer sa isang linya para marinig ito.";
+"hoverHelp" = "Panatilihing nakatapat ang pointer sa linyang gusto mong simulang basahin.";
 "delay" = "Tagal ng paghihintay";
 "shortcut" = "Keyboard shortcut";
 "shortcutHelp" = "Pindutin nang isang beses para magbasa at muli para huminto. Uunahin ang napiling teksto.";
@@ -35,7 +35,7 @@
 "color" = "Kulay";
 "opacity" = "Opasidad";
 "access" = "Accessibility";
-"accessHelp" = "Payagan ang parry na basahin ang napiling teksto at ang linya sa ilalim ng pointer.";
+"accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magsimulang magbasa sa linya sa ilalim ng pointer.";
 "screen" = "Pagre-record ng screen";
 "screenHelp" = "Opsyonal. Kinikilala ang teksto sa mga larawan at app na hindi nagbibigay ng access sa teksto. Mananatili ang mga larawan sa Mac na ito.";
 "allow" = "Payagan…";

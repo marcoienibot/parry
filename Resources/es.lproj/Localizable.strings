@@ -9,7 +9,7 @@
 "settings" = "Ajustes…";
 "quit" = "Salir de parry";
 "hover" = "Leer al situar el puntero";
-"hoverHelp" = "Mantén el puntero quieto sobre una línea para escucharla.";
+"hoverHelp" = "Mantén el puntero quieto sobre la línea donde quieras empezar la lectura.";
 "delay" = "Tiempo de espera";
 "shortcut" = "Atajo de teclado";
 "shortcutHelp" = "Púlsalo una vez para leer y otra para detener la lectura. El texto seleccionado tiene prioridad.";
@@ -35,7 +35,7 @@
 "color" = "Color";
 "opacity" = "Opacidad";
 "access" = "Accesibilidad";
-"accessHelp" = "Permite que parry lea el texto seleccionado y la línea bajo el puntero.";
+"accessHelp" = "Permite que parry lea el texto seleccionado o empiece a leer desde la línea bajo el puntero.";
 "screen" = "Grabación de pantalla";
 "screenHelp" = "Opcional. Reconoce texto en imágenes y en apps que no dan acceso al texto. Las imágenes se quedan en este Mac.";
 "allow" = "Permitir…";

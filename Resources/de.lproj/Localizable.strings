@@ -9,7 +9,7 @@
 "settings" = "Einstellungen…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";
-"hoverHelp" = "Halte den Zeiger über einer Zeile still, um sie vorlesen zu lassen.";
+"hoverHelp" = "Halte den Zeiger über der Zeile still, ab der vorgelesen werden soll.";
 "delay" = "Wartezeit vor dem Vorlesen";
 "shortcut" = "Tastaturkurzbefehl";
 "shortcutHelp" = "Drücke die Tasten einmal zum Vorlesen und erneut zum Stoppen. Ausgewählter Text hat Vorrang.";
@@ -35,7 +35,7 @@
 "color" = "Farbe";
 "opacity" = "Deckkraft";
 "access" = "Bedienungshilfen";
-"accessHelp" = "Erlaube parry, ausgewählten Text und die Zeile unter dem Zeiger vorzulesen.";
+"accessHelp" = "Erlaube parry, ausgewählten Text oder ab der Zeile unter dem Zeiger vorzulesen.";
 "screen" = "Bildschirmaufnahme";
 "screenHelp" = "Optional. Erkennt Text in Bildern und in Apps, die ihren Text nicht freigeben. Die Bilder bleiben auf diesem Mac.";
 "allow" = "Erlauben…";

@@ -9,7 +9,7 @@
 "settings" = "Ezarpenak…";
 "quit" = "Irten parry aplikaziotik";
 "hover" = "Irakurri erakuslea gainean jartzean";
-"hoverHelp" = "Lerro bat entzuteko, eduki erakuslea geldirik haren gainean.";
+"hoverHelp" = "Eduki erakuslea geldirik irakurtzen hasi nahi duzun lerroaren gainean.";
 "delay" = "Irakurri aurreko itxaronaldia";
 "shortcut" = "Laster-tekla";
 "shortcutHelp" = "Sakatu behin irakurtzeko eta berriro gelditzeko. Hautatutako testuak du lehentasuna.";
@@ -35,7 +35,7 @@
 "color" = "Kolorea";
 "opacity" = "Opakutasuna";
 "access" = "Irisgarritasuna";
-"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua eta erakuslearen azpiko lerroa irakurtzeko.";
+"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen azpiko lerrotik irakurtzen hasteko.";
 "screen" = "Pantaila-grabazioa";
 "screenHelp" = "Aukerakoa. Irudietako eta testua partekatzen ez duten aplikazioetako testua ezagutzen du. Irudiak Mac honetan geratzen dira.";
 "allow" = "Baimendu…";

@@ -9,7 +9,7 @@
 "settings" = "Mipangilio…";
 "quit" = "Funga parry";
 "hover" = "Soma unapoelekeza kishale";
-"hoverHelp" = "Shikilia kishale bila kukisogeza juu ya mstari ili usikie ukisomwa.";
+"hoverHelp" = "Shikilia kishale bila kukisogeza juu ya mstari unaotaka usomaji uanzie.";
 "delay" = "Muda wa kusubiri";
 "shortcut" = "Njia ya mkato ya kibodi";
 "shortcutHelp" = "Bonyeza mara moja ili kusoma na tena ili kusitisha. Maandishi yaliyochaguliwa yanapewa kipaumbele.";
@@ -35,7 +35,7 @@
 "color" = "Rangi";
 "opacity" = "Ukolezi wa rangi";
 "access" = "Ufikivu";
-"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa na mstari ulio chini ya kishale.";
+"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au ianze kusoma kuanzia mstari ulio chini ya kishale.";
 "screen" = "Kurekodi skrini";
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
 "allow" = "Ruhusu…";

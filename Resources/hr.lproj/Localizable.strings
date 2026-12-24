@@ -9,7 +9,7 @@
 "settings" = "Postavke…";
 "quit" = "Zatvori parry";
 "hover" = "Čitaj pri zadržavanju pokazivača";
-"hoverHelp" = "Zadržite pokazivač mirno iznad retka kako biste ga čuli.";
+"hoverHelp" = "Držite pokazivač mirno iznad retka od kojeg želite započeti čitanje.";
 "delay" = "Odgoda čitanja";
 "shortcut" = "Prečac na tipkovnici";
 "shortcutHelp" = "Pritisnite jednom za čitanje i ponovno za zaustavljanje. Odabrani tekst ima prednost.";
@@ -35,7 +35,7 @@
 "color" = "Boja";
 "opacity" = "Neprozirnost";
 "access" = "Pristupačnost";
-"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta i retka ispod pokazivača.";
+"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta ili čitanje od retka ispod pokazivača.";
 "screen" = "Snimanje zaslona";
 "screenHelp" = "Neobavezno. Prepoznaje tekst na slikama i u aplikacijama koje ne omogućuju pristup tekstu. Slike ostaju na ovom Macu.";
 "allow" = "Dopusti…";

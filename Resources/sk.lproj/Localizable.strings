@@ -9,7 +9,7 @@
 "settings" = "Nastavenia…";
 "quit" = "Ukončiť parry";
 "hover" = "Čítať pri ukázaní";
-"hoverHelp" = "Ak si chcete vypočuť riadok, podržte nad ním ukazovateľ bez pohybu.";
+"hoverHelp" = "Podržte ukazovateľ bez pohybu nad riadkom, od ktorého chcete začať čítať.";
 "delay" = "Oneskorenie pri ukázaní";
 "shortcut" = "Klávesová skratka";
 "shortcutHelp" = "Jedným stlačením spustíte čítanie a ďalším ho zastavíte. Označený text má prednosť.";
@@ -35,7 +35,7 @@
 "color" = "Farba";
 "opacity" = "Krytie";
 "access" = "Prístupnosť";
-"accessHelp" = "Povoľte apke parry čítať označený text a riadok pod ukazovateľom.";
+"accessHelp" = "Povoľte apke parry čítať označený text alebo začať čítať od riadka pod ukazovateľom.";
 "screen" = "Nahrávanie obrazovky";
 "screenHelp" = "Voliteľné. Rozpozná text na obrázkoch a v apkách, ktoré neposkytujú prístup k textu. Obrázky zostanú na tomto Macu.";
 "allow" = "Povoliť…";

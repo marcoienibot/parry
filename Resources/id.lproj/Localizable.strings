@@ -9,7 +9,7 @@
 "settings" = "Pengaturan…";
 "quit" = "Keluar dari parry";
 "hover" = "Bacakan saat ditunjuk";
-"hoverHelp" = "Tahan penunjuk di atas baris tanpa menggerakkannya untuk mendengar baris tersebut.";
+"hoverHelp" = "Diamkan penunjuk di atas baris awal yang ingin dibacakan.";
 "delay" = "Jeda sebelum membaca";
 "shortcut" = "Pintasan papan ketik";
 "shortcutHelp" = "Tekan sekali untuk membaca dan sekali lagi untuk berhenti. Teks yang dipilih diutamakan.";
@@ -35,7 +35,7 @@
 "color" = "Warna";
 "opacity" = "Opasitas";
 "access" = "Aksesibilitas";
-"accessHelp" = "Izinkan parry membacakan teks yang dipilih dan baris di bawah penunjuk.";
+"accessHelp" = "Izinkan parry membacakan teks yang dipilih atau mulai membaca dari baris di bawah penunjuk.";
 "screen" = "Perekaman layar";
 "screenHelp" = "Opsional. Mengenali teks dalam gambar dan app yang tidak memberikan akses ke teks. Gambar tetap berada di Mac ini.";
 "allow" = "Izinkan…";

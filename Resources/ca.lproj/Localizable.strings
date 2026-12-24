@@ -9,7 +9,7 @@
 "settings" = "Configuració…";
 "quit" = "Surt de parry";
 "hover" = "Llegeix en passar-hi el punter";
-"hoverHelp" = "Deixa el punter quiet sobre una línia per escoltar-la.";
+"hoverHelp" = "Deixa el punter quiet sobre la línia on vols començar la lectura.";
 "delay" = "Temps d’espera";
 "shortcut" = "Drecera de teclat";
 "shortcutHelp" = "Prem-la una vegada per llegir i una altra per aturar la lectura. El text seleccionat té prioritat.";
@@ -35,7 +35,7 @@
 "color" = "Color";
 "opacity" = "Opacitat";
 "access" = "Accessibilitat";
-"accessHelp" = "Permet que parry llegeixi el text seleccionat i la línia sota el punter.";
+"accessHelp" = "Permet que parry llegeixi el text seleccionat o comenci a llegir a partir de la línia sota el punter.";
 "screen" = "Gravació de la pantalla";
 "screenHelp" = "Opcional. Reconeix text en imatges i en apps que no donen accés al text. Les imatges es queden en aquest Mac.";
 "allow" = "Permet…";

@@ -9,7 +9,7 @@
 "settings" = "Nustatymai…";
 "quit" = "Baigti darbą su „parry“";
 "hover" = "Skaityti užvedus žymiklį";
-"hoverHelp" = "Norėdami išgirsti eilutę, palaikykite virš jos nejudantį žymiklį.";
+"hoverHelp" = "Laikykite žymiklį nejudantį virš eilutės, nuo kurios norite pradėti skaityti.";
 "delay" = "Delsa užvedus žymiklį";
 "shortcut" = "Klavišų derinys";
 "shortcutHelp" = "Paspauskite kartą, kad pradėtumėte skaityti, ir dar kartą, kad sustabdytumėte. Pirmenybė teikiama pažymėtam tekstui.";
@@ -35,7 +35,7 @@
 "color" = "Spalva";
 "opacity" = "Nepermatomumas";
 "access" = "Prieinamumas";
-"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą ir eilutę po žymikliu.";
+"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba pradėti skaityti nuo eilutės po žymikliu.";
 "screen" = "Ekrano įrašymas";
 "screenHelp" = "Nebūtina. Atpažįsta tekstą vaizduose ir programose, kurios nesuteikia prieigos prie teksto. Vaizdai lieka šiame „Mac“ kompiuteryje.";
 "allow" = "Leisti…";

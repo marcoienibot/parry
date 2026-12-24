@@ -9,7 +9,7 @@
 "settings" = "Configurări…";
 "quit" = "Închide parry";
 "hover" = "Citire la indicare";
-"hoverHelp" = "Țineți cursorul nemișcat deasupra unui rând pentru a-l asculta.";
+"hoverHelp" = "Țineți cursorul nemișcat deasupra rândului de la care doriți să înceapă citirea.";
 "delay" = "Timp de așteptare";
 "shortcut" = "Scurtătură din tastatură";
 "shortcutHelp" = "Apăsați o dată pentru citire și încă o dată pentru oprire. Textul selectat are prioritate.";
@@ -35,7 +35,7 @@
 "color" = "Culoare";
 "opacity" = "Opacitate";
 "access" = "Accesibilitate";
-"accessHelp" = "Permiteți aplicației parry să citească textul selectat și rândul de sub cursor.";
+"accessHelp" = "Permiteți aplicației parry să citească textul selectat sau să înceapă citirea de la rândul de sub cursor.";
 "screen" = "Înregistrarea ecranului";
 "screenHelp" = "Opțional. Recunoaște textul din imagini și din aplicațiile care nu oferă acces la text. Imaginile rămân pe acest Mac.";
 "allow" = "Permite…";

@@ -9,7 +9,7 @@
 "settings" = "Beállítások…";
 "quit" = "Kilépés a parry appból";
 "hover" = "Felolvasás rámutatáskor";
-"hoverHelp" = "Egy sor meghallgatásához tartsa felette mozdulatlanul a mutatót.";
+"hoverHelp" = "Tartsa mozdulatlanul a mutatót azon a soron, ahonnan a felolvasást kezdené.";
 "delay" = "Várakozás rámutatáskor";
 "shortcut" = "Billentyűparancs";
 "shortcutHelp" = "Nyomja meg egyszer a felolvasáshoz, majd újra a leállításhoz. A kijelölt szöveg elsőbbséget élvez.";
@@ -35,7 +35,7 @@
 "color" = "Szín";
 "opacity" = "Fedettség";
 "access" = "Kisegítő lehetőségek";
-"accessHelp" = "Engedélyezze a parry számára a kijelölt szöveg és a mutató alatti sor felolvasását.";
+"accessHelp" = "Engedélyezze a parry számára a kijelölt szöveg felolvasását vagy a felolvasást a mutató alatti sortól.";
 "screen" = "Képernyőfelvétel";
 "screenHelp" = "Nem kötelező. Felismeri a szöveget képeken és olyan appokban, amelyek nem adnak hozzáférést a szöveghez. A képek ezen a Macen maradnak.";
 "allow" = "Engedélyezés…";
