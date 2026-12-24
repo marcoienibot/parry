@@ -128,9 +128,20 @@ import SwiftUI
     func applicationWillTerminate(_ notification: Notification) { reader.stop() }
 }
 
+// AppKit can otherwise inherit the system's layout when parry alone uses
+// Arabic, Hebrew, Persian or Urdu. Use the actual bundle language throughout.
+private final class LocalizedApplication: NSApplication {
+    nonisolated static let direction: NSUserInterfaceLayoutDirection = {
+        let language = Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        return language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
+    }()
+
+    nonisolated override var userInterfaceLayoutDirection: NSUserInterfaceLayoutDirection { Self.direction }
+}
+
 @main enum ParryApp {
     @MainActor static func main() {
-        let app = NSApplication.shared
+        let app = LocalizedApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }

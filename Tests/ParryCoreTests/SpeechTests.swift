@@ -108,6 +108,10 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase() async throws {
 }
 
 @Test func speechKeepsWordsIntactOutsideThePreferredBreakWindow() {
+    #expect(SpeechPhrases("Great news. I got $1,250,000 today.").map(\.text) ==
+            ["Great news.", "I got", "$1,250,000 today."])
+    #expect(SpeechPhrases("Go to https://github.com/marcoieni/parry for details.").map(\.text) ==
+            ["Go to", "https://github.com/marcoieni/parry", "for details."])
     for source in ["He paid up. $1,250,000 was raised today.",
                    "See https://github.com/marcoieni/parry for details.",
                    String(repeating: "a", count: 48) + " after the long token."] {
