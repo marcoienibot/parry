@@ -17,7 +17,7 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
         var result: [SpeechVoice] = []
         func add(_ locale: String, _ phonemizer: String, _ start: Int, _ names: String) {
             for (offset, name) in names.split(separator: " ").enumerated() {
-                result.append(SpeechVoice(id: String(start + offset), name: "\(name) · \(locale)",
+                result.append(SpeechVoice(id: String(start + offset), name: String(name),
                                           language: locale, phonemizer: phonemizer))
             }
         }
@@ -39,7 +39,7 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
     static func installed() -> [SpeechVoice] {
         let preferred = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())?.identifier
         return AVSpeechSynthesisVoice.speechVoices().map {
-            SpeechVoice(id: $0.identifier, name: "\($0.name) · \($0.language)", language: $0.language, phonemizer: "")
+            SpeechVoice(id: $0.identifier, name: $0.name, language: $0.language, phonemizer: "")
         }.sorted {
             if ($0.id == preferred) != ($1.id == preferred) { return $0.id == preferred }
             return ($0.language, $0.name) < ($1.language, $1.name)
