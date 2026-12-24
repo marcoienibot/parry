@@ -55,7 +55,7 @@ import SwiftUI
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        reader.resetHover()
+        reader.resetHover(keepingSelection: true)
         menu.removeAllItems()
         func add(_ title: String, _ action: Selector?, key: String = "") -> NSMenuItem {
             let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
@@ -65,8 +65,11 @@ import SwiftUI
         let status = reader.active == nil ? (reader.feedback ?? L("ready")) : L("reading")
         _ = add("parry · " + status, nil)
         menu.addItem(.separator())
-        let title = reader.active == nil ? L("readNow") + "    " + reader.preferences.shortcut.description : L("stop")
-        _ = add(title, #selector(toggle))
+        if reader.active == nil {
+            _ = add(L("readNow") + "    " + reader.preferences.shortcut.description, #selector(toggle))
+        } else {
+            _ = add(L("stop"), #selector(stopReading))
+        }
         add(L("hover"), #selector(toggleHover)).state = reader.preferences.hover ? .on : .off
         menu.addItem(.separator())
         _ = add(L("settings"), #selector(showSettings), key: ",")
@@ -76,6 +79,7 @@ import SwiftUI
     @objc private func toggle() {
         DispatchQueue.main.async { self.reader.toggle() }
     }
+    @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }
     @objc private func showSettings() { openSettings(navigation.page) }
     @objc private func quit() { NSApp.terminate(nil) }
