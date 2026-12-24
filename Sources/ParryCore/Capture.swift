@@ -1,0 +1,108 @@
+import ApplicationServices
+import CoreML
+import Foundation
+import ScreenCaptureKit
+import Vision
+
+/// One request per dwell or shortcut. Blocking Accessibility and Vision work runs
+/// on a separate actor, never on the main actor or for every mouse movement.
+public final class TextCapture: Sendable {
+    private let worker = CaptureWorker()
+
+    public init() {}
+
+    /// The point uses Quartz screen coordinates, including on secondary displays.
+    public func read(at point: CGPoint, allowOCR: Bool) async -> Passage? {
+        guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return nil }
+        return await worker.read(at: point, allowOCR: allowOCR)
+    }
+}
+
+private actor CaptureWorker {
+    func read(at point: CGPoint, allowOCR: Bool) async -> Passage? {
+        guard !Task.isCancelled else { return nil }
+        if AXIsProcessTrusted() {
+            switch CaptureAccessibility.read(at: point) {
+            case .found(let passage):
+                return Task.isCancelled ? nil : passage
+            case .blocked:
+                return nil
+            case .unavailable:
+                break
+            }
+        }
+
+        guard allowOCR, !Task.isCancelled, CGPreflightScreenCaptureAccess() else { return nil }
+        var display = CGDirectDisplayID()
+        var count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return nil }
+        let crop = CaptureOCR.crop(around: point, on: CGDisplayBounds(display))
+        let config = SCScreenshotConfiguration()
+        config.showsCursor = false
+        config.dynamicRange = .sdr
+        guard let output = try? await SCScreenshotManager.captureScreenshot(rect: crop, configuration: config),
+              let image = output.sdrImage, !Task.isCancelled else { return nil }
+        let passage = autoreleasepool { CaptureOCR.read(image: image, in: crop, at: point) }
+        return Task.isCancelled ? nil : passage
+    }
+}
+
+enum CaptureOCR {
+    /// Keep a full line in view even with the pointer at either end. Crop vertically
+    /// so that Vision sees only a few lines at the display's native resolution.
+    static func crop(around point: CGPoint, on display: CGRect) -> CGRect {
+        let width = min(display.width, 1800)
+        let height = min(display.height, 112)
+        return CGRect(
+            x: max(display.minX, min(floor(point.x - width / 2), display.maxX - width)),
+            y: max(display.minY, min(floor(point.y - height / 2), display.maxY - height)),
+            width: width,
+            height: height
+        )
+    }
+
+    /// Vision's origin is the lower left. Use the actual crop in points, not
+    /// the CGImage's pixel dimensions or the primary screen's backing scale.
+    static func screenRect(_ box: CGRect, in crop: CGRect) -> CGRect {
+        CGRect(x: crop.minX + box.minX * crop.width, y: crop.minY + (1 - box.maxY) * crop.height,
+               width: box.width * crop.width, height: box.height * crop.height)
+    }
+
+    static func read(image: CGImage, in crop: CGRect, at point: CGPoint) -> Passage? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.automaticallyDetectsLanguage = true
+        request.minimumTextHeight = 0.035
+        // Avoid waiting on a cold Neural Engine compiler for this small crop.
+        // Leave the system default on devices without GPU support for this stage.
+        if let devices = try? request.supportedComputeStageDevices[.main] {
+            for case let .gpu(gpu) in devices {
+                request.setComputeDevice(.gpu(gpu), for: .main)
+                break
+            }
+        }
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            return nil
+        }
+        let hits = (request.results ?? []).compactMap { observation -> (VNRecognizedText, CGRect)? in
+            let rect = screenRect(observation.boundingBox, in: crop)
+            guard rect.insetBy(dx: -3, dy: -3).contains(point),
+                  let candidate = observation.topCandidates(1).first,
+                  !candidate.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return (candidate, rect)
+        }
+        guard let (candidate, line) = hits.min(by: { abs($0.1.midY - point.y) < abs($1.1.midY - point.y) }),
+              !Task.isCancelled else { return nil }
+        let text = candidate.string
+        let full = NSRange(location: 0, length: text.utf16.count)
+        var words = [TextBox]()
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, range, _, _ in
+            if let observation = try? candidate.boundingBox(for: range) {
+                words.append(TextBox(range: NSRange(range, in: text), rect: screenRect(observation.boundingBox, in: crop)))
+            }
+        }
+        return Passage(text: text, words: words, lines: [TextBox(range: full, rect: line)])
+    }
+}

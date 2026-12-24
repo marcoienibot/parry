@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="neck" x2="0.35" y2="1">
+      <stop stop-color="#4FF0AD"/><stop offset=".58" stop-color="#0CB28D"/><stop offset="1" stop-color="#00888E"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".8" y2="1">
+      <stop stop-color="#0D8387"/><stop offset="1" stop-color="#113261"/>
+    </linearGradient>
+    <linearGradient id="beak" x2=".3" y2="1">
+      <stop stop-color="#FFD960"/><stop offset="1" stop-color="#FF792F"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#neck)" d="M37 134C37 72 69 25 134 25c44 0 77 32 77 76v28l-31 16c-4 52-41 85-91 85H28c-9 0-13-9-8-16 13-21 17-44 17-80Z"/>
+  <path fill="url(#wing)" d="M19 215c27-46 12-84 47-105 23-14 55-4 67 19 18 35-5 80-42 94-17 7-35 7-64 7-9 0-13-8-8-15Z"/>
+  <path fill="#26CACC" d="M31 190c9-29 3-61 34-80 17-11 38-9 55 4-5 29-34 75-89 76Z"/>
+  <path fill="#FCF8E6" d="M108 100c0-32 19-54 50-54 26 0 49 24 49 55l-20 62c-35 0-79-20-79-63Z"/>
+  <path fill="#153455" d="M176 111l39 10c-1 23-12 44-40 50-4 1-7-2-5-6 7-15 10-35 6-54Z"/>
+  <path fill="url(#beak)" d="M193 78c36 0 54 28 45 63-2 7-8 9-12 3-10-14-26-19-53-19 0-23 6-39 20-47Z"/>
+  <circle cx="149" cy="90" r="15" fill="#103455"/>
+  <circle cx="153" cy="85" r="5" fill="#fff"/>
+</svg>

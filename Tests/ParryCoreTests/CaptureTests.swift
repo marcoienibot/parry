@@ -1,0 +1,98 @@
+import CoreGraphics
+import CoreText
+import Foundation
+import Testing
+@testable import ParryCore
+
+@Test func captureClipsSoftWrapsAndHardBreaksToTheSelection() {
+    // The selection starts partway through one visual line and ends partway through another.
+    let text = "one two three\r\nfour"
+    let selection = NSRange(location: 12, length: text.utf16.count)
+    let documentLines = [
+        NSRange(location: 0, length: 20),   // selected part is "one two "
+        NSRange(location: 20, length: 7),   // "three" followed by CRLF
+        NSRange(location: 27, length: 15),  // "four" plus unselected text
+    ]
+    let passage = CaptureLayout.selection(text: text, range: selection, visible: nil) { index in
+        documentLines.first { NSLocationInRange(index, $0) }
+    } bounds: { range in
+        CGRect(x: range.location, y: 0, width: range.length, height: 15)
+    }
+    #expect(passage.text == text)
+    #expect(passage.isSelection)
+    #expect(passage.lines.map { (text as NSString).substring(with: $0.range) } == ["one two ", "three", "four"])
+    #expect(passage.lines.map(\.rect.minX) == [12, 20, 27])
+    #expect(passage.lines.map(\.rect.width) == [8, 5, 4])
+    #expect(passage.words.map(\.rect.minX) == [12, 16, 20, 27])
+}
+
+@Test func captureUsesUTF16OffsetsAndSkipsInvisibleGeometry() {
+    let text = "🦜 one\nCafé bird\nthree"
+    let range = NSRange(location: 17, length: text.utf16.count)
+    let visible = NSRange(location: 24, length: 9)
+    let passage = CaptureLayout.selection(text: text, range: range, visible: visible, lineAt: { _ in nil }) { range in
+        #expect(NSIntersectionRange(visible, range) == range)
+        return CGRect(x: range.location, y: 1, width: range.length, height: 18)
+    }
+    #expect(passage.text == text)
+    #expect(passage.lines.map(\.range) == [NSRange(location: 7, length: 9)])
+    #expect(passage.words.map(\.range) == [NSRange(location: 7, length: 4), NSRange(location: 12, length: 4)])
+    #expect(passage.words.map(\.rect.minX) == [24, 29])
+}
+
+@Test func capturePreservesAnOffscreenSelectionWithoutMakingGeometryCalls() {
+    let passage = CaptureLayout.selection(text: "hello", range: NSRange(location: 10, length: 5),
+                                          visible: NSRange(location: 0, length: 4)) { _ in
+        Issue.record("Offscreen range requested")
+        return nil
+    } bounds: { _ in
+        Issue.record("Offscreen bounds requested")
+        return nil
+    }
+    #expect(passage == Passage(text: "hello", isSelection: true))
+}
+
+@Test func captureUsesLineGeometryWhenTheHostDoesNotExposeWordBounds() {
+    let frame = CGRect(x: -200, y: 70, width: 125, height: 20)
+    let passage = CaptureLayout.singleLine(text: "A label", start: 17, frame: frame) { _ in nil }
+    #expect(passage.lines == [TextBox(range: NSRange(location: 0, length: 7), rect: frame)])
+    #expect(passage.words.isEmpty)
+    #expect(!passage.isSelection)
+}
+
+@Test func captureTranslatesVisionCoordinatesOnASecondaryDisplay() {
+    let display = CGRect(x: -2400, y: -400, width: 2400, height: 1440)
+    let crop = CaptureOCR.crop(around: CGPoint(x: -10, y: -390), on: display)
+    #expect(crop == CGRect(x: -1800, y: -400, width: 1800, height: 112))
+    let screen = CaptureOCR.screenRect(CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), in: crop)
+    #expect(screen == CGRect(x: -1350, y: -372, width: 900, height: 28))
+}
+
+/// Exercise the real Vision model with a 2× raster. No app, file, display or
+/// screen-recording permission is needed by the fixture.
+@Test func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+    let context = try #require(CGContext(data: nil, width: 1600, height: 224, bitsPerComponent: 8,
+                                         bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: 1600, height: 224))
+    context.setFillColor(gray: 0, alpha: 1)
+    let font = CTFontCreateWithName("Helvetica" as CFString, 48, nil)
+    for (text, baseline) in [("First example", 155), ("Green parrot", 43)] {
+        let line = NSAttributedString(string: text, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+        ])
+        context.textPosition = CGPoint(x: 60, y: baseline)
+        CTLineDraw(CTLineCreateWithAttributedString(line), context)
+    }
+    let image = try #require(context.makeImage())
+    let crop = CGRect(x: -800, y: 200, width: 800, height: 112)
+    let point = CGPoint(x: -740, y: 282)
+    let passage = try #require(CaptureOCR.read(image: image, in: crop, at: point))
+    #expect(passage.text == "Green parrot")
+    #expect(passage.lines.first?.rect.contains(point) == true)
+    #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == ["Green", "parrot"])
+    #expect(passage.words.first?.rect.contains(point) == true)
+    #expect(passage.words.last?.rect.contains(point) == false)
+    #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
+}

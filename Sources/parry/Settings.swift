@@ -1,0 +1,310 @@
+import AppKit
+import SwiftUI
+import ParryCore
+
+// On macOS 27 the SwiftUI State macro requires the full Xcode installation.
+// The property wrapper is also available with just the Command Line Tools.
+private typealias ViewState = State
+
+enum Page: String, CaseIterable {
+    case general, voice, highlight, permissions
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .voice: "waveform"
+        case .highlight: "highlighter"
+        case .permissions: "hand.raised.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .general: .gray
+        case .voice: .teal
+        case .highlight: .orange
+        case .permissions: .blue
+        }
+    }
+    var terms: [String] {
+        switch self {
+        case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp"]
+        case .voice: ["provider", "system", "speed", "preview", "local", "Kokoro"]
+        case .highlight: ["scope", "word", "line", "style", "color", "fill", "opacity", "outline", "underline"]
+        case .permissions: ["access", "screen", "accessHelp", "screenHelp"]
+        }
+    }
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || ([rawValue] + terms).contains { L($0).localizedStandardContains(query) }
+    }
+}
+
+@MainActor final class Navigation: ObservableObject {
+    @Published var page = Page.general
+    @Published var query = ""
+    var results: [Page] { Page.allCases.filter { $0.matches(query.trimmingCharacters(in: .whitespaces)) } }
+}
+
+struct Settings: View {
+    @ObservedObject var reader: Reader
+    @ObservedObject var navigation: Navigation
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            VStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField(L("search"), text: $navigation.query)
+                        .textFieldStyle(.plain)
+                        .focused($searching)
+                        .onSubmit { if let page = navigation.results.first { navigation.page = page } }
+                    if !navigation.query.isEmpty {
+                        Button { navigation.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("reset"))
+                    }
+                }
+                .padding(.horizontal, 9).frame(height: 29)
+                .background(.quaternary.opacity(0.65), in: Capsule())
+                .padding(.horizontal, 12)
+                List(selection: $navigation.page) {
+                    ForEach(navigation.results, id: \.self) { page in
+                        Label {
+                            Text(L(page.rawValue))
+                        } icon: {
+                            Image(systemName: page.symbol).font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white).frame(width: 24, height: 24)
+                                .background(page.color.gradient, in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .tag(page)
+                        .padding(.vertical, 3)
+                    }
+                }
+                .listStyle(.sidebar)
+                .overlay {
+                    if navigation.results.isEmpty { Text(L("noResults")).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Image("Parrot").resizable().frame(width: 34, height: 34)
+                    Text("parry").font(.system(size: 17, weight: .bold, design: .rounded))
+                    Spacer()
+                    Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                        .foregroundStyle(.secondary).font(.caption)
+                }
+                .padding(.horizontal, 18).padding(.bottom, 16)
+            }
+            .toolbar(removing: .sidebarToggle)
+            .navigationSplitViewColumnWidth(min: 205, ideal: 218, max: 285)
+        } detail: {
+            Form {
+                switch navigation.page {
+                case .general: general
+                case .voice: voice
+                case .highlight: highlight
+                case .permissions: permissions
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(L(navigation.page.rawValue))
+            .id(navigation.page)
+        }
+        .frame(minWidth: 735, minHeight: 465)
+        .onChange(of: navigation.page) {
+            reader.finishRecording()
+            if reader.active == .preview { reader.stop() }
+            if navigation.page == .permissions { reader.refreshPermissions() }
+            if navigation.page == .voice { reader.refreshVoices() }
+        }
+        .onChange(of: navigation.query) {
+            if !navigation.results.contains(navigation.page), let first = navigation.results.first {
+                navigation.page = first
+            }
+        }
+        .onExitCommand { navigation.query = ""; searching = false }
+        .onReceive(NotificationCenter.default.publisher(for: .findSettings)) { _ in searching = true }
+    }
+
+    @ViewBuilder private var general: some View {
+        Section {
+            HStack(spacing: 15) {
+                Image("Parrot").resizable().frame(width: 75, height: 75)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("parry").font(.system(size: 24, weight: .bold, design: .rounded))
+                    Text(L("guide")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }.padding(.vertical, 6)
+        }
+        Section {
+            HStack {
+                Explanation("shortcut", "shortcutHelp")
+                Spacer(minLength: 12)
+                Button(reader.recording ? L("press") : reader.preferences.shortcut.description) {
+                    if reader.recording { reader.finishRecording() } else { reader.beginRecording() }
+                }
+                .font(.system(size: 14, weight: .medium))
+                .accessibilityLabel(L("record"))
+                .accessibilityValue(reader.preferences.shortcut.description)
+                .help(L("record"))
+                if reader.preferences.shortcut != .standard {
+                    Button { reader.finishRecording(.standard) } label: { Image(systemName: "arrow.counterclockwise") }
+                        .buttonStyle(.borderless).accessibilityLabel(L("reset")).help(L("reset"))
+                }
+            }
+            if let error = reader.shortcutError { Text(error).foregroundStyle(.red) }
+        }
+        Section {
+            Toggle(isOn: $reader.preferences.hover) { Explanation("hover", "hoverHelp") }
+            if reader.preferences.hover {
+                Level("delay", value: $reader.preferences.delay, range: 0.3...3, step: 0.1, suffix: " s")
+            }
+        }
+        if !reader.access {
+            Section {
+                Button { navigation.page = .permissions } label: {
+                    HStack {
+                        Image(systemName: "hand.raised.fill").foregroundStyle(.blue)
+                        Text(L("missing")).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                    }.contentShape(.rect)
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder private var voice: some View {
+        Section {
+            Picker(L("provider"), selection: $reader.preferences.provider) {
+                Text("Kokoro").tag(SpeechProvider.kokoro)
+                Text(L("system")).tag(SpeechProvider.system)
+            }
+            if !reader.voices.isEmpty {
+                Picker(L("voice"), selection: Binding(get: { reader.voice }, set: {
+                    reader.preferences.voices[reader.preferences.providerID] = $0
+                })) {
+                    ForEach(reader.voices, id: \.id) { voice in Text(voice.name).tag(voice.id) }
+                }
+            }
+            Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
+        }
+        sample
+        Label(L("local"), systemImage: "lock.fill").font(.callout).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var highlight: some View {
+        sample
+        Section {
+            Picker(L("scope"), selection: $reader.preferences.scope) {
+                ForEach(Scope.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+            }.pickerStyle(.segmented)
+            if reader.preferences.scope != .off {
+                Picker(L("style"), selection: $reader.preferences.style) {
+                    ForEach(Mark.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+                }
+                LabeledContent(L("color")) {
+                    ForEach(Tint.palette.indices, id: \.self) { i in
+                        let tint = Tint.palette[i]
+                        Button { reader.preferences.tint = tint } label: {
+                            Circle().fill(tint.color).frame(width: 19, height: 19)
+                                .overlay {
+                                    if reader.preferences.tint == tint {
+                                        Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                                    }
+                                }
+                        }.buttonStyle(.plain)
+                        .accessibilityLabel([Color.yellow, .green, .blue, .purple, .red][i].description)
+                    }
+                    ColorPicker(L("color"), selection: Binding(get: { reader.preferences.tint.color },
+                                set: { reader.preferences.tint = Tint(color: $0) }), supportsOpacity: false)
+                        .labelsHidden()
+                }
+                Level("opacity", value: $reader.preferences.opacity, range: 0.1...1, step: 0.02, suffix: "%")
+            }
+        }
+    }
+
+    private var sample: some View {
+        Section {
+            VStack(spacing: 14) {
+                SampleView(text: reader.sample, preferences: reader.preferences, range: reader.previewRange)
+                    .frame(maxWidth: .infinity).frame(height: 65).accessibilityLabel(reader.sample)
+                Button { reader.preview() } label: {
+                    Label(L(reader.active == nil ? "preview" : "stop"), systemImage: reader.active == nil ? "play.fill" : "stop.fill")
+                }.buttonStyle(.borderedProminent).controlSize(.large)
+                if let feedback = reader.feedback { Text(feedback).foregroundStyle(.secondary) }
+            }.padding(.vertical, 10)
+        }
+    }
+
+    @ViewBuilder private var permissions: some View {
+        Section {
+            permission(true)
+            permission(false)
+        }
+        Section {
+            Label(L("local"), systemImage: "lock.fill").foregroundStyle(.secondary)
+            Button { navigation.page = .general } label: {
+                HStack {
+                    Text(L("guide")).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Text(reader.preferences.shortcut.description).fontWeight(.semibold)
+                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                }.contentShape(.rect)
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private func permission(_ access: Bool) -> some View {
+        let allowed = access ? reader.access : reader.screen
+        let key = access ? "access" : "screen"
+        return HStack(spacing: 14) {
+            Image(systemName: access ? "accessibility" : "text.viewfinder")
+                .font(.system(size: 25)).foregroundStyle(.blue).frame(width: 34)
+            Explanation(key, key + "Help")
+            Spacer()
+            if allowed {
+                Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                VStack(alignment: .trailing, spacing: 7) {
+                    Button(L("allow")) { reader.request(access) }
+                    Button(L("openSettings")) { reader.openPrivacy(access) }
+                        .buttonStyle(.link).font(.caption)
+                }
+            }
+        }.padding(.vertical, 7)
+    }
+}
+
+extension Notification.Name {
+    static let findSettings = Notification.Name("findSettings")
+}
+
+private struct Explanation: View {
+    let title: String
+    let detail: String
+    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(L(title))
+            Text(L(detail)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct Level: View {
+    let key: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let suffix: String
+    init(_ key: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, suffix: String) {
+        self.key = key; _value = value; self.range = range; self.step = step; self.suffix = suffix
+    }
+    var body: some View {
+        LabeledContent(L(key)) {
+            Slider(value: $value, in: range, step: step).frame(maxWidth: 220).accessibilityLabel(L(key))
+            Text(suffix == "%" ? value.formatted(.percent.precision(.fractionLength(0)))
+                 : value.formatted(.number.precision(.fractionLength(1))) + suffix)
+                .monospacedDigit().frame(minWidth: 51, alignment: .trailing)
+        }
+    }
+}
