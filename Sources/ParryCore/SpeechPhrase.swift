@@ -82,7 +82,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             if isSpace(current) {
                 if current.isNewline && lineBreak { return end }
                 lineBreak = lineBreak || current.isNewline
-                if !afterTitle && (word == nil || (budget / 3...budget).contains(length)) { word = end }
+                if !afterTitle && (word == nil || length <= budget) { word = end }
             } else {
                 lineBreak = false
                 afterTitle = false
