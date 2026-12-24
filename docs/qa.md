@@ -6,6 +6,7 @@ Tested on macOS 27.3.1 with an M1 Pro and 16 GB of memory.
 | --- | --- |
 | Swift test suite | 40 tests passed with both optional integration flags on. |
 | Text and geometry | Exercised real AppKit text selection and word bounds, soft wraps, UTF-16 offsets, truncated geometry, protected-content checks, cancelled lookups and multiple display origins. |
+| TextEdit | Launched a copy from the verified DMG with Accessibility limited to TextEdit and Screen Recording enabled. With hover on, selected “the words that I select” in a longer sentence. Heard exactly the five selected words. |
 | OCR and overlay | Recognized a line in a controlled ScreenCaptureKit window with Vision and verified marker coordinates, click-through behavior and dismissal. Repeated the isolated test three times. In a separate two-process check, the production screen crop recognized a test sentence and returned seven word boxes on each of six attempts. |
 | Settings | Inspected General, Voice, Highlight and Permissions using computer use. Checked search, invalid and valid shortcuts, reset, hover, provider switching, speed, line and word preview, fill, underline, swatches and persistence. |
 | Speech | Heard Heart and Samantha read the English sample. Heard Sara read only “pappagallo verde” from a longer selection example. Verified the sample's keyboard start and stop and its dwell trigger. Checked that every bundled voice returned non-silent PCM audio. |
@@ -19,6 +20,8 @@ On this Mac a two-thread speech run for three short phrases took 5.25 seconds of
 
 The first screen recognition can be slow while macOS compiles its Vision models. We observed a delay of tens of seconds in a cold process. Once cached, three consecutive captures and recognitions took 0.71 seconds in total.
 
+During the TextEdit selection test, the speech helper reached about 269 MiB resident memory in half-second samples. It stopped using CPU after synthesis and exited about 20 seconds later.
+
 ## Limits of this run
 
-parry did not have macOS Accessibility permission for other apps. The OCR probe used the terminal’s existing capture permission on a controlled fixture and called the recognition code directly. A complete cross-app reading session, including selection handling in third-party editors, browsers and secure fields, still needs a permission-enabled Mac. No system privacy settings were changed. Translation coverage is automated and does not include native-speaker review for every language.
+App-directed test keystrokes did not activate the global shortcut from TextEdit. The cross-app speech check used hover. The test did not establish the position of the floating marker over TextEdit, speech for an unselected line, or OCR playback from an image embedded in the document. The separate OCR checks exercised the production crop and Vision recognition directly. Browser and secure-field behavior still need live testing. Translation coverage is automated and does not include native-speaker review for every language.
