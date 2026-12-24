@@ -105,9 +105,10 @@ final class SampleText: NSTextView {
         }
         guard let point else { return Passage(text: string) }
         let cursor = accessibilityRange(for: NSPoint(x: point.x, y: height - point.y))
-        guard let row = line(cursor.location), let bounds = frame(row), bounds.contains(point),
-              let text = accessibilityString(for: row) else { return nil }
-        return CaptureLayout.singleLine(text: text, start: row.location, frame: bounds, detail: detail, bounds: frame)
+        guard let row = line(cursor.location), let raw = accessibilityString(for: row) else { return nil }
+        return CaptureLayout.pointed(at: point, line: row, raw: raw, detail: detail,
+                                     textFrom: { (self.string as NSString).substring(from: $0) },
+                                     visible: nil, lineAt: line, bounds: frame)
     }
 }
 

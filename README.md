@@ -2,7 +2,7 @@
 
 <img src="Resources/Parrot.svg" alt="parry" width="160" align="right">
 
-Select a sentence or point to a line, then press **⌥⌘R**. parry reads it aloud and highlights the words as it goes. Press the shortcut again to stop.
+Select text or point to a line, then press **⌥⌘R**. parry reads the selection aloud or starts at the beginning of that line and continues to the end of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop.
 
 parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It includes the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, so you can read offline from the first launch. There's no account, API key or separate model installation.
 
@@ -35,8 +35,8 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 
 ### Try it
 
-- In a text editor, select a few words and press **⌥⌘R**. Move the pointer elsewhere and try again. A selection that the front app shares takes precedence over the pointer. To read a line instead, clear the selection first.
-- To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line. Move to a new line and pause there to read it. You can adjust the delay.
+- In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a line to read from there through wrapped lines, line breaks and blank lines.
+- To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Pause on a different line to restart there. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Press Escape to cancel.
 
 ## Make it yours
@@ -50,7 +50,7 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 ## What to expect
 
 - Text, image regions and synthesized speech stay on this Mac. parry doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
-- Some apps don't share selections or word positions. OCR can recognize visible text but can't reliably tell which words are selected. If an app doesn't expose a selection, parry may read the pointed line instead. Protected fields that macOS identifies are skipped. Keep hover off when working with private material.
+- A reading stays within the text field or document the app shares. If the app shares only one line, or parry uses OCR, it reads just the pointed line. OCR can't reliably identify selections. Protected fields that macOS identifies are skipped. Keep hover off when working with private material.
 - Kokoro's word timing is estimated within each phrase. Mac voices provide speech ranges directly. Highlighting needs visible text positions. When only a line's bounds are available, parry marks that line. Scrolling can invalidate the positions.
 - Allow time for the voice to warm up on its first reading. The first use of image recognition can also take longer while macOS prepares Vision. parry loads the local model on demand and releases it after 20 seconds without a synthesis request.
 
