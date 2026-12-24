@@ -113,8 +113,7 @@ struct Settings: View {
         }
         .frame(minWidth: 735, minHeight: 465)
         .onChange(of: navigation.page) {
-            reader.finishRecording()
-            if reader.active == .preview { reader.stop() }
+            reader.settingsPageChanged()
             if navigation.page == .permissions { reader.refreshPermissions() }
             if navigation.page == .voice { reader.refreshVoices() }
         }

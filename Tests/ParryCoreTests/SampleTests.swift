@@ -46,7 +46,7 @@ import Testing
     #expect(sample.passage(at: .zero, detail: .words) == nil)
 }
 
-@Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
+@MainActor private func sampleWindow() -> (NSWindow, SampleText) {
     _ = NSApplication.shared
     let frame = CGRect(x: 150, y: 200, width: 650, height: 110)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -56,6 +56,11 @@ import Testing
     sample.update("The parrot is green.", preferences: Preferences(), range: nil, externalMarker: true)
     window.contentView = sample
     window.orderFrontRegardless()
+    return (window, sample)
+}
+
+@Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
+    let (window, sample) = sampleWindow()
     defer { window.close() }
     let reader = Reader()
     let original = reader.preferences
@@ -75,13 +80,51 @@ import Testing
     try await Task.sleep(for: .milliseconds(360))
     #expect(starts.isEmpty)
     reader.sampleMoved(to: point)
+    reader.settingsPageChanged()
+    try await Task.sleep(for: .milliseconds(360))
+    #expect(starts.isEmpty)
+    reader.sampleMoved(to: point)
     try await Task.sleep(for: .milliseconds(410))
     #expect(starts == [.hover])
-    reader.stop()
+    reader.settingsPageChanged()
     #expect(reader.active == nil)
     reader.toggle(at: point, local: true)
     #expect(reader.active == .shortcut)
     reader.toggle(at: point, local: true)
     #expect(reader.active == nil)
     #expect(starts == [.hover, .shortcut])
+}
+
+@Test @MainActor func shortcutAwayFromSamplePreviewsOnlyVisibleTextAndRespectsSelection() {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    let reader = Reader()
+    reader.sampleView = sample
+    defer { reader.stop() }
+
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == .preview)
+    #expect(reader.feedback == nil)
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == nil)
+
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == .shortcut)
+    reader.settingsPageChanged()
+    #expect(reader.active == nil)
+    reader.preview()
+    #expect(reader.active == .preview)
+    reader.settingsPageChanged()
+    #expect(reader.active == nil)
+
+    sample.isHidden = true
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == nil)
+    #expect(reader.feedback == L("empty"))
+    reader.settingsPageChanged()
+    #expect(reader.feedback == nil)
+    reader.lookup(for: .shortcut) { Passage(text: "From another app.") }
+    reader.settingsPageChanged()
+    #expect(reader.active == .shortcut)
 }
