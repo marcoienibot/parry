@@ -1,0 +1,50 @@
+# Build and test parry
+
+Use Apple silicon, macOS 27 and the Swift 6.4 toolchain. The Command Line Tools are sufficient. All commands run from the repository root.
+
+## Build
+
+```sh
+scripts/build-app.sh
+open .build/parry.app
+```
+
+The first build needs internet access to download the model, native speech runtime, header and license notices. Pinned checksums are verified on each build. Downloads are cached under `.work/speech/`. The built app contains the model, all selectable Kokoro voices, language data and licenses. You can use it offline. A bare `swift run` does not assemble these resources.
+
+The AppKit menu bar app owns the shortcut, pointer monitors and floating panel. SwiftUI presents the settings. ParryCore maps Accessibility and Vision results to screen rectangles, then maps speech callbacks to the same UTF-16 offsets. The native speech helper accepts length-delimited input on a private pipe. Phrase generation runs on a serial queue with one phrase of lookahead.
+
+## Verify
+
+```sh
+swift test
+PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
+python3 scripts/check-voices.py
+```
+
+The first command runs local tests without requiring model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices. It checks WAV format, length and signal without playing or saving the speech.
+
+For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
+
+```sh
+PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
+```
+
+## Manual checks
+
+1. Open Settings from the parrot. Change the shortcut, cancel a recording with Escape, then restore the default. Check search, narrow windows and the system appearance. Test an Arabic per-app language with an English system.
+2. In Voice, listen to Heart, Sara and an installed Mac voice. Change the speed. Select two words in the sample and confirm only those words are spoken. Check the shortcut twice in quick succession.
+3. In Highlight, check word, line and off, then switch between fill, outline and underline. Check swatches, the custom color well and opacity. Quit and reopen to check persistence.
+4. With Accessibility enabled, open a text editor. Select part of a line, point to a different line and invoke the shortcut. Clear the selection and try again. Test hover delay, jitter and repeated movement along the same line. Scroll while speaking, switch applications and check that stale markers disappear. Confirm a password field is silent. Repeat with a browser and an app that uses Electron.
+5. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.
+6. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
+
+## Package
+
+```sh
+scripts/build-app.sh
+scripts/prepare-speech.sh .build/parry.app/Contents --sources
+codesign --force --options runtime --sign - .build/parry.app
+scripts/package-dmg.sh
+```
+
+The second step refreshes the helper and assembles the separate source archive. Sign the app again after refreshing the helper. The disk image and its SHA-256 file are in `dist/`. Mount read-only, verify the enclosed signature with `codesign --verify --deep --strict` and launch a copy before distributing. Attach `.work/speech/parry-speech-sources.zip` beside the DMG. See [speech sources and notices](speech.md).
