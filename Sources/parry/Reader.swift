@@ -243,13 +243,23 @@ struct Dwell {
         else { dwell = Dwell() }
     }
 
+    func settingsPageChanged() {
+        finishRecording()
+        resetHover()
+        if playing == .sample { stop() }
+        if feedback == L("empty") || feedback == L("failed") {
+            feedback = nil
+            onStatusChange?()
+        }
+    }
+
     /// The pointer or document moved. Discard outstanding work without
     /// interrupting speech that was already playing during a lookup.
     private func cancelLookup() {
         guard let pendingRead else { return }
         pendingRead.cancel()
         self.pendingRead = nil
-        if !playing { active = nil; onStatusChange?() }
+        if playing == nil { active = nil; onStatusChange?() }
     }
 
     func sampleMoved(to point: CGPoint) {
@@ -280,7 +290,7 @@ struct Dwell {
 
     func toggle(at point: CGPoint? = nil, local: Bool = false) {
         // A pending hover lookup must yield to a deliberate shortcut.
-        if playing || active == .shortcut { stop(); return }
+        if playing != nil || active == .shortcut { stop(); return }
         guard let point = point ?? CGEvent(source: nil)?.location else { return }
         read(at: point, trigger: .shortcut, local: local)
     }
@@ -291,10 +301,15 @@ struct Dwell {
         let detail = preferences.scope.captureDetail
         if local || NSApp.isActive {
             if let passage = sampleView?.passage(at: point, detail: detail) {
-                if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger) }
+                if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger, source: .sample) }
             } else if trigger == .shortcut {
-                feedback = L("empty")
-                onStatusChange?()
+                // Away from the text, use Listen's inline marker for the full sample.
+                if let sample = sampleView?.passage(at: nil, detail: .none) {
+                    play(sample, trigger: .preview, source: .sample)
+                } else {
+                    feedback = L("empty")
+                    onStatusChange?()
+                }
             }
             return
         }
@@ -320,10 +335,10 @@ struct Dwell {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front, let passage,
                   self.dwell.remember(passage, trigger: trigger) else {
                 if trigger == .shortcut { self.feedback = L("empty") }
-                if !self.playing { self.active = nil; self.onStatusChange?() }
+                if self.playing == nil { self.active = nil; self.onStatusChange?() }
                 return
             }
-            self.play(passage, trigger: trigger)
+            self.play(passage, trigger: trigger, source: .external)
         }
     }
 
@@ -340,17 +355,19 @@ struct Dwell {
         if active != nil { stop(); return }
         let passage = sampleView?.passage(at: nil, detail: .words) ?? Passage(text: sample)
         let selection = passage.isSelection ? sampleView?.selectedRange() : nil
-        play(passage, trigger: .preview, previewSelection: selection)
+        play(passage, trigger: .preview, source: .sample, previewSelection: selection)
     }
 
-    private var playing = false
+    // Both the shortcut and hover can start in Settings or another app.
+    private enum PlaybackSource { case sample, external }
+    private var playing: PlaybackSource?
 
-    private func play(_ passage: Passage, trigger: Trigger, previewSelection: NSRange? = nil) {
+    private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource, previewSelection: NSRange? = nil) {
         generation &+= 1
         pendingHover?.cancel()
         highlight.hide()
         active = trigger
-        playing = true
+        playing = source
         feedback = nil
         onStatusChange?()
         let current = generation
@@ -364,7 +381,7 @@ struct Dwell {
             } else { self.highlight.hide() }
         } completion: { [weak self] success in
             guard let self, self.generation == current else { return }
-            self.playing = false
+            self.playing = nil
             self.highlight.hide()
             self.previewRange = nil
             if !success { self.feedback = L("failed") }
@@ -379,7 +396,7 @@ struct Dwell {
         pendingRead = nil
         pendingHover?.cancel()
         speech.stop()
-        playing = false
+        playing = nil
         highlight.hide()
         previewRange = nil
         active = nil
