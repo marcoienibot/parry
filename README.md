@@ -8,14 +8,14 @@ parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It 
 
 ## Install from the disk image
 
-1. Download [parry-0.1.0.dmg](https://github.com/marcoienibot/parry/releases/download/v0.1.0/parry-0.1.0.dmg) from [GitHub Releases](https://github.com/marcoienibot/parry/releases/latest).
+1. Download [parry-0.1.1.dmg](https://github.com/marcoienibot/parry/releases/download/v0.1.1/parry-0.1.1.dmg) from [GitHub Releases](https://github.com/marcoienibot/parry/releases/latest).
 2. Open the disk image, drag **parry** into **Applications**, eject the image and open the copy in Applications.
 3. This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
 
-To check a download in Terminal, save both the DMG and its [checksum](https://github.com/marcoienibot/parry/releases/download/v0.1.0/parry-0.1.0.dmg.sha256) in Downloads, then run
+To check a download in Terminal, save both the DMG and its [checksum](https://github.com/marcoienibot/parry/releases/download/v0.1.1/parry-0.1.1.dmg.sha256) in Downloads, then run
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c parry-0.1.0.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c parry-0.1.1.dmg.sha256
 ```
 
 To update, quit parry from its menu and replace the copy in Applications. To remove it, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.

@@ -1,4 +1,17 @@
-# Release checks for 0.1.0
+# Release checks
+
+## 0.1.1
+
+Tested build 2 on Apple silicon with macOS 27.3.1 and Swift 6.4.4.
+
+- All 52 Swift tests passed with both integration flags enabled. They covered reading through wraps and blank lines, selection priority, Settings navigation and sample playback, voice grouping, highlight opacity, speech cancellation and offline synthesis. The screen test recognized text in its own window and checked the overlay's position and behavior.
+- All 49 bundled voices returned non-silent 24 kHz audio. All 53 interface localizations contained the same 49 nonempty keys.
+- Verified the DMG and its SHA-256 checksum, mounted it read-only and checked the app and nested signatures. The installed copy matched the build and launched as 0.1.1. The speech source ZIP passed its integrity check.
+- In the installed app, filtered Settings to Permissions and followed the Listen link. The search cleared, Voice appeared and the Kokoro menu showed eight language and region groups.
+
+This run did not repeat the live TextEdit playback test or test reading in browsers. The screen test used a controlled window, so it does not establish OCR playback in other apps.
+
+## 0.1.0
 
 Tested on macOS 27.3.1 with an M1 Pro and 16 GB of memory.
 
@@ -12,7 +25,7 @@ Tested on macOS 27.3.1 with an M1 Pro and 16 GB of memory.
 | Speech | Heard Heart and Samantha read the English sample. Heard Sara read only “pappagallo verde” from a longer selection example. Verified the sample's keyboard start and stop and its dwell trigger. Checked that every bundled voice returned non-silent PCM audio. |
 | Languages | All 53 tables have the same 49 nonempty keys. Verified the Arabic sidebar and controls mirror on a left-to-right system. |
 
-## Resource observations
+### Resource observations
 
 The app is event-driven. It waits for the pointer to settle before looking up text. In a release build, idle samples with settings open showed 0.0% CPU and roughly 80–115 MiB resident memory. The separate Kokoro process reached approximately 396 MiB resident memory during the all-voices check. It exited after the idle timeout. These are sample measurements, not guaranteed limits.
 
@@ -22,6 +35,6 @@ The first screen recognition can be slow while macOS compiles its Vision models.
 
 During the TextEdit selection test, the speech helper reached about 269 MiB resident memory in half-second samples. It stopped using CPU after synthesis and exited about 20 seconds later.
 
-## Limits of this run
+### Limits of this run
 
 App-directed test keystrokes did not activate the global shortcut from TextEdit. The cross-app speech check used hover. The test did not establish the position of the floating marker over TextEdit, speech for an unselected line, or OCR playback from an image embedded in the document. The separate OCR checks exercised the production crop and Vision recognition directly. Browser and secure-field behavior still need live testing. Translation coverage is automated and does not include native-speaker review for every language.
