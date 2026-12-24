@@ -35,7 +35,7 @@
 "color" = "Kolorea";
 "opacity" = "Opakutasuna";
 "access" = "Irisgarritasuna";
-"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen azpiko lerrotik irakurtzen hasteko.";
+"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen azpiko lerrotik testuaren amaieraraino irakurtzeko.";
 "screen" = "Pantaila-grabazioa";
 "screenHelp" = "Aukerakoa. Irudietako eta testua partekatzen ez duten aplikazioetako testua ezagutzen du. Irudiak Mac honetan geratzen dira.";
 "allow" = "Baimendu…";

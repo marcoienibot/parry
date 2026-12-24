@@ -35,7 +35,7 @@
 "color" = "Kulay";
 "opacity" = "Opasidad";
 "access" = "Accessibility";
-"accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magsimulang magbasa sa linya sa ilalim ng pointer.";
+"accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magbasa mula sa linya sa ilalim ng pointer hanggang sa dulo ng teksto.";
 "screen" = "Pagre-record ng screen";
 "screenHelp" = "Opsyonal. Kinikilala ang teksto sa mga larawan at app na hindi nagbibigay ng access sa teksto. Mananatili ang mga larawan sa Mac na ito.";
 "allow" = "Payagan…";

@@ -35,7 +35,7 @@
 "color" = "Culoare";
 "opacity" = "Opacitate";
 "access" = "Accesibilitate";
-"accessHelp" = "Permiteți aplicației parry să citească textul selectat sau să înceapă citirea de la rândul de sub cursor.";
+"accessHelp" = "Permiteți aplicației parry să citească selecția sau să citească de la rândul de sub cursor până la sfârșitul textului.";
 "screen" = "Înregistrarea ecranului";
 "screenHelp" = "Opțional. Recunoaște textul din imagini și din aplicațiile care nu oferă acces la text. Imaginile rămân pe acest Mac.";
 "allow" = "Permite…";

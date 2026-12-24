@@ -35,7 +35,7 @@
 "color" = "顏色";
 "opacity" = "不透明度";
 "access" = "輔助使用";
-"accessHelp" = "允許 parry 朗讀所選文字，或從游標所在行開始朗讀。";
+"accessHelp" = "允許 parry 朗讀所選文字，或從游標所在行讀到文字結尾。";
 "screen" = "螢幕錄製";
 "screenHelp" = "選用。辨識影像中的文字，以及不提供文字的 App 中的文字。影像只會留在這部 Mac 上。";
 "allow" = "允許…";

@@ -35,7 +35,7 @@
 "color" = "Kleur";
 "opacity" = "Dekking";
 "access" = "Toegankelijkheid";
-"accessHelp" = "Geef parry toestemming om geselecteerde tekst voor te lezen of te beginnen bij de regel onder de aanwijzer.";
+"accessHelp" = "Laat parry de selectie voorlezen of vanaf de regel onder de aanwijzer tot het einde van de tekst lezen.";
 "screen" = "Schermopname";
 "screenHelp" = "Optioneel. Herkent tekst in afbeeldingen en in apps die geen toegang tot tekst geven. Afbeeldingen blijven op deze Mac.";
 "allow" = "Sta toe…";

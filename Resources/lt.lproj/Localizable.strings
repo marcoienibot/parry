@@ -35,7 +35,7 @@
 "color" = "Spalva";
 "opacity" = "Nepermatomumas";
 "access" = "Prieinamumas";
-"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba pradėti skaityti nuo eilutės po žymikliu.";
+"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba skaityti nuo eilutės po žymikliu iki teksto pabaigos.";
 "screen" = "Ekrano įrašymas";
 "screenHelp" = "Nebūtina. Atpažįsta tekstą vaizduose ir programose, kurios nesuteikia prieigos prie teksto. Vaizdai lieka šiame „Mac“ kompiuteryje.";
 "allow" = "Leisti…";

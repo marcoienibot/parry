@@ -35,7 +35,7 @@
 "color" = "Krāsa";
 "opacity" = "Necaurspīdīgums";
 "access" = "Pieejamība";
-"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai sākt lasīt no rindas zem rādītāja.";
+"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai lasīt no rindas zem rādītāja līdz teksta beigām.";
 "screen" = "Ekrāna ierakstīšana";
 "screenHelp" = "Nav obligāta. Atpazīst tekstu attēlos un lietotnēs, kas nedod piekļuvi tekstam. Attēli paliek šajā Mac datorā.";
 "allow" = "Atļaut…";

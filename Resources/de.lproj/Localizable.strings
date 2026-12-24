@@ -35,7 +35,7 @@
 "color" = "Farbe";
 "opacity" = "Deckkraft";
 "access" = "Bedienungshilfen";
-"accessHelp" = "Erlaube parry, ausgewählten Text oder ab der Zeile unter dem Zeiger vorzulesen.";
+"accessHelp" = "Erlaube parry, die Auswahl oder den Text von der Zeile unter dem Zeiger bis zum Ende vorzulesen.";
 "screen" = "Bildschirmaufnahme";
 "screenHelp" = "Optional. Erkennt Text in Bildern und in Apps, die ihren Text nicht freigeben. Die Bilder bleiben auf diesem Mac.";
 "allow" = "Erlauben…";

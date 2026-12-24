@@ -35,7 +35,7 @@
 "color" = "Rangi";
 "opacity" = "Ukolezi wa rangi";
 "access" = "Ufikivu";
-"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au ianze kusoma kuanzia mstari ulio chini ya kishale.";
+"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au isome kuanzia mstari ulio chini ya kishale hadi mwisho wa maandishi.";
 "screen" = "Kurekodi skrini";
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
 "allow" = "Ruhusu…";

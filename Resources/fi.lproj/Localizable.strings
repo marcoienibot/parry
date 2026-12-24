@@ -35,7 +35,7 @@
 "color" = "Väri";
 "opacity" = "Peittävyys";
 "access" = "Käyttöapu";
-"accessHelp" = "Anna parrylle lupa lukea valittu teksti tai aloittaa lukeminen osoittimen alla olevalta riviltä.";
+"accessHelp" = "Anna parrylle lupa lukea valittu teksti tai lukea osoittimen alla olevalta riviltä tekstin loppuun asti.";
 "screen" = "Näytön tallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
 "allow" = "Salli…";

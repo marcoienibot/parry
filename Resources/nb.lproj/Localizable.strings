@@ -35,7 +35,7 @@
 "color" = "Farge";
 "opacity" = "Dekkevne";
 "access" = "Tilgjengelighet";
-"accessHelp" = "La parry lese opp markert tekst eller starte fra linjen under pekeren.";
+"accessHelp" = "La parry lese opp markert tekst eller lese fra linjen under pekeren til slutten av teksten.";
 "screen" = "Skjermopptak";
 "screenHelp" = "Valgfritt. Gjenkjenner tekst i bilder og i apper som ikke gir tilgang til teksten. Bildene blir på denne Macen.";
 "allow" = "Tillat…";

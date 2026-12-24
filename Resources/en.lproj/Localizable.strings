@@ -35,7 +35,7 @@
 "color" = "Color";
 "opacity" = "Opacity";
 "access" = "Accessibility";
-"accessHelp" = "Allow parry to read selected text or read from the line under the pointer to the end of the text.";
+"accessHelp" = "Allow parry to read your selection or read from the line under the pointer to the end of the text.";
 "screen" = "Screen recording";
 "screenHelp" = "Optional. Recognize text in images and apps that don’t share text. Images stay on this Mac.";
 "allow" = "Allow…";

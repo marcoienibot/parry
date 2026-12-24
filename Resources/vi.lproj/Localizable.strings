@@ -35,7 +35,7 @@
 "color" = "Màu";
 "opacity" = "Độ mờ đục";
 "access" = "Trợ năng";
-"accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc bắt đầu đọc từ dòng bên dưới con trỏ.";
+"accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc đọc từ dòng bên dưới con trỏ đến hết văn bản.";
 "screen" = "Ghi màn hình";
 "screenHelp" = "Không bắt buộc. Nhận dạng văn bản trong hình ảnh và ứng dụng không cho phép truy cập văn bản. Hình ảnh không rời khỏi máy Mac này.";
 "allow" = "Cho phép…";

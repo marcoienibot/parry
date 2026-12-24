@@ -35,7 +35,7 @@
 "color" = "Farba";
 "opacity" = "Krytie";
 "access" = "Prístupnosť";
-"accessHelp" = "Povoľte apke parry čítať označený text alebo začať čítať od riadka pod ukazovateľom.";
+"accessHelp" = "Povoľte apke parry čítať označený text alebo čítať od riadka pod ukazovateľom až do konca textu.";
 "screen" = "Nahrávanie obrazovky";
 "screenHelp" = "Voliteľné. Rozpozná text na obrázkoch a v apkách, ktoré neposkytujú prístup k textu. Obrázky zostanú na tomto Macu.";
 "allow" = "Povoliť…";

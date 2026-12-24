@@ -35,7 +35,7 @@
 "color" = "Värv";
 "opacity" = "Läbipaistmatus";
 "access" = "Ligipääsetavus";
-"accessHelp" = "Luba rakendusel parry lugeda ette valitud teksti või alustada kursori all olevast reast.";
+"accessHelp" = "Luba rakendusel parry lugeda ette valitud teksti või lugeda kursori all olevast reast teksti lõpuni.";
 "screen" = "Ekraani salvestamine";
 "screenHelp" = "Valikuline. Tuvastab teksti piltidelt ja rakendustest, mis ei anna tekstile juurdepääsu. Pildid jäävad sellesse Maci.";
 "allow" = "Luba…";

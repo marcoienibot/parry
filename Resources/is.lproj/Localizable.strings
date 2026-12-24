@@ -35,7 +35,7 @@
 "color" = "Litur";
 "opacity" = "Ógagnsæi";
 "access" = "Aðgengi";
-"accessHelp" = "Leyfðu parry að lesa valinn texta eða hefja lestur frá línunni undir bendlinum.";
+"accessHelp" = "Leyfðu parry að lesa valinn texta eða lesa frá línunni undir bendlinum til loka textans.";
 "screen" = "Skjáupptaka";
 "screenHelp" = "Valfrjálst. Greinir texta í myndum og forritum sem deila ekki texta. Myndir fara ekki af þessari Mac-tölvu.";
 "allow" = "Leyfa…";

@@ -35,7 +35,7 @@
 "color" = "Boja";
 "opacity" = "Neprozirnost";
 "access" = "Pristupačnost";
-"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta ili čitanje od retka ispod pokazivača.";
+"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta ili čitanje od retka ispod pokazivača do kraja teksta.";
 "screen" = "Snimanje zaslona";
 "screenHelp" = "Neobavezno. Prepoznaje tekst na slikama i u aplikacijama koje ne omogućuju pristup tekstu. Slike ostaju na ovom Macu.";
 "allow" = "Dopusti…";

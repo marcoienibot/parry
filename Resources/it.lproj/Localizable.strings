@@ -35,7 +35,7 @@
 "color" = "Colore";
 "opacity" = "Opacità";
 "access" = "Accessibilità";
-"accessHelp" = "Consenti a parry di leggere il testo selezionato o di leggere dalla riga sotto il puntatore fino alla fine del testo.";
+"accessHelp" = "Consenti a parry di leggere la selezione o il testo dalla riga sotto il puntatore fino alla fine.";
 "screen" = "Registrazione schermo";
 "screenHelp" = "Facoltativa. Riconosce il testo nelle immagini e nelle app che non danno accesso al testo. Le immagini restano su questo Mac.";
 "allow" = "Consenti…";

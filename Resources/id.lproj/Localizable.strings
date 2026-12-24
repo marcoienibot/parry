@@ -35,7 +35,7 @@
 "color" = "Warna";
 "opacity" = "Opasitas";
 "access" = "Aksesibilitas";
-"accessHelp" = "Izinkan parry membacakan teks yang dipilih atau mulai membaca dari baris di bawah penunjuk.";
+"accessHelp" = "Izinkan parry membacakan teks yang dipilih atau membaca dari baris di bawah penunjuk hingga akhir teks.";
 "screen" = "Perekaman layar";
 "screenHelp" = "Opsional. Mengenali teks dalam gambar dan app yang tidak memberikan akses ke teks. Gambar tetap berada di Mac ini.";
 "allow" = "Izinkan…";

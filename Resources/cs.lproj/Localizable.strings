@@ -35,7 +35,7 @@
 "color" = "Barva";
 "opacity" = "Krytí";
 "access" = "Zpřístupnění";
-"accessHelp" = "Povolte aplikaci parry číst vybraný text nebo začít číst od řádku pod ukazatelem.";
+"accessHelp" = "Povolte aplikaci parry číst vybraný text nebo číst od řádku pod ukazatelem až do konce textu.";
 "screen" = "Záznam obrazovky";
 "screenHelp" = "Volitelné. Rozpozná text v obrázcích a aplikacích, které k textu neposkytují přístup. Obrázky zůstávají na tomto Macu.";
 "allow" = "Povolit…";

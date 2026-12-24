@@ -35,7 +35,7 @@
 "color" = "Färg";
 "opacity" = "Opacitet";
 "access" = "Hjälpmedel";
-"accessHelp" = "Tillåt parry att läsa upp markerad text eller börja läsa från raden under pekaren.";
+"accessHelp" = "Tillåt parry att läsa upp markerad text eller läsa från raden under pekaren till slutet av texten.";
 "screen" = "Skärminspelning";
 "screenHelp" = "Valfritt. Känner igen text i bilder och i appar som inte ger tillgång till text. Bilderna stannar på den här Mac-datorn.";
 "allow" = "Tillåt…";

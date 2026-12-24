@@ -35,7 +35,7 @@
 "color" = "Warna";
 "opacity" = "Kelegapan";
 "access" = "Kebolehcapaian";
-"accessHelp" = "Benarkan parry membaca teks yang dipilih atau mula membaca dari baris di bawah penuding.";
+"accessHelp" = "Benarkan parry membaca teks yang dipilih atau membaca dari baris di bawah penuding hingga akhir teks.";
 "screen" = "Rakaman skrin";
 "screenHelp" = "Pilihan. Mengecam teks dalam imej dan app yang tidak memberikan akses kepada teks. Imej kekal pada Mac ini.";
 "allow" = "Benarkan…";

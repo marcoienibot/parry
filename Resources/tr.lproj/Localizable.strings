@@ -35,7 +35,7 @@
 "color" = "Renk";
 "opacity" = "Opaklık";
 "access" = "Erişilebilirlik";
-"accessHelp" = "parry’nin seçili metni okumasına veya işaretçinin altındaki satırdan okumaya başlamasına izin verin.";
+"accessHelp" = "parry’nin seçili metni veya işaretçinin altındaki satırdan metnin sonuna kadar olan kısmı okumasına izin verin.";
 "screen" = "Ekran kaydı";
 "screenHelp" = "İsteğe bağlıdır. Görüntülerdeki ve metne erişim sağlamayan uygulamalardaki yazıları tanır. Görüntüler bu Mac’te kalır.";
 "allow" = "İzin ver…";
