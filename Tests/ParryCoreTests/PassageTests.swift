@@ -1,0 +1,85 @@
+import AppKit
+import Carbon.HIToolbox
+import ParryCore
+import Testing
+@testable import parry
+
+@Test func highlightsUseExactOffsetsAndNeverSpillIntoHiddenText() {
+    let a = TextBox(range: NSRange(location: 0, length: 3), rect: CGRect(x: 0, y: 1, width: 15, height: 15))
+    let b = TextBox(range: NSRange(location: 4, length: 4), rect: CGRect(x: 20, y: 1, width: 20, height: 15))
+    let line = TextBox(range: NSRange(location: 0, length: 8), rect: a.rect.union(b.rect))
+    let passage = Passage(text: "one bird\nsoars", words: [a, b], lines: [line], isSelection: true)
+    #expect(passage.bounds(for: b.range, scope: .word) == b.rect)
+    #expect(passage.bounds(for: b.range, scope: .line) == line.rect)
+    #expect(passage.bounds(for: b.range, scope: .off) == nil)
+    #expect(passage.bounds(for: NSRange(location: 9, length: 5), scope: .line) == nil)
+    #expect(passage.bounds(for: NSRange(location: NSNotFound, length: 0), scope: .word) == nil)
+    let label = Passage(text: "one bird", lines: [line])
+    #expect(label.bounds(for: a.range, scope: .word) == line.rect)
+}
+
+@Test func dwellFiltersJitterAndDoesNotRepeatTheSameLine() {
+    var dwell = Dwell()
+    #expect((dwell.moved(to: CGPoint(x: -120, y: 37))) == true)
+    #expect((!dwell.moved(to: CGPoint(x: -118, y: 36))) == true)
+    let line = TextBox(range: NSRange(location: 0, length: 8), rect: CGRect(x: -150, y: 30, width: 100, height: 16))
+    dwell.remember(Passage(text: "one bird", lines: [line]))
+    #expect((!dwell.moved(to: CGPoint(x: -63, y: 45))) == true)
+    #expect((dwell.moved(to: CGPoint(x: -75, y: 60))) == true)
+    #expect((dwell.moved(to: CGPoint(x: -110, y: 36))) == true)
+}
+
+@Test func preferencesSurviveSwitchesAndRejectDamagedSettings() throws {
+    let id = "parry-tests-" + UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: id))
+    defer { store.removePersistentDomain(forName: id) }
+    var p = Preferences()
+    p.hover = true
+    p.voices["kokoro"] = "35"
+    p.provider = .system
+    p.voices["system"] = "example"
+    p.style = .underline
+    p.tint = Tint(0.1, 0.4, 0.8)
+    p.save(to: store)
+    #expect(Preferences.load(from: store) == p)
+    p.speed = 100
+    p.opacity = -1
+    p.save(to: store)
+    #expect(Preferences.load(from: store).speed == 1.6)
+    #expect(Preferences.load(from: store).opacity == 0.1)
+    store.set(Data("invalid".utf8), forKey: "reading")
+    #expect(Preferences.load(from: store) == Preferences())
+}
+
+@Test @MainActor func shortcutRequiresMoreThanShift() throws {
+    func shortcut(_ flags: NSEvent.ModifierFlags) throws -> Shortcut? {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+            timestamp: 0, windowNumber: 0, context: nil, characters: "r", charactersIgnoringModifiers: "r",
+            isARepeat: false, keyCode: UInt16(kVK_ANSI_R)))
+        return Shortcut(event: event)
+    }
+    #expect(try shortcut([]) == nil)
+    #expect(try shortcut(.shift) == nil)
+    #expect(try shortcut([.option, .command]) == .standard)
+}
+
+@Test func translationTablesCoverEverySetting() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("Resources")
+    let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "lproj" }
+    func table(_ folder: URL) throws -> [String: String] {
+        let data = try Data(contentsOf: folder.appendingPathComponent("Localizable.strings"))
+        return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
+    }
+    let base = try table(root.appendingPathComponent("en.lproj"))
+    #expect(Set(folders.map { $0.lastPathComponent.split(separator: "-").first! }).count >= 50)
+    for folder in folders {
+        let translation = try table(folder)
+        #expect(Set(translation.keys) == Set(base.keys))
+        #expect(translation.values.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        if folder.lastPathComponent != "en.lproj" {
+            #expect(translation["sample"] != base["sample"])
+        }
+    }
+}
