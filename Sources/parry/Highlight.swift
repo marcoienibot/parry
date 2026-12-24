@@ -26,7 +26,7 @@ extension Passage {
 struct Marker: View {
     let preferences: Preferences
     var body: some View {
-        let color = preferences.tint.color.opacity(preferences.opacity)
+        let color = preferences.tint.color.opacity(preferences.effectiveOpacity)
         switch preferences.style {
         case .fill:
             RoundedRectangle(cornerRadius: 4).fill(color)

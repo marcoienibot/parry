@@ -59,6 +59,14 @@ struct Preferences: Codable, Equatable {
         set { providerID = newValue.rawValue }
     }
 
+    // Fill sits over the text. Keep it translucent without losing a stronger
+    // outline or underline when switching styles.
+    var opacityRange: ClosedRange<Double> { 0.1...(style == .fill ? 0.5 : 1) }
+    var effectiveOpacity: Double {
+        get { min(opacity, opacityRange.upperBound) }
+        set { opacity = newValue }
+    }
+
     static func load(from store: UserDefaults = .standard) -> Preferences {
         guard let data = store.data(forKey: "reading"),
               var value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
