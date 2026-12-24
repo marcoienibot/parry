@@ -2,9 +2,8 @@ import AppKit
 import SwiftUI
 import ParryCore
 
-// On macOS 27 the SwiftUI State macro requires the full Xcode installation.
-// The property wrapper is also available with just the Command Line Tools.
-private typealias ViewState = State
+private let parrotImage = Bundle.main.url(forResource: "Parrot", withExtension: "svg")
+    .flatMap(NSImage.init(contentsOf:)) ?? NSImage()
 
 enum Page: String, CaseIterable {
     case general, voice, highlight, permissions
@@ -84,7 +83,7 @@ struct Settings: View {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    Image("Parrot").resizable().frame(width: 34, height: 34)
+                    Image(nsImage: parrotImage).resizable().accessibilityHidden(true).frame(width: 34, height: 34)
                     Text("parry").font(.system(size: 17, weight: .bold, design: .rounded))
                     Spacer()
                     Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
@@ -126,7 +125,7 @@ struct Settings: View {
     @ViewBuilder private var general: some View {
         Section {
             HStack(spacing: 15) {
-                Image("Parrot").resizable().frame(width: 75, height: 75)
+                Image(nsImage: parrotImage).resizable().accessibilityHidden(true).frame(width: 75, height: 75)
                 VStack(alignment: .leading, spacing: 5) {
                     Text("parry").font(.system(size: 24, weight: .bold, design: .rounded))
                     Text(L("guide")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -153,6 +152,7 @@ struct Settings: View {
         }
         Section {
             Toggle(isOn: $reader.preferences.hover) { Explanation("hover", "hoverHelp") }
+                .accessibilityLabel(L("hover")).accessibilityHint(L("hoverHelp"))
             if reader.preferences.hover {
                 Level("delay", value: $reader.preferences.delay, range: 0.3...3, step: 0.1, suffix: " s")
             }
@@ -200,7 +200,9 @@ struct Settings: View {
                 Picker(L("style"), selection: $reader.preferences.style) {
                     ForEach(Mark.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
                 }
-                LabeledContent(L("color")) {
+                HStack(spacing: 10) {
+                    Text(L("color"))
+                    Spacer()
                     ForEach(Tint.palette.indices, id: \.self) { i in
                         let tint = Tint.palette[i]
                         Button { reader.preferences.tint = tint } label: {
@@ -211,12 +213,13 @@ struct Settings: View {
                                     }
                                 }
                         }.buttonStyle(.plain)
-                        .accessibilityLabel([Color.yellow, .green, .blue, .purple, .red][i].description)
+                        .accessibilityLabel(Text([NSColor.systemYellow, .systemGreen, .systemBlue, .systemPurple, .systemRed][i].accessibilityName))
+                        .accessibilityAddTraits(reader.preferences.tint == tint ? [.isSelected] : [])
                     }
                     ColorPicker(L("color"), selection: Binding(get: { reader.preferences.tint.color },
                                 set: { reader.preferences.tint = Tint(color: $0) }), supportsOpacity: false)
-                        .labelsHidden()
-                }
+                        .labelsHidden().frame(width: 48)
+                }.accessibilityElement(children: .contain)
                 Level("opacity", value: $reader.preferences.opacity, range: 0.1...1, step: 0.02, suffix: "%")
             }
         }
@@ -225,8 +228,8 @@ struct Settings: View {
     private var sample: some View {
         Section {
             VStack(spacing: 14) {
-                SampleView(text: reader.sample, preferences: reader.preferences, range: reader.previewRange)
-                    .frame(maxWidth: .infinity).frame(height: 65).accessibilityLabel(reader.sample)
+                SampleView(reader: reader)
+                    .frame(maxWidth: .infinity).frame(height: 65)
                 Button { reader.preview() } label: {
                     Label(L(reader.active == nil ? "preview" : "stop"), systemImage: reader.active == nil ? "play.fill" : "stop.fill")
                 }.buttonStyle(.borderedProminent).controlSize(.large)
@@ -241,7 +244,12 @@ struct Settings: View {
             permission(false)
         }
         Section {
-            Label(L("local"), systemImage: "lock.fill").foregroundStyle(.secondary)
+            HStack(spacing: 14) {
+                Image(nsImage: parrotImage).resizable().frame(width: 45, height: 45).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) { Text("Kokoro").fontWeight(.medium); Text(L("local")).foregroundStyle(.secondary) }
+                Spacer()
+                Button(L("preview")) { navigation.page = .voice }
+            }
             Button { navigation.page = .general } label: {
                 HStack {
                     Text(L("guide")).fixedSize(horizontal: false, vertical: true)
@@ -300,11 +308,13 @@ private struct Level: View {
         self.key = key; _value = value; self.range = range; self.step = step; self.suffix = suffix
     }
     var body: some View {
-        LabeledContent(L(key)) {
+        HStack {
+            Text(L(key))
+            Spacer()
             Slider(value: $value, in: range, step: step).frame(maxWidth: 220).accessibilityLabel(L(key))
             Text(suffix == "%" ? value.formatted(.percent.precision(.fractionLength(0)))
                  : value.formatted(.number.precision(.fractionLength(1))) + suffix)
                 .monospacedDigit().frame(minWidth: 51, alignment: .trailing)
-        }
+        }.accessibilityElement(children: .contain)
     }
 }

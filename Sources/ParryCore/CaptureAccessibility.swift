@@ -2,6 +2,7 @@ import ApplicationServices
 import Foundation
 
 enum CaptureAccessibility {
+    private struct UnavailableElement: Error {}
     enum Result {
         case found(Passage)
         /// A known selection or protected field must never fall through to OCR.
@@ -9,66 +10,87 @@ enum CaptureAccessibility {
         case unavailable
     }
 
-    static func read(at point: CGPoint) -> Result {
+    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool) -> Result {
+        guard trusted else { return .blocked }
+        do {
+            return try checkedRead(at: point, detail: detail)
+        } catch {
+            // A timeout or stale element leaves selection/protection unknown.
+            return .blocked
+        }
+    }
+
+    private static func checkedRead(at point: CGPoint, detail: CaptureDetail) throws -> Result {
         let system = AXUIElementCreateSystemWide()
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
-        let focused = system.element(kAXFocusedUIElementAttribute)
+        let focused = try system.element(kAXFocusedUIElementAttribute)
             ?? system.element(kAXFocusedApplicationAttribute)?.element(kAXFocusedUIElementAttribute)
-        let focusPath = ancestry(of: focused)
-        guard !focusPath.contains(where: \.isProtected) else { return .blocked }
+        let focusPath = try ancestry(of: focused)
+        guard try !focusPath.contains(where: { try $0.isProtected }) else { return .blocked }
         for element in focusPath {
             guard !Task.isCancelled else { return .blocked }
-            if let result = selection(in: element) { return result }
+            if let result = try selection(in: element, detail: detail) { return result }
         }
 
         var hit: AXUIElement?
-        AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
-        let hitPath = ancestry(of: hit)
-        guard !hitPath.contains(where: \.isProtected) else { return .blocked }
+        try check(AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit))
+        let hitPath = try ancestry(of: hit)
+        guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
         for element in hitPath {
             guard !Task.isCancelled else { return .blocked }
-            if let result = hoveredLine(in: element, at: point) { return .found(result) }
+            if let result = hoveredLine(in: element, at: point, detail: detail) { return .found(result) }
         }
-        // Some labels expose their value and frame but no text range API.
-        if let element = hitPath.first, let passage = label(in: element, at: point) {
+        // Some labels provide line ranges but lack hit testing at a character position.
+        if let element = hitPath.first, let passage = label(in: element, at: point, detail: detail) {
             return .found(passage)
         }
         return .unavailable
     }
 
-    private static func ancestry(of element: AXUIElement?) -> [AXUIElement] {
+    private static func ancestry(of element: AXUIElement?) throws -> [AXUIElement] {
         var path = [AXUIElement]()
         var next = element
         while let current = next, path.count < 6, !Task.isCancelled {
             path.append(current)
-            next = current.element(kAXParentAttribute)
+            next = try current.element(kAXParentAttribute)
         }
         return path
     }
 
-    private static func selection(in element: AXUIElement) -> Result? {
-        let range = axRange(element.value(kAXSelectedTextRangeAttribute))
-        var selected = element.value(kAXSelectedTextAttribute) as? String
+    /// Optional attributes are routinely absent. Transport failures must
+    /// propagate instead of being mistaken for an empty selection.
+    static func check(_ status: AXError) throws {
+        switch status {
+        case .success, .attributeUnsupported, .parameterizedAttributeUnsupported, .noValue, .notImplemented:
+            return
+        default:
+            throw UnavailableElement()
+        }
+    }
+
+    private static func selection(in element: AXUIElement, detail: CaptureDetail) throws -> Result? {
+        let range = axRange(try element.checkedValue(kAXSelectedTextRangeAttribute))
+        var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String
         if let range, range.length > 0, selected?.isEmpty != false {
-            selected = element.string(in: range)
+            selected = try element.string(in: range)
         }
         guard let text = selected, !text.isEmpty else {
             return (range?.length ?? 0) > 0 ? .blocked : nil
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blocked }
-        let visible = axRange(element.value(kAXVisibleCharacterRangeAttribute))
-        let passage = CaptureLayout.selection(text: text, range: range, visible: visible,
+        let visible = detail == .none ? nil : axRange(element.value(kAXVisibleCharacterRangeAttribute))
+        let passage = CaptureLayout.selection(text: text, range: range, visible: visible, detail: detail,
                                               lineAt: element.line, bounds: element.bounds)
         return .found(passage)
     }
 
-    private static func hoveredLine(in element: AXUIElement, at point: CGPoint) -> Passage? {
+    private static func hoveredLine(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
         var position = point
         guard let parameter = AXValueCreate(.cgPoint, &position),
               let character = axRange(element.value(kAXRangeForPositionParameterizedAttribute, parameter)),
               var range = element.line(at: character.location), range.length > 0,
-              let raw = element.string(in: range), raw.utf16.count <= range.length else { return nil }
+              let raw = try? element.string(in: range), raw.utf16.count <= range.length else { return nil }
         // Bounds that include a newline can stretch to the edge of the editor.
         let visible = (raw as NSString).rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
         guard visible.location != NSNotFound else { return nil }
@@ -76,34 +98,44 @@ enum CaptureAccessibility {
         range = NSRange(location: range.location + visible.location, length: text.utf16.count)
         guard let frame = element.bounds(for: range),
               frame.insetBy(dx: -3, dy: -3).contains(point) else { return nil }
-        return CaptureLayout.singleLine(text: text, start: range.location, frame: frame, bounds: element.bounds)
+        return CaptureLayout.singleLine(text: text, start: range.location, frame: frame, detail: detail, bounds: element.bounds)
     }
 
-    private static func label(in element: AXUIElement, at point: CGPoint) -> Passage? {
+    private static func label(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
         guard let role = element.value(kAXRoleAttribute) as? String,
               [kAXStaticTextRole, kAXTextFieldRole, kAXButtonRole, "AXLink"].contains(role),
-              let frame = element.frame, frame.contains(point), frame.height <= 48,
+              let frame = element.frame, frame.contains(point),
               let text = (element.value(kAXValueAttribute) as? String) ?? (element.value(kAXTitleAttribute) as? String),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               text.rangeOfCharacter(from: .newlines) == nil else { return nil }
-        return CaptureLayout.singleLine(text: text, start: 0, frame: frame, bounds: element.bounds)
+        return CaptureLayout.label(text: text, frame: frame, firstLine: element.line(at: 0),
+                                   detail: detail, bounds: element.bounds)
     }
 }
 
 /// Keep all document offsets local to this boundary. AX ranges refer to the
 /// whole editor; the speech and highlighting engines use passage-relative ranges.
-enum CaptureLayout {
-    static func singleLine(text: String, start: Int, frame: CGRect, bounds: @escaping (NSRange) -> CGRect?) -> Passage {
+package enum CaptureLayout {
+    static func label(text: String, frame: CGRect, firstLine: NSRange?, detail: CaptureDetail,
+                      bounds: @escaping (NSRange) -> CGRect?) -> Passage? {
+        // Even a short frame can fit two wrapped lines. Without a physical
+        // line range there is no way to tell which part is under the pointer.
+        guard firstLine == NSRange(location: 0, length: text.utf16.count) else { return nil }
+        return singleLine(text: text, start: 0, frame: frame, detail: detail, bounds: bounds)
+    }
+
+    package static func singleLine(text: String, start: Int, frame: CGRect, detail: CaptureDetail = .words,
+                           bounds: @escaping (NSRange) -> CGRect?) -> Passage {
         let range = NSRange(location: 0, length: text.utf16.count)
-        let words = words(in: text, range: range, start: start, bounds: bounds)
+        let words = detail == .words ? words(in: text, range: range, start: start, bounds: bounds) : []
         return Passage(text: text, words: words, lines: [TextBox(range: range, rect: frame)])
     }
 
-    static func selection(text: String, range: NSRange?, visible: NSRange?,
+    package static func selection(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail = .words,
                           lineAt: (Int) -> NSRange?, bounds: @escaping (NSRange) -> CGRect?) -> Passage {
         // A browser may expose the selection without document offsets, or
         // normalize its line endings. Never infer offsets into adjacent text.
-        guard let range, range.length == text.utf16.count else {
+        guard detail != .none, let range, range.length == text.utf16.count else {
             return Passage(text: text, isSelection: true)
         }
         let slice = visible.map { NSIntersectionRange($0, range) } ?? range
@@ -134,7 +166,9 @@ enum CaptureLayout {
             index = next
         }
         let local = NSRange(location: slice.location - range.location, length: slice.length)
-        let words = words(in: text, range: local, start: range.location, deadline: deadline, bounds: bounds)
+        let words = detail == .words
+            ? words(in: text, range: local, start: range.location, deadline: deadline, bounds: bounds)
+            : []
         return Passage(text: text, words: words, lines: lines, isSelection: true)
     }
 
@@ -172,23 +206,31 @@ private func unpack(_ raw: CFTypeRef?, type: AXValueType, into destination: Unsa
 
 private extension AXUIElement {
     func value(_ key: String, _ parameter: CFTypeRef? = nil) -> CFTypeRef? {
+        try? checkedValue(key, parameter)
+    }
+
+    func checkedValue(_ key: String, _ parameter: CFTypeRef? = nil) throws -> CFTypeRef? {
         var result: CFTypeRef?
+        let status: AXError
         if let parameter {
-            AXUIElementCopyParameterizedAttributeValue(self, key as CFString, parameter, &result)
+            status = AXUIElementCopyParameterizedAttributeValue(self, key as CFString, parameter, &result)
         } else {
-            AXUIElementCopyAttributeValue(self, key as CFString, &result)
+            status = AXUIElementCopyAttributeValue(self, key as CFString, &result)
         }
+        try CaptureAccessibility.check(status)
         return result
     }
 
-    func element(_ key: String) -> AXUIElement? {
-        guard let raw = value(key), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+    func element(_ key: String) throws -> AXUIElement? {
+        guard let raw = try checkedValue(key), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         return (raw as! AXUIElement)
     }
 
     var isProtected: Bool {
-        value(kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
-            || value("AXProtectedContent") as? Bool == true
+        get throws {
+            try checkedValue(kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
+                || checkedValue("AXProtectedContent") as? Bool == true
+        }
     }
 
     var frame: CGRect? {
@@ -204,11 +246,11 @@ private extension AXUIElement {
         return axRange(value(kAXRangeForLineParameterizedAttribute, number))
     }
 
-    func string(in range: NSRange) -> String? {
+    func string(in range: NSRange) throws -> String? {
         var source = CFRange(location: range.location, length: range.length)
         guard let valueRange = AXValueCreate(.cfRange, &source) else { return nil }
-        if let text = value(kAXStringForRangeParameterizedAttribute, valueRange) as? String { return text }
-        guard let text = value(kAXValueAttribute) as? NSString, NSMaxRange(range) <= text.length else { return nil }
+        if let text = try checkedValue(kAXStringForRangeParameterizedAttribute, valueRange) as? String { return text }
+        guard let text = try checkedValue(kAXValueAttribute) as? NSString, NSMaxRange(range) <= text.length else { return nil }
         return text.substring(with: range)
     }
 

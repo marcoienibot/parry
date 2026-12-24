@@ -1,38 +1,48 @@
 import AppKit
+import ParryCore
 import SwiftUI
 
-/// The preview uses TextKit's actual glyph bounds, including joined letters and
-/// right-to-left scripts. Its marker is the same view as the floating highlight.
 struct SampleView: NSViewRepresentable {
-    let text: String
-    let preferences: Preferences
-    let range: NSRange?
+    @ObservedObject var reader: Reader
 
-    func makeNSView(context: Context) -> SampleText { SampleText() }
+    func makeNSView(context: Context) -> SampleText {
+        let view = SampleText(frame: .zero)
+        view.reader = reader
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.isVerticallyResizable = false
+        view.textContainerInset = NSSize(width: 0, height: 12)
+        view.addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeInKeyWindow, .mouseMoved,
+            .mouseEnteredAndExited, .inVisibleRect], owner: view))
+        return view
+    }
+
     func updateNSView(_ view: SampleText, context: Context) {
-        view.update(text, preferences: preferences, range: range)
+        reader.sampleView = view
+        view.update(reader.sample, preferences: reader.preferences, range: reader.previewRange,
+                    externalMarker: reader.active == .shortcut || reader.active == .hover)
     }
 }
 
-final class SampleText: NSView {
-    private let storage = NSTextStorage()
-    private let layoutManager = NSLayoutManager()
-    private let container = NSTextContainer(size: .zero)
-    private let marker = NSHostingView(rootView: Marker(preferences: Preferences()))
+/// Keep the sample selectable. It exercises the same range-to-screen mapping
+/// as other apps, including before the user grants cross-app access.
+final class SampleText: NSTextView {
+    weak var reader: Reader?
+    private let marker = PreviewMarker(rootView: Marker(preferences: Preferences()))
+    private var target: NSRange?
     private var follow = Scope.word
-    private var target = NSRange()
-    private var origin = CGPoint.zero
-    override var isFlipped: Bool { true }
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        storage.addLayoutManager(layoutManager)
-        layoutManager.addTextContainer(container)
-        addSubview(marker)
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); reader?.sampleMoved() }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); reader?.sampleMoved() }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); reader?.resetHover() }
+    override func mouseDown(with event: NSEvent) {
+        reader?.resetHover()
+        super.mouseDown(with: event)
     }
-    required init?(coder: NSCoder) { nil }
 
-    func update(_ text: String, preferences: Preferences, range: NSRange?) {
+    func update(_ text: String, preferences: Preferences, range: NSRange?, externalMarker: Bool) {
+        guard let storage = textStorage else { return }
         if storage.string != text {
             let style = NSMutableParagraphStyle()
             style.alignment = .center
@@ -40,33 +50,59 @@ final class SampleText: NSView {
                 .font: NSFont.systemFont(ofSize: 20, weight: .medium),
                 .foregroundColor: NSColor.labelColor, .paragraphStyle: style
             ]))
+            setSelectedRange(NSRange(location: 0, length: 0))
         }
+        if marker.superview == nil { addSubview(marker) }
         follow = preferences.scope
-        target = range ?? storage.doubleClick(at: storage.length / 2)
+        target = externalMarker || storage.length == 0 ? nil : (range ?? storage.doubleClick(at: storage.length / 2))
         marker.rootView = Marker(preferences: preferences)
         needsLayout = true
-        needsDisplay = true
     }
 
     override func layout() {
         super.layout()
-        container.size = bounds.size
-        layoutManager.ensureLayout(for: container)
-        let used = layoutManager.usedRect(for: container)
-        origin = CGPoint(x: 0, y: floor((bounds.height - used.height) / 2))
-        guard follow != .off, target.length > 0, NSMaxRange(target) <= storage.length else {
+        guard let layoutManager, let textContainer, follow != .off, let target,
+              target.length > 0, NSMaxRange(target) <= string.utf16.count else {
             marker.isHidden = true
             return
         }
+        layoutManager.ensureLayout(for: textContainer)
         let glyphs = layoutManager.glyphRange(forCharacterRange: target, actualCharacterRange: nil)
         let rect = follow == .line
             ? layoutManager.lineFragmentUsedRect(forGlyphAt: glyphs.location, effectiveRange: nil)
-            : layoutManager.boundingRect(forGlyphRange: glyphs, in: container)
-        marker.frame = rect.offsetBy(dx: 0, dy: origin.y).insetBy(dx: -2, dy: -1).integral
+            : layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
+        marker.frame = rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+            .insetBy(dx: -2, dy: -1).integral
         marker.isHidden = false
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        layoutManager.drawGlyphs(forGlyphRange: layoutManager.glyphRange(for: container), at: origin)
+    func passage(at point: CGPoint?, detail: CaptureDetail) -> Passage? {
+        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor,
+              let height = NSScreen.screens.first?.frame.height else { return nil }
+        func frame(_ range: NSRange) -> CGRect? {
+            let rect = accessibilityFrame(for: range)
+            guard !rect.isEmpty else { return nil }
+            return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
+        }
+        func line(_ index: Int) -> NSRange? {
+            guard index < string.utf16.count else { return nil }
+            let number = accessibilityLine(for: index)
+            guard number >= 0, number != NSNotFound else { return nil }
+            return accessibilityRange(forLine: number)
+        }
+        let range = accessibilitySelectedTextRange()
+        if range.length > 0, let selected = accessibilitySelectedText(), !selected.isEmpty {
+            return CaptureLayout.selection(text: selected, range: range, visible: nil, detail: detail,
+                                           lineAt: line, bounds: frame)
+        }
+        guard let point else { return Passage(text: string) }
+        let cursor = accessibilityRange(for: NSPoint(x: point.x, y: height - point.y))
+        guard let row = line(cursor.location), let bounds = frame(row), bounds.contains(point),
+              let text = accessibilityString(for: row) else { return nil }
+        return CaptureLayout.singleLine(text: text, start: row.location, frame: bounds, detail: detail, bounds: frame)
     }
+}
+
+private final class PreviewMarker: NSHostingView<Marker> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
