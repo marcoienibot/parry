@@ -14,7 +14,6 @@ import Testing
     let frame = CGRect(x: screen.frame.midX - 330, y: screen.frame.midY - 80, width: 660, height: 160)
     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
-    window.level = .normal
     window.backgroundColor = .white
     let label = NSTextField(labelWithString: "A green parrot flies over the sea.")
     label.textColor = .black
@@ -27,8 +26,18 @@ import Testing
     window.display()
     try await Task.sleep(for: .milliseconds(300))
     let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY - 4)
-    let crop = CGRect(x: point.x - 315, y: point.y - 56, width: 630, height: 112)
-    let result = await CaptureOCR.readScreen(in: crop, at: point, detail: .words)
+    // A desktop crop is not deterministic if another window covers the test.
+    // Ask ScreenCaptureKit for precisely this window, even while occluded.
+    let content = try await SCShareableContent.currentProcess
+    let own = try #require(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+    let filter = SCContentFilter(desktopIndependentWindow: own)
+    let config = SCScreenshotConfiguration()
+    config.showsCursor = false
+    config.ignoreShadows = true
+    config.dynamicRange = .sdr
+    let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: config)
+    let image = try #require(output.sdrImage)
+    let result = CaptureOCR.read(image: image, in: own.frame, at: point)
     let passage = try #require(result)
     #expect(passage.text.contains("green parrot"))
     let range = (passage.text as NSString).range(of: "parrot")
