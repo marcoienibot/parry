@@ -9,7 +9,7 @@
 "settings" = "設定…";
 "quit" = "結束 parry";
 "hover" = "游標停留時朗讀";
-"hoverHelp" = "將游標停在某一行上，即可聆聽該行的內容。";
+"hoverHelp" = "將游標停在要開始朗讀的那一行上。";
 "delay" = "停留時間";
 "shortcut" = "鍵盤快速鍵";
 "shortcutHelp" = "按一次開始朗讀，再按一次停止。如果已選取文字，則只會朗讀選取的內容。";
@@ -35,7 +35,7 @@
 "color" = "顏色";
 "opacity" = "不透明度";
 "access" = "輔助使用";
-"accessHelp" = "允許 parry 朗讀所選文字及游標所在行的內容。";
+"accessHelp" = "允許 parry 朗讀所選文字，或從游標所在行讀到文字結尾。";
 "screen" = "螢幕錄製";
 "screenHelp" = "選用。辨識影像中的文字，以及不提供文字的 App 中的文字。影像只會留在這部 Mac 上。";
 "allow" = "允許…";

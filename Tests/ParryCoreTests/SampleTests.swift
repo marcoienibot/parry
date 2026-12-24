@@ -34,8 +34,15 @@ import Testing
     sample.setSelectedRange(NSRange(location: 0, length: 0))
     let hovered = try #require(sample.passage(at: point, detail: .words))
     #expect(!hovered.isSelection)
-    #expect(hovered.text.trimmingCharacters(in: .newlines) == "A bird flies past the window.")
+    #expect(hovered.text == text)
+    #expect(hovered.lines.count == 2)
     #expect(hovered.words[1].rect.contains(point))
+    let secondLine = try #require(hovered.lines.last)
+    let secondPoint = CGPoint(x: secondLine.rect.midX, y: secondLine.rect.midY)
+    let suffix = try #require(sample.passage(at: secondPoint, detail: .none))
+    #expect(suffix.text == "A second line with café and a 🦜.")
+    #expect(suffix.lines.first?.rect.contains(secondPoint) == true)
+    #expect(suffix.words.isEmpty)
     #expect(sample.passage(at: .zero, detail: .words) == nil)
 }
 

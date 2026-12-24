@@ -9,7 +9,7 @@
 "settings" = "Inställningar…";
 "quit" = "Avsluta parry";
 "hover" = "Läs upp när pekaren vilar";
-"hoverHelp" = "Håll pekaren stilla över en rad för att få den uppläst.";
+"hoverHelp" = "Håll pekaren stilla över raden där du vill att uppläsningen ska börja.";
 "delay" = "Väntetid före uppläsning";
 "shortcut" = "Kortkommando";
 "shortcutHelp" = "Tryck en gång för att läsa upp och en gång till för att stoppa. Markerad text har företräde.";
@@ -35,7 +35,7 @@
 "color" = "Färg";
 "opacity" = "Opacitet";
 "access" = "Hjälpmedel";
-"accessHelp" = "Tillåt parry att läsa upp markerad text och raden under pekaren.";
+"accessHelp" = "Tillåt parry att läsa upp markerad text eller läsa från raden under pekaren till slutet av texten.";
 "screen" = "Skärminspelning";
 "screenHelp" = "Valfritt. Känner igen text i bilder och i appar som inte ger tillgång till text. Bilderna stannar på den här Mac-datorn.";
 "allow" = "Tillåt…";

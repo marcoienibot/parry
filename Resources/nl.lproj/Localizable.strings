@@ -9,7 +9,7 @@
 "settings" = "Instellingen…";
 "quit" = "Stop parry";
 "hover" = "Lees voor bij aanwijzen";
-"hoverHelp" = "Houd de aanwijzer stil boven een regel om die te horen.";
+"hoverHelp" = "Houd de aanwijzer stil boven de regel waar het voorlezen moet beginnen.";
 "delay" = "Wachttijd bij aanwijzen";
 "shortcut" = "Toetscombinatie";
 "shortcutHelp" = "Druk één keer om voor te lezen en nogmaals om te stoppen. Geselecteerde tekst heeft voorrang.";
@@ -35,7 +35,7 @@
 "color" = "Kleur";
 "opacity" = "Dekking";
 "access" = "Toegankelijkheid";
-"accessHelp" = "Geef parry toestemming om geselecteerde tekst en de regel onder de aanwijzer voor te lezen.";
+"accessHelp" = "Laat parry de selectie voorlezen of vanaf de regel onder de aanwijzer tot het einde van de tekst lezen.";
 "screen" = "Schermopname";
 "screenHelp" = "Optioneel. Herkent tekst in afbeeldingen en in apps die geen toegang tot tekst geven. Afbeeldingen blijven op deze Mac.";
 "allow" = "Sta toe…";

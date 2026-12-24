@@ -9,7 +9,7 @@
 "settings" = "Ustawienia…";
 "quit" = "Zakończ parry";
 "hover" = "Czytaj po wskazaniu";
-"hoverHelp" = "Zatrzymaj wskaźnik nad wierszem, aby go usłyszeć.";
+"hoverHelp" = "Zatrzymaj wskaźnik nad wierszem, od którego chcesz zacząć czytanie.";
 "delay" = "Opóźnienie po wskazaniu";
 "shortcut" = "Skrót klawiszowy";
 "shortcutHelp" = "Naciśnij raz, aby rozpocząć czytanie, i ponownie, aby je zatrzymać. Zaznaczony tekst ma pierwszeństwo.";
@@ -35,7 +35,7 @@
 "color" = "Kolor";
 "opacity" = "Krycie";
 "access" = "Dostępność";
-"accessHelp" = "Pozwól aplikacji parry czytać zaznaczony tekst i wiersz pod wskaźnikiem.";
+"accessHelp" = "Pozwól aplikacji parry czytać zaznaczony tekst lub czytać od wiersza pod wskaźnikiem do końca tekstu.";
 "screen" = "Nagrywanie ekranu";
 "screenHelp" = "Opcjonalne. Rozpoznaje tekst na obrazach i w aplikacjach, które nie udostępniają tekstu. Obrazy pozostają na tym Macu.";
 "allow" = "Pozwól…";

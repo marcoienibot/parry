@@ -9,6 +9,95 @@ import Testing
     #expect(CaptureAccessibility.protectedContentAttribute == "AXContainsProtectedContent")
 }
 
+@Test func pointedReadingCrossesWrapsAndBlankLinesThroughTheEndOfTheElement() throws {
+    let document = "🦜 before\n  one two\r\n\nthree four\nlast" as NSString
+    let row = document.range(of: "  one ")
+    let visible = NSRange(location: row.location, length: document.range(of: "last").location - row.location)
+    let point = CGPoint(x: document.range(of: "one").location + 1, y: 1)
+    let wrap = document.range(of: "three ")
+    let passage = try #require(CaptureLayout.pointed(
+        at: point, line: row, raw: document.substring(with: row), detail: .words,
+        textFrom: document.substring(from:), visible: visible, lineAt: { NSLocationInRange($0, wrap) ? wrap : nil }
+    ) { range in
+        #expect(NSIntersectionRange(visible, range) == range)
+        return CGRect(x: range.location, y: 0, width: range.length, height: 15)
+    })
+    #expect(!passage.isSelection)
+    #expect(passage.text == "one two\r\n\nthree four\nlast")
+    let text = passage.text as NSString
+    #expect(passage.lines.map { text.substring(with: $0.range) } == ["one", "two", "three ", "four"])
+    #expect(passage.words.map { text.substring(with: $0.range) } == ["one", "two", "three", "four"])
+    #expect(passage.words.last?.rect.minX == CGFloat(document.range(of: "four").location))
+    #expect(passage.lines.first?.rect.contains(point) == true)
+}
+
+@Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {
+    let document = "🦜 before\ngreen bird\nlast word" as NSString
+    let row = document.range(of: "green bird\n")
+    let firstWords = [document.range(of: "green"), document.range(of: "bird")]
+    for visible in [nil, NSRange(location: 0, length: 0)] {
+        var requests = [NSRange]()
+        let passage = try #require(CaptureLayout.pointed(
+            at: CGPoint(x: row.location, y: 1), line: row, raw: document.substring(with: row),
+            detail: .words, textFrom: document.substring(from:), visible: visible, lineAt: { _ in
+                #expect(visible == nil)
+                #expect(requests.dropFirst() == firstWords[...])
+                return nil
+            }
+        ) { range in
+            requests.append(range)
+            return CGRect(x: range.location, y: 0, width: range.length, height: 15)
+        })
+        let expected = visible == nil ? ["green", "bird", "last", "word"] : ["green", "bird"]
+        #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == expected)
+        #expect(requests.count == Set(requests).count)
+    }
+}
+
+@Test func pointedWordsShareOneBudgetWithLaterLinesEvenWhenBoundsAreMissing() throws {
+    let first = "bird bird\n"
+    let text = first + String(repeating: "bird ", count: 600)
+    let row = NSRange(location: 0, length: first.utf16.count)
+    var attempts = 0
+    let passage = try #require(CaptureLayout.pointed(
+        at: .zero, line: row, raw: first, detail: .words, textFrom: { _ in text },
+        visible: nil, lineAt: { _ in nil }
+    ) { range in
+        if range.length == 4 { attempts += 1; return nil }
+        return CGRect(x: 0, y: 0, width: 80, height: 16)
+    })
+    #expect(passage.text == text)
+    #expect(attempts > 2 && attempts <= 512)
+}
+
+@Test func pointedReadingVerifiesTheLineBeforeUsingTheRemainder() throws {
+    let frame = CGRect(x: 20, y: 20, width: 40, height: 18)
+    let row = NSRange(location: 5, length: 5)
+    for suffix in [nil, "birdsong\nmore", "bird\nmore"] {
+        var requests = 0
+        func read(at point: CGPoint) -> Passage? {
+            CaptureLayout.pointed(at: point, line: row, raw: "bird\n", detail: .none, textFrom: { start in
+                requests += 1
+                #expect(start == row.location)
+                return suffix
+            }, visible: nil, lineAt: { _ in
+                Issue.record("Highlighting is off")
+                return nil
+            }) { range in
+                #expect(range == NSRange(location: 5, length: 4))
+                return frame
+            }
+        }
+        #expect(read(at: .zero) == nil)
+        #expect(requests == 0)
+        let passage = try #require(read(at: CGPoint(x: frame.midX, y: frame.midY)))
+        #expect(requests == 1)
+        #expect(passage.text == (suffix == "bird\nmore" ? "bird\nmore" : "bird"))
+        #expect(passage.lines.first?.rect == frame)
+        #expect(passage.words.isEmpty)
+    }
+}
+
 @Test func captureClipsSoftWrapsAndHardBreaksToTheSelection() {
     // The selection starts partway through one visual line and ends partway through another.
     let text = "one two three\r\nfour"

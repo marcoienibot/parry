@@ -9,7 +9,7 @@
 "settings" = "Iestatījumi…";
 "quit" = "Aizvērt parry";
 "hover" = "Lasīt, novietojot rādītāju";
-"hoverHelp" = "Lai noklausītos rindu, nekustiniet rādītāju virs tās.";
+"hoverHelp" = "Turiet rādītāju nekustīgi virs rindas, no kuras jāsāk lasīt.";
 "delay" = "Gaidīšanas laiks";
 "shortcut" = "Tastatūras saīsne";
 "shortcutHelp" = "Nospiediet vienreiz, lai sāktu lasīt, un vēlreiz, lai pārtrauktu. Priekšroka ir atlasītajam tekstam.";
@@ -35,7 +35,7 @@
 "color" = "Krāsa";
 "opacity" = "Necaurspīdīgums";
 "access" = "Pieejamība";
-"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu un rindu zem rādītāja.";
+"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai lasīt no rindas zem rādītāja līdz teksta beigām.";
 "screen" = "Ekrāna ierakstīšana";
 "screenHelp" = "Nav obligāta. Atpazīst tekstu attēlos un lietotnēs, kas nedod piekļuvi tekstam. Attēli paliek šajā Mac datorā.";
 "allow" = "Atļaut…";

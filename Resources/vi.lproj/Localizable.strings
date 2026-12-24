@@ -9,7 +9,7 @@
 "settings" = "Cài đặt…";
 "quit" = "Thoát parry";
 "hover" = "Đọc khi di con trỏ đến";
-"hoverHelp" = "Giữ con trỏ đứng yên trên một dòng để nghe nội dung dòng đó.";
+"hoverHelp" = "Giữ con trỏ đứng yên trên dòng bạn muốn bắt đầu đọc.";
 "delay" = "Thời gian chờ";
 "shortcut" = "Phím tắt";
 "shortcutHelp" = "Nhấn một lần để đọc và nhấn lần nữa để dừng. Văn bản được chọn sẽ được ưu tiên.";
@@ -35,7 +35,7 @@
 "color" = "Màu";
 "opacity" = "Độ mờ đục";
 "access" = "Trợ năng";
-"accessHelp" = "Cho phép parry đọc văn bản được chọn và dòng bên dưới con trỏ.";
+"accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc đọc từ dòng bên dưới con trỏ đến hết văn bản.";
 "screen" = "Ghi màn hình";
 "screenHelp" = "Không bắt buộc. Nhận dạng văn bản trong hình ảnh và ứng dụng không cho phép truy cập văn bản. Hình ảnh không rời khỏi máy Mac này.";
 "allow" = "Cho phép…";
