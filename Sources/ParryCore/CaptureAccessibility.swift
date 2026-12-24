@@ -124,9 +124,10 @@ package enum CaptureLayout {
 
     package static func singleLine(text: String, start: Int, frame: CGRect, detail: CaptureDetail = .words,
                            bounds: @escaping (NSRange) -> CGRect?) -> Passage {
-        let range = NSRange(location: 0, length: text.utf16.count)
-        let words = detail == .words ? words(in: text, range: range, start: start, bounds: bounds) : []
-        return Passage(text: text, words: words, lines: [TextBox(range: range, rect: frame)])
+        let range = NSRange(location: start, length: text.utf16.count)
+        let line = TextBox(range: NSRange(location: 0, length: range.length), rect: frame)
+        return passage(text: text, range: range, visible: nil, detail: detail,
+                       firstLine: (line, NSMaxRange(range)), lineAt: { _ in nil }, bounds: bounds)
     }
 
     package static func selection(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail = .words,
@@ -167,11 +168,29 @@ package enum CaptureLayout {
         guard detail != .none, let range, range.length == text.utf16.count else {
             return Passage(text: text, lines: lines, isSelection: firstLine == nil)
         }
-        let slice = visible.map { NSIntersectionRange($0, range) } ?? range
-        guard slice.length > 0 else { return Passage(text: text, lines: lines, isSelection: firstLine == nil) }
-        var index = max(slice.location, firstLine?.next ?? 0)
         let nsText = text as NSString
         let deadline = ContinuousClock.now + .milliseconds(300)
+        var words = [TextBox]()
+        var attempts = 0
+        func appendWords(in local: NSRange) {
+            nsText.enumerateSubstrings(in: local, options: [.byWords, .substringNotRequired]) { _, word, _, stop in
+                guard attempts < 512, .now < deadline, !Task.isCancelled else {
+                    stop.pointee = true
+                    return
+                }
+                attempts += 1
+                if let rect = bounds(NSRange(location: range.location + word.location, length: word.length)) {
+                    words.append(TextBox(range: word, rect: rect))
+                }
+            }
+        }
+
+        // The hit confirms this line is visible even if the host disagrees.
+        // Measure its words before later lines can exhaust the shared budget.
+        if detail == .words, let firstLine { appendWords(in: firstLine.box.range) }
+        let slice = visible.map { NSIntersectionRange($0, range) } ?? range
+        let start = max(slice.location, firstLine?.next ?? 0)
+        var index = start
 
         // Intersect each wrapped line with the passage, including partial
         // words at either end. Older clients may only support hard line breaks.
@@ -193,30 +212,10 @@ package enum CaptureLayout {
             guard next > index else { break }
             index = next
         }
-        let local = NSRange(location: slice.location - range.location, length: slice.length)
-        let words = detail == .words
-            ? words(in: text, range: local, start: range.location, deadline: deadline, bounds: bounds)
-            : []
-        return Passage(text: text, words: words, lines: lines, isSelection: firstLine == nil)
-    }
-
-    private static func words(in text: String, range: NSRange, start: Int,
-                              deadline: ContinuousClock.Instant = .now + .milliseconds(300),
-                              bounds: @escaping (NSRange) -> CGRect?) -> [TextBox] {
-        // Bound IPC even when an app omits AXVisibleCharacterRange on Select All.
-        var boxes = [TextBox]()
-        var attempts = 0
-        (text as NSString).enumerateSubstrings(in: range, options: [.byWords, .substringNotRequired]) { _, word, _, stop in
-            guard attempts < 512, .now < deadline, !Task.isCancelled else {
-                stop.pointee = true
-                return
-            }
-            attempts += 1
-            if let rect = bounds(NSRange(location: start + word.location, length: word.length)) {
-                boxes.append(TextBox(range: word, rect: rect))
-            }
+        if detail == .words, start < NSMaxRange(slice) {
+            appendWords(in: NSRange(location: start - range.location, length: NSMaxRange(slice) - start))
         }
-        return boxes
+        return Passage(text: text, words: words, lines: lines, isSelection: firstLine == nil)
     }
 }
 
