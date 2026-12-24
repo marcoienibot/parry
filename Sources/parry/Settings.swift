@@ -27,8 +27,8 @@ enum Page: String, CaseIterable {
         switch self {
         case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp"]
         case .voice: ["provider", "system", "speed", "preview", "local", "Kokoro"]
-        case .highlight: ["scope", "word", "line", "style", "color", "fill", "opacity", "outline", "underline"]
-        case .permissions: ["access", "screen", "accessHelp", "screenHelp"]
+        case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
+        case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
     }
     func matches(_ query: String) -> Bool {
@@ -40,6 +40,11 @@ enum Page: String, CaseIterable {
     @Published var page = Page.general
     @Published var query = ""
     var results: [Page] { Page.allCases.filter { $0.matches(query.trimmingCharacters(in: .whitespaces)) } }
+
+    func show(_ destination: Page) {
+        if !results.contains(destination) { query = "" }
+        page = destination
+    }
 }
 
 struct Settings: View {
@@ -159,7 +164,7 @@ struct Settings: View {
         }
         if !reader.access {
             Section {
-                Button { navigation.page = .permissions } label: {
+                Button { navigation.show(.permissions) } label: {
                     HStack {
                         Image(systemName: "hand.raised.fill").foregroundStyle(.blue)
                         Text(L("missing")).fixedSize(horizontal: false, vertical: true)
@@ -248,9 +253,9 @@ struct Settings: View {
                 Image(nsImage: parrotImage).resizable().frame(width: 45, height: 45).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) { Text("Kokoro").fontWeight(.medium); Text(L("local")).foregroundStyle(.secondary) }
                 Spacer()
-                Button(L("preview")) { navigation.page = .voice }
+                Button(L("preview")) { navigation.show(.voice) }
             }
-            Button { navigation.page = .general } label: {
+            Button { navigation.show(.general) } label: {
                 HStack {
                     Text(L("guide")).fixedSize(horizontal: false, vertical: true)
                     Spacer()

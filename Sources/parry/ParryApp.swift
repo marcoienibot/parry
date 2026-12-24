@@ -28,7 +28,7 @@ import SwiftUI
         let edit = NSMenu()
         for (key, action) in [("a", #selector(NSText.selectAll(_:))), ("x", #selector(NSText.cut(_:))),
                               ("c", #selector(NSText.copy(_:))), ("v", #selector(NSText.paste(_:))),
-                              ("f", #selector(findSettings))] {
+                              ("f", #selector(findSettings)), ("w", #selector(NSWindow.performClose(_:)))] {
             edit.addItem(withTitle: key, action: action, keyEquivalent: key)
         }
         bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
