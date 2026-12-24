@@ -57,10 +57,6 @@ enum CaptureAccessibility {
             return (range?.length ?? 0) > 0 ? .blocked : nil
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blocked }
-        guard let range, range.length == text.utf16.count else {
-            // Browsers sometimes expose a selection without its document offsets.
-            return .found(Passage(text: text, isSelection: true))
-        }
         let visible = axRange(element.value(kAXVisibleCharacterRangeAttribute))
         let passage = CaptureLayout.selection(text: text, range: range, visible: visible,
                                               lineAt: element.line, bounds: element.bounds)
@@ -103,8 +99,13 @@ enum CaptureLayout {
         return Passage(text: text, words: words, lines: [TextBox(range: range, rect: frame)])
     }
 
-    static func selection(text: String, range: NSRange, visible: NSRange?,
+    static func selection(text: String, range: NSRange?, visible: NSRange?,
                           lineAt: (Int) -> NSRange?, bounds: @escaping (NSRange) -> CGRect?) -> Passage {
+        // A browser may expose the selection without document offsets, or
+        // normalize its line endings. Never infer offsets into adjacent text.
+        guard let range, range.length == text.utf16.count else {
+            return Passage(text: text, isSelection: true)
+        }
         let slice = visible.map { NSIntersectionRange($0, range) } ?? range
         guard slice.length > 0 else { return Passage(text: text, isSelection: true) }
         var lines = [TextBox]()

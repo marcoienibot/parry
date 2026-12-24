@@ -52,6 +52,32 @@ import Testing
     #expect(passage == Passage(text: "hello", isSelection: true))
 }
 
+@Test func capturePreservesOnlySelectedTextWhenDocumentOffsetsAreUnreliable() {
+    let text = "one\ntwo"
+    for range in [nil, NSRange(location: 77, length: 8)] {
+        let passage = CaptureLayout.selection(text: text, range: range, visible: nil) { _ in
+            Issue.record("The document range is unknown")
+            return nil
+        } bounds: { _ in
+            Issue.record("The document bounds are unknown")
+            return nil
+        }
+        #expect(passage == Passage(text: text, isSelection: true))
+    }
+}
+
+@Test func captureLimitsGeometryWorkForLargeSelectionsWithoutTruncatingSpeech() {
+    let text = String(repeating: "bird ", count: 10_000)
+    let selection = NSRange(location: 0, length: text.utf16.count)
+    var requests = 0
+    let passage = CaptureLayout.selection(text: text, range: selection, visible: nil, lineAt: { _ in nil }) { _ in
+        requests += 1
+        return nil
+    }
+    #expect(passage.text == text)
+    #expect(requests <= 513)
+}
+
 @Test func captureUsesLineGeometryWhenTheHostDoesNotExposeWordBounds() {
     let frame = CGRect(x: -200, y: 70, width: 125, height: 20)
     let passage = CaptureLayout.singleLine(text: "A label", start: 17, frame: frame) { _ in nil }
