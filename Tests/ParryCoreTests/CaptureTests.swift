@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import CoreText
 import Foundation
@@ -120,5 +121,66 @@ import Testing
     #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == ["Green", "parrot"])
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.words.last?.rect.contains(point) == false)
+    let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .none))
+    #expect(dwell.words.isEmpty)
+    #expect(dwell.lines.first?.rect.contains(point) == true)
     #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
+}
+
+@Test func captureRequiresAccessibilityEvenWhenScreenCaptureIsAllowed() {
+    // Only .unavailable may fall through to OCR. Denied permissions and
+    // failed selection/protection checks must take the .blocked path.
+    guard case .blocked = CaptureAccessibility.read(at: .zero, detail: .none, trusted: false) else {
+        Issue.record("Reading without Accessibility must not proceed to OCR")
+        return
+    }
+    for error in [AXError.cannotComplete, .invalidUIElement, .apiDisabled, .failure] {
+        #expect(throws: (any Error).self) { try CaptureAccessibility.check(error) }
+    }
+    for status in [AXError.success, .attributeUnsupported, .noValue, .notImplemented] {
+        #expect(throws: Never.self) { try CaptureAccessibility.check(status) }
+    }
+}
+
+@Test func captureNeverReadsAnEntireSoftWrappedLabelBasedOnHeight() {
+    let text = "first line second line"
+    for height in [24, 32, 48] {
+        let frame = CGRect(x: 0, y: 0, width: 75, height: height)
+        for first in [nil, NSRange(location: 0, length: 11)] {
+            let passage = CaptureLayout.label(text: text, frame: frame, firstLine: first, detail: .words) { _ in
+                Issue.record("Wrapped labels must defer to OCR")
+                return nil
+            }
+            #expect(passage == nil)
+        }
+        let complete = NSRange(location: 0, length: text.utf16.count)
+        let single = CaptureLayout.label(text: text, frame: frame, firstLine: complete, detail: .lines) { _ in nil }
+        #expect(single?.text == text)
+    }
+}
+
+@Test func captureSkipsUnneededGeometryButRetainsHoverFrameForDwell() {
+    let text = "green parrot"
+    let range = NSRange(location: 5, length: text.utf16.count)
+    let frame = CGRect(x: 22, y: 70, width: 190, height: 22)
+    for detail in [CaptureDetail.none, .lines] {
+        var requests = [NSRange]()
+        let selection = CaptureLayout.selection(text: text, range: range, visible: nil, detail: detail) { _ in
+            #expect(detail == .lines)
+            return range
+        } bounds: { query in
+            requests.append(query)
+            return frame
+        }
+        #expect(selection.text == text)
+        #expect(selection.words.isEmpty)
+        #expect(requests == (detail == .none ? [] : [range]))
+        #expect(selection.lines.count == (detail == .none ? 0 : 1))
+        let hover = CaptureLayout.singleLine(text: text, start: 5, frame: frame, detail: detail) { _ in
+            Issue.record("No word bounds should be requested")
+            return nil
+        }
+        #expect(hover.words.isEmpty)
+        #expect(hover.lines.first?.rect == frame)
+    }
 }

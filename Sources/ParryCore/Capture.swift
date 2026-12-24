@@ -4,6 +4,9 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
+/// Hover retains the line frame in every mode so dwell suppression can use it.
+public enum CaptureDetail: Sendable { case words, lines, none }
+
 /// One request per dwell or shortcut. Blocking Accessibility and Vision work runs
 /// on a separate actor, never on the main actor or for every mouse movement.
 public final class TextCapture: Sendable {
@@ -12,24 +15,22 @@ public final class TextCapture: Sendable {
     public init() {}
 
     /// The point uses Quartz screen coordinates, including on secondary displays.
-    public func read(at point: CGPoint, allowOCR: Bool) async -> Passage? {
+    public func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail = .words) async -> Passage? {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return nil }
-        return await worker.read(at: point, allowOCR: allowOCR)
+        return await worker.read(at: point, allowOCR: allowOCR, detail: detail)
     }
 }
 
 private actor CaptureWorker {
-    func read(at point: CGPoint, allowOCR: Bool) async -> Passage? {
+    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> Passage? {
         guard !Task.isCancelled else { return nil }
-        if AXIsProcessTrusted() {
-            switch CaptureAccessibility.read(at: point) {
-            case .found(let passage):
-                return Task.isCancelled ? nil : passage
-            case .blocked:
-                return nil
-            case .unavailable:
-                break
-            }
+        switch CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted()) {
+        case .found(let passage):
+            return Task.isCancelled ? nil : passage
+        case .blocked:
+            return nil
+        case .unavailable:
+            break
         }
 
         guard allowOCR, !Task.isCancelled, CGPreflightScreenCaptureAccess() else { return nil }
@@ -42,7 +43,7 @@ private actor CaptureWorker {
         config.dynamicRange = .sdr
         guard let output = try? await SCScreenshotManager.captureScreenshot(rect: crop, configuration: config),
               let image = output.sdrImage, !Task.isCancelled else { return nil }
-        let passage = autoreleasepool { CaptureOCR.read(image: image, in: crop, at: point) }
+        let passage = autoreleasepool { CaptureOCR.read(image: image, in: crop, at: point, detail: detail) }
         return Task.isCancelled ? nil : passage
     }
 }
@@ -68,7 +69,7 @@ enum CaptureOCR {
                width: box.width * crop.width, height: box.height * crop.height)
     }
 
-    static func read(image: CGImage, in crop: CGRect, at point: CGPoint) -> Passage? {
+    static func read(image: CGImage, in crop: CGRect, at point: CGPoint, detail: CaptureDetail = .words) -> Passage? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = true
@@ -97,12 +98,14 @@ enum CaptureOCR {
               !Task.isCancelled else { return nil }
         let text = candidate.string
         let full = NSRange(location: 0, length: text.utf16.count)
+        let lines = [TextBox(range: full, rect: line)]
+        guard detail == .words else { return Passage(text: text, lines: lines) }
         var words = [TextBox]()
         text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, range, _, _ in
             if let observation = try? candidate.boundingBox(for: range) {
                 words.append(TextBox(range: NSRange(range, in: text), rect: screenRect(observation.boundingBox, in: crop)))
             }
         }
-        return Passage(text: text, words: words, lines: [TextBox(range: full, rect: line)])
+        return Passage(text: text, words: words, lines: lines)
     }
 }

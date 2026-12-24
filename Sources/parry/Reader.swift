@@ -6,11 +6,31 @@ import SwiftUI
 
 enum Trigger { case hover, shortcut, preview }
 
+extension Scope {
+    var captureDetail: CaptureDetail {
+        switch self {
+        case .word: .words
+        case .line: .lines
+        case .off: .none
+        }
+    }
+}
+
+/// Speech reports UTF-16 positions within its utterance. When only part of
+/// the sample is spoken, the marker still uses the full text view's offsets.
+func previewRangeInSample(_ range: NSRange, selection: NSRange?) -> NSRange? {
+    guard range.location != NSNotFound else { return nil }
+    guard let selection, selection.length > 0 else { return range }
+    guard range.location <= selection.length, range.length <= selection.length - range.location else { return nil }
+    return NSRange(location: selection.location + range.location, length: range.length)
+}
+
 /// Schedule work only at a new dwell point. Tiny hand movements should neither
 /// delay the dwell forever nor start the same line again.
 struct Dwell {
     private var anchor: CGPoint?
     private var lastLine: CGRect?
+    private var lastSelection: Int?
 
     mutating func moved(to point: CGPoint) -> Bool {
         if let lastLine {
@@ -22,8 +42,14 @@ struct Dwell {
         return true
     }
 
-    mutating func remember(_ passage: Passage) {
+    /// Selections have priority regardless of the pointer's position. Keep a
+    /// fingerprint only, so a long selection isn't held after reading ends.
+    @discardableResult
+    mutating func remember(_ passage: Passage) -> Bool {
         lastLine = passage.isSelection ? nil : passage.lines.first?.rect
+        let key = passage.isSelection ? passage.text.hashValue : nil
+        defer { lastSelection = key }
+        return key == nil || key != lastSelection
     }
 }
 
@@ -44,21 +70,25 @@ struct Dwell {
     @Published private(set) var access = AXIsProcessTrusted()
     @Published private(set) var screen = CGPreflightScreenCaptureAccess()
     @Published private(set) var voices: [SpeechVoice] = []
-    @Published private(set) var active: Trigger?
+    @Published private(set) var active: Trigger? {
+        didSet { if oldValue != active { updateInteractionMonitors() } }
+    }
     @Published private(set) var feedback: String?
     @Published private(set) var recording = false
     @Published private(set) var shortcutError: String?
     @Published private(set) var previewRange: NSRange?
     var onStatusChange: (() -> Void)?
     var showPermissions: (() -> Void)?
+    weak var sampleView: SampleText?
     private let hotKey = HotKey()
     private let speech = SpeechEngine()
     private let capture = TextCapture()
     private let highlight = Highlight()
     private var keyMonitor: Any?
     private var movementMonitor: Any?
+    private var interactionMonitors: [Any] = []
+    private var positionValid = true
     private var dwell = Dwell()
-    private var lastSelection: Int?
     private var pendingHover: Task<Void, Never>?
     private var pendingRead: Task<Void, Never>?
     private var generation = 0
@@ -137,36 +167,70 @@ struct Dwell {
         movementMonitor = nil
         resetHover()
         if active == .hover { stop() }
+        updateInteractionMonitors()
         guard preferences.hover else { return }
-        movementMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .scrollWheel]) {
-            [weak self] event in
-            guard let self else { return }
-            if event.type == .mouseMoved { self.moved() }
-            else {
-                self.resetHover()
-                if self.active == .hover { self.stop() }
-                else { self.highlight.hide() }
-            }
+        movementMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            if let point = event.cgEvent?.location { self?.moved(to: point, sample: false) }
+        }
+    }
+
+    /// The shortcut also needs to notice when a click or scroll makes its
+    /// captured rectangles stale. Never monitor movement for shortcut mode.
+    private func updateInteractionMonitors() {
+        guard preferences.hover || active == .shortcut else {
+            interactionMonitors.forEach { NSEvent.removeMonitor($0) }
+            interactionMonitors.removeAll()
+            return
+        }
+        guard interactionMonitors.isEmpty else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let external = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
+            self?.pointerInteraction()
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.pointerInteraction()
+            return event
+        }
+        interactionMonitors = [external, local].compactMap { $0 }
+    }
+
+    private func pointerInteraction() {
+        resetHover()
+        if active == .hover { stop() }
+        if active == .shortcut && positionValid {
+            positionValid = false
+            highlight.hide()
         }
     }
 
     func resetHover() {
         pendingHover?.cancel()
+        pendingHover = nil
         dwell = Dwell()
-        lastSelection = nil
     }
 
-    private func moved() {
+    func sampleMoved() {
+        guard preferences.hover, let point = CGEvent(source: nil)?.location else { return }
+        moved(to: point, sample: true)
+    }
+
+    private func moved(to point: CGPoint, sample: Bool) {
         guard !recording, active == nil || active == .hover, NSEvent.pressedMouseButtons == 0,
-              let point = CGEvent(source: nil)?.location, dwell.moved(to: point) else { return }
+              dwell.moved(to: point) else { return }
         pendingHover?.cancel()
-        if active == .hover && pendingRead != nil { stop() }
+        if pendingRead != nil {
+            // Moving away invalidates this lookup, not the speech that was
+            // already playing while we checked for a new selection.
+            pendingRead?.cancel()
+            pendingRead = nil
+            if !playing { active = nil; onStatusChange?() }
+        }
         let delay = preferences.delay
         pendingHover = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard let self, !self.recording, self.active == nil || self.active == .hover,
+            guard let self, !Task.isCancelled, !self.recording, self.active == nil || self.active == .hover,
                   let now = CGEvent(source: nil)?.location, hypot(point.x - now.x, point.y - now.y) < 6,
-                  NSEvent.pressedMouseButtons == 0, !NSApp.isActive else { return }
+                  NSEvent.pressedMouseButtons == 0, NSApp.isActive == sample else { return }
             self.read(at: now, trigger: .hover)
         }
     }
@@ -178,31 +242,33 @@ struct Dwell {
     }
 
     private func read(at point: CGPoint, trigger: Trigger) {
+        if trigger == .shortcut { stop() }
+        positionValid = true
+        let detail = preferences.scope.captureDetail
+        if NSApp.isActive {
+            if let passage = sampleView?.passage(at: point, detail: detail) {
+                if trigger != .hover || dwell.remember(passage) { play(passage, trigger: trigger) }
+                return
+            }
+            if trigger == .hover { return }
+        }
         refreshPermissions()
-        guard access || screen else {
+        guard access else {
             if trigger == .shortcut { feedback = L("missing"); showPermissions?() }
             return
         }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
-        if trigger == .shortcut { stop() }
         if active == nil { active = trigger; onStatusChange?() }
         pendingRead = Task { [weak self, capture, screen] in
-            let passage = await capture.read(at: point, allowOCR: screen)
+            let passage = await capture.read(at: point, allowOCR: screen, detail: detail)
             guard !Task.isCancelled, let self else { return }
             self.pendingRead = nil
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front, let passage else {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front, let passage,
+                  trigger != .hover || self.dwell.remember(passage) else {
                 if trigger == .shortcut { self.feedback = L("empty") }
                 if !self.playing { self.active = nil; self.onStatusChange?() }
                 return
-            }
-            if trigger == .hover {
-                self.dwell.remember(passage)
-                if passage.isSelection && self.lastSelection == passage.text.hashValue {
-                    if !self.playing { self.active = nil; self.onStatusChange?() }
-                    return
-                }
-                self.lastSelection = passage.isSelection ? passage.text.hashValue : nil
             }
             self.play(passage, trigger: trigger)
         }
@@ -219,13 +285,17 @@ struct Dwell {
 
     func preview() {
         if active != nil { stop(); return }
-        play(Passage(text: sample), trigger: .preview)
+        let passage = sampleView?.passage(at: nil, detail: .words) ?? Passage(text: sample)
+        let selection = passage.isSelection ? sampleView?.selectedRange() : nil
+        play(passage, trigger: .preview, previewSelection: selection)
     }
 
     private var playing = false
 
-    private func play(_ passage: Passage, trigger: Trigger) {
-        stop()
+    private func play(_ passage: Passage, trigger: Trigger, previewSelection: NSRange? = nil) {
+        generation &+= 1
+        pendingHover?.cancel()
+        highlight.hide()
         active = trigger
         playing = true
         feedback = nil
@@ -234,8 +304,9 @@ struct Dwell {
         speech.speak(passage.text, provider: preferences.provider, voice: voice, speed: preferences.speed) {
             [weak self] range in
             guard let self, self.generation == current else { return }
-            if trigger == .preview { self.previewRange = range }
-            else if let rect = passage.bounds(for: range, scope: self.preferences.scope) {
+            if trigger == .preview {
+                self.previewRange = previewRangeInSample(range, selection: previewSelection)
+            } else if self.positionValid, let rect = passage.bounds(for: range, scope: self.preferences.scope) {
                 self.highlight.show(rect, with: self.preferences)
             } else { self.highlight.hide() }
         } completion: { [weak self] success in

@@ -8,7 +8,8 @@ import SwiftUI
     private var settings: NSWindow?
     private var previousApp: NSRunningApplication?
     private lazy var parrot: NSImage? = {
-        let image = NSImage(named: "MenuParrot")
+        let image = Bundle.main.url(forResource: "MenuParrot", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
+            ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: "parry")
         image?.isTemplate = true
         image?.size = NSSize(width: 21, height: 21)
         return image
