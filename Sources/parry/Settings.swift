@@ -220,7 +220,8 @@ struct Settings: View {
                                 set: { reader.preferences.tint = Tint(color: $0) }), supportsOpacity: false)
                         .labelsHidden().frame(width: 48)
                 }.accessibilityElement(children: .contain)
-                Level("opacity", value: $reader.preferences.opacity, range: 0.1...1, step: 0.02, suffix: "%")
+                Level("opacity", value: $reader.preferences.effectiveOpacity,
+                      range: reader.preferences.opacityRange, step: 0.02, suffix: "%")
             }
         }
     }
