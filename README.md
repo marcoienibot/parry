@@ -22,8 +22,19 @@ To update, quit parry from its menu and replace the copy in Applications. To rem
 
 ## First reading
 
-- Click the parrot in the menu bar and choose **Settings…**. In **Voice**, select a voice that matches your text and click **Listen**. Try selecting just a few words in the sample.
-- In **Permissions**, allow **Accessibility** to read other apps. This lets parry find the selection and text under your pointer. For pictures and apps that don't expose text, you can also allow **Screen Recording** for on-device text recognition. Relaunch parry if macOS asks. After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.
+Click the parrot in the menu bar and choose **Settings…**. In **Voice**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
+
+### Allow reading in other apps
+
+1. In parry’s **Permissions**, click **Allow…** beside **Accessibility**. If no prompt appears, click **Open System Settings** below that button.
+2. On [macOS 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes), this opens **Privacy & Security → System & App Protection Override**. Click **+** and pick **parry** under **Recently Requested**. If it’s missing, use **Choose App…** and select the installed copy.
+3. Click **Choose Apps** to limit access. Use **+** to select the app you want to read, such as TextEdit. Click **Add** and authenticate if prompted. The separate **Override System Protections** option grants control over your entire Mac.
+4. For text in images, optionally allow **Screen Recording** in parry’s **Permissions** section. Recognition runs on your Mac. Relaunch parry if prompted.
+
+After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.
+
+### Try it
+
 - In a text editor, select a few words and press **⌥⌘R**. Move the pointer elsewhere and try again. A selection that the front app shares takes precedence over the pointer. To read a line instead, clear the selection first.
 - To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line. Move to a new line and pause there to read it. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Press Escape to cancel.
