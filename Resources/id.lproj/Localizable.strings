@@ -53,3 +53,12 @@
 "reading" = "Membaca…";
 "ready" = "Siap";
 "guide" = "Pilih teks atau tunjuk baris, lalu tekan pintasan.";
+"version" = "Versi";
+"sourceCode" = "Kode sumber";
+"checkUpdates" = "Periksa pembaruan…";
+"updateHelp" = "parry tidak pernah memeriksa pembaruan secara otomatis.";
+"checkingUpdates" = "Memeriksa pembaruan…";
+"upToDate" = "parry sudah diperbarui ke versi terbaru";
+"updateAvailable" = "parry %@ tersedia";
+"openReleases" = "Buka halaman rilis";
+"updateFailed" = "Tidak dapat memeriksa pembaruan.";

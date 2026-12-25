@@ -53,3 +53,12 @@
 "reading" = "Läser upp…";
 "ready" = "Klar";
 "guide" = "Markera text eller peka på en rad och tryck sedan på kortkommandot.";
+"version" = "Version";
+"sourceCode" = "Källkod";
+"checkUpdates" = "Sök efter uppdateringar…";
+"updateHelp" = "parry söker aldrig automatiskt.";
+"checkingUpdates" = "Söker efter uppdateringar…";
+"upToDate" = "parry är uppdaterad";
+"updateAvailable" = "parry %@ är tillgänglig";
+"openReleases" = "Öppna sidan med utgåvor";
+"updateFailed" = "Det gick inte att söka efter uppdateringar.";

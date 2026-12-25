@@ -53,3 +53,12 @@
 "reading" = "Okunuyor…";
 "ready" = "Hazır";
 "guide" = "Metin seçin veya işaretçiyi bir satırın üzerine getirin, ardından kestirmeye basın.";
+"version" = "Sürüm";
+"sourceCode" = "Kaynak kodu";
+"checkUpdates" = "Güncellemeleri denetle…";
+"updateHelp" = "parry kendiliğinden güncelleme denetlemez.";
+"checkingUpdates" = "Güncellemeler denetleniyor…";
+"upToDate" = "parry güncel";
+"updateAvailable" = "parry %@ kullanılabilir";
+"openReleases" = "Sürümler sayfasını aç";
+"updateFailed" = "Güncellemeler denetlenemedi.";

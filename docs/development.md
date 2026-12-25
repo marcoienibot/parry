@@ -43,6 +43,12 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
+### Checking for updates
+
+1. In General, click **Check for Updates…**. Compare the result with the [latest public release](https://github.com/marcoienibot/parry/releases/latest). While checking, the button should be disabled.
+2. Try again offline. Confirm the failure message appears and **Open Releases Page** points to the same public GitHub page. Reconnect and retry.
+3. Switch to Voice during a check. Return to General and confirm the check was cancelled and no stale result appears.
+
 ## Package
 
 ```sh

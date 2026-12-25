@@ -53,3 +53,12 @@
 "reading" = "Se citește…";
 "ready" = "Gata";
 "guide" = "Selectați textul sau indicați un rând, apoi apăsați combinația de taste.";
+"version" = "Versiune";
+"sourceCode" = "Cod sursă";
+"checkUpdates" = "Caută actualizări…";
+"updateHelp" = "parry nu caută niciodată actualizări automat.";
+"checkingUpdates" = "Se caută actualizări…";
+"upToDate" = "parry este la zi";
+"updateAvailable" = "parry %@ este disponibil";
+"openReleases" = "Deschide pagina de versiuni";
+"updateFailed" = "Nu s-au putut căuta actualizări.";

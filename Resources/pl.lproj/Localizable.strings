@@ -53,3 +53,12 @@
 "reading" = "Czytanie…";
 "ready" = "Gotowe";
 "guide" = "Zaznacz tekst lub wskaż wiersz, a następnie naciśnij skrót klawiszowy.";
+"version" = "Wersja";
+"sourceCode" = "Kod źródłowy";
+"checkUpdates" = "Sprawdź uaktualnienia…";
+"updateHelp" = "parry nie sprawdza uaktualnień samodzielnie.";
+"checkingUpdates" = "Sprawdzanie uaktualnień…";
+"upToDate" = "parry jest aktualny";
+"updateAvailable" = "Dostępna jest wersja %@ aplikacji parry";
+"openReleases" = "Otwórz stronę wydań";
+"updateFailed" = "Nie udało się sprawdzić dostępności uaktualnień.";

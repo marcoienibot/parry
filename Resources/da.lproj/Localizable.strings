@@ -53,3 +53,12 @@
 "reading" = "Læser op…";
 "ready" = "Klar";
 "guide" = "Marker tekst, eller peg på en linje, og tryk derefter på genvejen.";
+"version" = "Version";
+"sourceCode" = "Kildekode";
+"checkUpdates" = "Søg efter opdateringer…";
+"updateHelp" = "parry søger aldrig automatisk.";
+"checkingUpdates" = "Søger efter opdateringer…";
+"upToDate" = "parry er ajour";
+"updateAvailable" = "parry %@ er tilgængelig";
+"openReleases" = "Åbn siden med udgivelser";
+"updateFailed" = "Kunne ikke søge efter opdateringer.";

@@ -53,3 +53,12 @@
 "reading" = "Notiek lasīšana…";
 "ready" = "Gatavs";
 "guide" = "Atlasiet tekstu vai novietojiet rādītāju virs rindas un nospiediet saīsni.";
+"version" = "Versija";
+"sourceCode" = "Pirmkods";
+"checkUpdates" = "Meklēt atjauninājumus…";
+"updateHelp" = "parry pats nemeklē atjauninājumus.";
+"checkingUpdates" = "Meklē atjauninājumus…";
+"upToDate" = "parry ir atjaunināts";
+"updateAvailable" = "Pieejama parry versija %@";
+"openReleases" = "Atvērt laidienu lapu";
+"updateFailed" = "Neizdevās meklēt atjauninājumus.";

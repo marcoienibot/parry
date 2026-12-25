@@ -53,3 +53,12 @@
 "reading" = "読み上げ中…";
 "ready" = "準備完了";
 "guide" = "テキストを選択するか行にポインタを合わせてから、ショートカットキーを押してください。";
+"version" = "バージョン";
+"sourceCode" = "ソースコード";
+"checkUpdates" = "アップデートを確認…";
+"updateHelp" = "parryが自動でアップデートを確認することはありません。";
+"checkingUpdates" = "アップデートを確認中…";
+"upToDate" = "parryは最新です";
+"updateAvailable" = "parry %@を利用できます";
+"openReleases" = "リリースページを開く";
+"updateFailed" = "アップデートを確認できませんでした。";

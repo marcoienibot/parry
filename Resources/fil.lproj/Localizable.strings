@@ -53,3 +53,12 @@
 "reading" = "Nagbabasa…";
 "ready" = "Handa na";
 "guide" = "Pumili ng teksto o itapat ang pointer sa isang linya, saka pindutin ang shortcut.";
+"version" = "Bersyon";
+"sourceCode" = "Source code";
+"checkUpdates" = "Maghanap ng update…";
+"updateHelp" = "Hindi kusang naghahanap ng update ang parry.";
+"checkingUpdates" = "Naghahanap ng update…";
+"upToDate" = "Pinakabagong bersyon na ang gamit mong parry";
+"updateAvailable" = "May bagong bersyon ng parry: %@";
+"openReleases" = "Buksan ang pahina ng mga release";
+"updateFailed" = "Hindi makapaghanap ng mga update.";

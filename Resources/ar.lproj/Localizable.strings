@@ -53,3 +53,12 @@
 "reading" = "جارٍ القراءة…";
 "ready" = "جاهز";
 "guide" = "حدّد نصًا أو أشِر إلى سطر ثم اضغط على مفاتيح الاختصار.";
+"version" = "الإصدار";
+"sourceCode" = "الكود المصدري";
+"checkUpdates" = "التحقق من وجود تحديثات…";
+"updateHelp" = "لا يبحث parry عن التحديثات تلقائيًا.";
+"checkingUpdates" = "جارٍ التحقق من وجود تحديثات…";
+"upToDate" = "لديك أحدث إصدار من parry";
+"updateAvailable" = "يتوفر parry %@";
+"openReleases" = "فتح صفحة الإصدارات";
+"updateFailed" = "تعذر التحقق من وجود تحديثات.";

@@ -53,3 +53,12 @@
 "reading" = "Inasoma…";
 "ready" = "Tayari";
 "guide" = "Chagua maandishi au elekeza kishale kwenye mstari, kisha bonyeza vitufe vya njia ya mkato.";
+"version" = "Toleo";
+"sourceCode" = "Msimbo chanzo";
+"checkUpdates" = "Tafuta masasisho…";
+"updateHelp" = "parry haitafuti masasisho yenyewe.";
+"checkingUpdates" = "Inatafuta masasisho…";
+"upToDate" = "Una toleo jipya zaidi la parry";
+"updateAvailable" = "parry %@ inapatikana";
+"openReleases" = "Fungua ukurasa wa matoleo";
+"updateFailed" = "Imeshindikana kutafuta masasisho.";

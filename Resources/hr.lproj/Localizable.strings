@@ -53,3 +53,12 @@
 "reading" = "Čitanje…";
 "ready" = "Spremno";
 "guide" = "Odaberite tekst ili pokažite na redak, a zatim pritisnite prečac.";
+"version" = "Verzija";
+"sourceCode" = "Izvorni kod";
+"checkUpdates" = "Provjeri ažuriranja…";
+"updateHelp" = "parry nikada ne provjerava ažuriranja automatski.";
+"checkingUpdates" = "Provjera ažuriranja…";
+"upToDate" = "parry je ažuriran";
+"updateAvailable" = "Dostupan je parry %@";
+"openReleases" = "Otvori stranicu s izdanjima";
+"updateFailed" = "Provjera ažuriranja nije uspjela.";

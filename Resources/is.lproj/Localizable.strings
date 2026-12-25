@@ -53,3 +53,12 @@
 "reading" = "Les…";
 "ready" = "Tilbúið";
 "guide" = "Veldu texta eða bentu á línu og ýttu svo á flýtilykilinn.";
+"version" = "Útgáfa";
+"sourceCode" = "Frumkóði";
+"checkUpdates" = "Leita að uppfærslum…";
+"updateHelp" = "parry leitar aldrei sjálfkrafa að uppfærslum.";
+"checkingUpdates" = "Leitað að uppfærslum…";
+"upToDate" = "parry er uppfært";
+"updateAvailable" = "parry %@ er í boði";
+"openReleases" = "Opna útgáfusíðu";
+"updateFailed" = "Ekki tókst að leita að uppfærslum.";

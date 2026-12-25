@@ -53,3 +53,12 @@
 "reading" = "Branje…";
 "ready" = "Pripravljeno";
 "guide" = "Izberite besedilo ali pokažite na vrstico in pritisnite bližnjico na tipkovnici.";
+"version" = "Različica";
+"sourceCode" = "Izvorna koda";
+"checkUpdates" = "Preveri posodobitve …";
+"updateHelp" = "parry nikoli ne preverja posodobitev samodejno.";
+"checkingUpdates" = "Preverjanje posodobitev …";
+"upToDate" = "parry je posodobljen";
+"updateAvailable" = "Na voljo je parry %@";
+"openReleases" = "Odpri stran z izdajami";
+"updateFailed" = "Posodobitev ni bilo mogoče preveriti.";

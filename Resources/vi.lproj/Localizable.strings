@@ -53,3 +53,12 @@
 "reading" = "Đang đọc…";
 "ready" = "Sẵn sàng";
 "guide" = "Chọn văn bản hoặc trỏ vào một dòng, sau đó nhấn phím tắt.";
+"version" = "Phiên bản";
+"sourceCode" = "Mã nguồn";
+"checkUpdates" = "Kiểm tra bản cập nhật…";
+"updateHelp" = "parry không tự kiểm tra bản cập nhật.";
+"checkingUpdates" = "Đang kiểm tra bản cập nhật…";
+"upToDate" = "parry đã được cập nhật lên phiên bản mới nhất";
+"updateAvailable" = "Đã có parry %@";
+"openReleases" = "Mở trang bản phát hành";
+"updateFailed" = "Không thể kiểm tra bản cập nhật.";

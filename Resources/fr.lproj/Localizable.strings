@@ -53,3 +53,12 @@
 "reading" = "Lecture en cours…";
 "ready" = "Prêt";
 "guide" = "Sélectionnez du texte ou pointez sur une ligne, puis utilisez le raccourci.";
+"version" = "Version";
+"sourceCode" = "Code source";
+"checkUpdates" = "Rechercher des mises à jour…";
+"updateHelp" = "parry ne recherche jamais de mises à jour automatiquement.";
+"checkingUpdates" = "Recherche de mises à jour…";
+"upToDate" = "parry est à jour";
+"updateAvailable" = "parry %@ est disponible";
+"openReleases" = "Ouvrir la page des versions";
+"updateFailed" = "Impossible de rechercher les mises à jour.";

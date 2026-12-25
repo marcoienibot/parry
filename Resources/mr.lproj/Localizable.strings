@@ -53,3 +53,12 @@
 "reading" = "वाचन सुरू आहे…";
 "ready" = "तयार";
 "guide" = "मजकूर निवडा किंवा एखाद्या ओळीवर पॉइंटर ठेवा, नंतर शॉर्टकट दाबा.";
+"version" = "आवृत्ती";
+"sourceCode" = "स्रोत कोड";
+"checkUpdates" = "अपडेट्स तपासा…";
+"updateHelp" = "parry स्वतःहून अपडेट्स तपासत नाही.";
+"checkingUpdates" = "अपडेट्स तपासत आहे…";
+"upToDate" = "parry अद्ययावत आहे";
+"updateAvailable" = "parry %@ उपलब्ध आहे";
+"openReleases" = "प्रकाशित आवृत्त्यांचे पृष्ठ उघडा";
+"updateFailed" = "अपडेट्स तपासता आले नाहीत.";

@@ -53,3 +53,12 @@
 "reading" = "Irakurtzen…";
 "ready" = "Prest";
 "guide" = "Hautatu testua edo jarri erakuslea lerro baten gainean. Ondoren, sakatu laster-tekla.";
+"version" = "Bertsioa";
+"sourceCode" = "Iturburu-kodea";
+"checkUpdates" = "Bilatu eguneratzeak…";
+"updateHelp" = "parryk ez ditu eguneratzeak automatikoki bilatzen.";
+"checkingUpdates" = "Eguneratzeak bilatzen…";
+"upToDate" = "parry eguneratuta dago";
+"updateAvailable" = "parry %@ erabilgarri dago";
+"openReleases" = "Ireki bertsioen orria";
+"updateFailed" = "Ezin izan dira eguneratzeak bilatu.";
