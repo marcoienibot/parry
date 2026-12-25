@@ -17,4 +17,4 @@ jobs:
           persist-credentials: false
       - run: swift test
         env:
-          PARRY_TEST_OCR_CPU: "1"
+          PARRY_TEST_PROBE_VISION: "1"

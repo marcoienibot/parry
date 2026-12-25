@@ -49,7 +49,7 @@ enum CaptureOCR {
         config.dynamicRange = .sdr
         guard let output = try? await SCScreenshotManager.captureScreenshot(rect: crop, configuration: config),
               let image = output.sdrImage, !Task.isCancelled else { return nil }
-        let passage = autoreleasepool { try? read(image: image, in: crop, at: point, detail: detail) }
+        let passage = autoreleasepool { read(image: image, in: crop, at: point, detail: detail) }
         return Task.isCancelled ? nil : passage
     }
 
@@ -73,7 +73,7 @@ enum CaptureOCR {
                width: box.width * crop.width, height: box.height * crop.height)
     }
 
-    static func makeRequest() -> VNRecognizeTextRequest {
+    static func read(image: CGImage, in crop: CGRect, at point: CGPoint, detail: CaptureDetail = .words) -> Passage? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = true
@@ -86,12 +86,11 @@ enum CaptureOCR {
                 break
             }
         }
-        return request
-    }
-
-    static func read(image: CGImage, in crop: CGRect, at point: CGPoint, detail: CaptureDetail = .words,
-                     request: VNRecognizeTextRequest = makeRequest()) throws -> Passage? {
-        try VNImageRequestHandler(cgImage: image).perform([request])
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            return nil
+        }
         let hits = (request.results ?? []).compactMap { observation -> (VNRecognizedText, CGRect)? in
             let rect = screenRect(observation.boundingBox, in: crop)
             guard rect.insetBy(dx: -3, dy: -3).contains(point),

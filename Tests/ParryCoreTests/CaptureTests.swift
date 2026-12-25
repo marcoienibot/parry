@@ -189,9 +189,7 @@ import Vision
     #expect(screen == CGRect(x: -1350, y: -372, width: 900, height: 28))
 }
 
-/// Exercise the real Vision model with a 2× raster. No app, file, display or
-/// screen-recording permission is needed by the fixture.
-@Test func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+private func makeTextRaster() throws -> CGImage {
     let context = try #require(CGContext(data: nil, width: 1600, height: 224, bitsPerComponent: 8,
                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -206,31 +204,45 @@ import Vision
         context.textPosition = CGPoint(x: 60, y: baseline)
         CTLineDraw(CTLineCreateWithAttributedString(line), context)
     }
-    let image = try #require(context.makeImage())
+    return try #require(context.makeImage())
+}
+
+private func canRunVisionRasterTest() throws -> Bool {
+    guard ProcessInfo.processInfo.environment["PARRY_TEST_PROBE_VISION"] == "1" else { return true }
+    let image = try makeTextRaster()
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.automaticallyDetectsLanguage = true
+    do {
+        try VNImageRequestHandler(cgImage: image).perform([request])
+    } catch {
+        let failure = error as NSError
+        print("Standalone Vision request failed: \(type(of: error)), \(failure.domain) code \(failure.code), \(error)")
+        guard failure.domain == VNErrorDomain, failure.code == VNErrorCode.unknownError.rawValue else { throw error }
+        return false
+    }
+    let recognizedText = request.results?.contains { $0.topCandidates(1).first?.string.isEmpty == false }
+    try #require(recognizedText == true, "Standalone Vision request returned no text")
+    return true
+}
+
+/// Exercise the real Vision model with a 2× raster. No app, file, display or
+/// screen-recording permission is needed by the fixture.
+@Test(.enabled(if: try canRunVisionRasterTest(), "Vision returned unknownError on the standalone CI raster request."))
+func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+    let image = try makeTextRaster()
     let crop = CGRect(x: -800, y: 200, width: 800, height: 112)
     let point = CGPoint(x: -740, y: 282)
-    let request = CaptureOCR.makeRequest()
-    if ProcessInfo.processInfo.environment["PARRY_TEST_OCR_CPU"] == "1" {
-        let devices = try request.supportedComputeStageDevices[.main] ?? []
-        let cpu = try #require(devices.first { if case .cpu = $0 { true } else { false } },
-                               "Vision has no supported CPU. Available devices: \(devices)")
-        request.setComputeDevice(cpu, for: .main)
-    }
-    let device = request.computeDevice(for: .main).map(String.init(describing:)) ?? "automatic"
-    print("Vision raster test device: \(device)")
-    let result = try CaptureOCR.read(image: image, in: crop, at: point, request: request)
-    let passage = try #require(result, "Vision returned \(request.results?.count ?? 0) text observations")
+    let passage = try #require(CaptureOCR.read(image: image, in: crop, at: point))
     #expect(passage.text == "Green parrot")
     #expect(passage.lines.first?.rect.contains(point) == true)
     #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == ["Green", "parrot"])
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.words.last?.rect.contains(point) == false)
-    let dwellResult = try CaptureOCR.read(image: image, in: crop, at: point, detail: .none, request: request)
-    let dwell = try #require(dwellResult, "Vision returned \(request.results?.count ?? 0) text observations")
+    let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .none))
     #expect(dwell.words.isEmpty)
     #expect(dwell.lines.first?.rect.contains(point) == true)
-    let outside = try CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280), request: request)
-    #expect(outside == nil)
+    #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
 }
 
 @Test func captureRequiresAccessibilityEvenWhenScreenCaptureIsAllowed() {

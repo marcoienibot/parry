@@ -25,7 +25,7 @@ python3 scripts/check-voices.py
 
 GitHub Actions runs the first command on pull requests and pushes to `main`. It needs no model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
-The raster test runs Vision on an image drawn in memory and needs no Screen Recording permission. By default it uses the app’s GPU preference. GitHub Actions sets `PARRY_TEST_OCR_CPU=1` to run the same assertions on the CPU. To reproduce that path locally, run `PARRY_TEST_OCR_CPU=1 swift test --filter captureRecognizesOnlyThePointedLineAndItsWords`.
+The raster test runs Vision on an image drawn in memory and needs no Screen Recording permission. GitHub Actions sets `PARRY_TEST_PROBE_VISION=1` to first run a standalone Vision request on the same fixture. Swift Testing skips only this integration test if that request throws `VNErrorCode.unknownError`. Empty results, other errors and failures in Parry still fail the test. The geometry tests always run.
 
 For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
 
