@@ -18,6 +18,8 @@
 "invalid" = "请将字母或数字与 ⌘、⌥ 或 ⌃ 组合使用。";
 "taken" = "此快捷键不可用，请换一个。";
 "reset" = "还原默认值";
+"resetAll" = "恢复默认设置…";
+"resetPrompt" = "要重置 parry 的所有设置吗？macOS 权限不会改变。";
 "provider" = "提供方";
 "system" = "Mac 声音";
 "local" = "语音在这台 Mac 上生成。";
@@ -38,7 +40,8 @@
 "accessHelp" = "允许 parry 朗读所选文本，或从指针所在行读到文本末尾。";
 "screen" = "屏幕录制";
 "screenHelp" = "可选。识别图像中的文字，以及不提供文本的 App 中的文字。图像不会离开这台 Mac。";
-"allow" = "允许…";
+"accessSteps" = "点按“+”，选择 parry，然后选取允许它读取文本的 App。";
+"enableSteps" = "打开 parry 旁边的开关，按照提示重新打开 App。";
 "allowed" = "已允许";
 "openSettings" = "打开系统设置";
 "missing" = "请授予辅助功能权限，以朗读其他 App 中的文本。";

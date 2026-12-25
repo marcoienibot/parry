@@ -18,6 +18,8 @@
 "invalid" = "Bruk en bokstav eller et tall sammen med ⌘, ⌥ eller ⌃.";
 "taken" = "Snarveien er utilgjengelig. Prøv en annen.";
 "reset" = "Nullstill";
+"resetAll" = "Gjenopprett standardinnstillinger…";
+"resetPrompt" = "Vil du tilbakestille alle innstillingene i parry? Tillatelsene i macOS endres ikke.";
 "provider" = "Leverandør";
 "system" = "Mac-stemmer";
 "local" = "Talen genereres på denne Macen.";
@@ -38,7 +40,8 @@
 "accessHelp" = "La parry lese opp markert tekst eller lese fra linjen under pekeren til slutten av teksten.";
 "screen" = "Skjermopptak";
 "screenHelp" = "Valgfritt. Gjenkjenner tekst i bilder og i apper som ikke gir tilgang til teksten. Bildene blir på denne Macen.";
-"allow" = "Tillat…";
+"accessSteps" = "Klikk på +, velg parry og velg hvilke apper den kan lese fra.";
+"enableSteps" = "Slå på parry og åpne appen på nytt hvis du blir bedt om det.";
 "allowed" = "Tillatt";
 "openSettings" = "Åpne Systeminnstillinger";
 "missing" = "Gi tilgang til Tilgjengelighet for å lese opp tekst i andre apper.";

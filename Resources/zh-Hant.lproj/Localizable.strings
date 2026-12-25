@@ -18,6 +18,8 @@
 "invalid" = "請搭配 ⌘、⌥ 或 ⌃ 使用字母或數字。";
 "taken" = "無法使用此快速鍵，請試試其他組合。";
 "reset" = "重置";
+"resetAll" = "回復預設值…";
+"resetPrompt" = "要重置 parry 的所有設定嗎？macOS 權限不會更改。";
 "provider" = "提供者";
 "system" = "Mac 聲音";
 "local" = "語音會在這部 Mac 上產生。";
@@ -38,7 +40,8 @@
 "accessHelp" = "允許 parry 朗讀所選文字，或從游標所在行讀到文字結尾。";
 "screen" = "螢幕錄製";
 "screenHelp" = "選用。辨識影像中的文字，以及不提供文字的 App 中的文字。影像只會留在這部 Mac 上。";
-"allow" = "允許…";
+"accessSteps" = "按一下「+」，選取 parry，然後選擇允許它讀取文字的 App。";
+"enableSteps" = "開啟 parry 旁的開關，若有提示，請重新開啟 App。";
 "allowed" = "已允許";
 "openSettings" = "打開系統設定";
 "missing" = "請授予輔助使用權限，以便朗讀其他 App 中的文字。";

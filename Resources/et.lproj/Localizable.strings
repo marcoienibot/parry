@@ -18,6 +18,8 @@
 "invalid" = "Kasuta tähte või numbrit koos klahviga ⌘, ⌥ või ⌃.";
 "taken" = "Kiirklahv pole saadaval. Proovi mõnda muud.";
 "reset" = "Lähtesta";
+"resetAll" = "Taasta vaikesätted…";
+"resetPrompt" = "Kas lähtestada kõik parry sätted? macOS-i õigused ei muutu.";
 "provider" = "Pakkuja";
 "system" = "Maci hääled";
 "local" = "Kõne luuakse selles Macis.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Luba rakendusel parry lugeda ette valitud teksti või lugeda kursori all olevast reast teksti lõpuni.";
 "screen" = "Ekraani salvestamine";
 "screenHelp" = "Valikuline. Tuvastab teksti piltidelt ja rakendustest, mis ei anna tekstile juurdepääsu. Pildid jäävad sellesse Maci.";
-"allow" = "Luba…";
+"accessSteps" = "Klõpsa +, vali parry ja määra, millistest rakendustest see lugeda tohib.";
+"enableSteps" = "Lülita parry sisse ja ava see küsimise korral uuesti.";
 "allowed" = "Lubatud";
 "openSettings" = "Ava süsteemiseaded";
 "missing" = "Teistes rakendustes teksti ettelugemiseks anna ligipääsetavuse luba.";

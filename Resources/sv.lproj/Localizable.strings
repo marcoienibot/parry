@@ -18,6 +18,8 @@
 "invalid" = "Använd en bokstav eller siffra tillsammans med ⌘, ⌥ eller ⌃.";
 "taken" = "Kortkommandot är inte tillgängligt. Prova ett annat.";
 "reset" = "Nollställ";
+"resetAll" = "Återställ förval…";
+"resetPrompt" = "Vill du återställa alla inställningar i parry? Behörigheter i macOS ändras inte.";
 "provider" = "Leverantör";
 "system" = "Mac-röster";
 "local" = "Talet skapas på den här Mac-datorn.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Tillåt parry att läsa upp markerad text eller läsa från raden under pekaren till slutet av texten.";
 "screen" = "Skärminspelning";
 "screenHelp" = "Valfritt. Känner igen text i bilder och i appar som inte ger tillgång till text. Bilderna stannar på den här Mac-datorn.";
-"allow" = "Tillåt…";
+"accessSteps" = "Klicka på +, välj parry och välj sedan vilka appar den får läsa från.";
+"enableSteps" = "Slå på parry och öppna appen igen om du uppmanas att göra det.";
 "allowed" = "Tillåtet";
 "openSettings" = "Öppna Systeminställningar";
 "missing" = "Ge åtkomst till Hjälpmedel för att läsa upp text i andra appar.";

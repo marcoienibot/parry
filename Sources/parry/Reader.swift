@@ -6,6 +6,25 @@ import SwiftUI
 
 enum Trigger { case hover, shortcut, preview }
 
+enum ReadingPermission: String {
+    case access, screen
+
+    var settingsURL: URL {
+        let pane = self == .access ? "Accessibility" : "ScreenCapture"
+        return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
+    }
+
+    func request() {
+        switch self {
+        case .access:
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        case .screen:
+            _ = CGRequestScreenCaptureAccess()
+        }
+    }
+}
+
 extension Scope {
     var captureDetail: CaptureDetail {
         switch self {
@@ -59,10 +78,11 @@ struct Dwell {
 }
 
 @MainActor final class Reader: ObservableObject {
-    @Published var preferences = Preferences.load() {
+    private let store: UserDefaults
+    @Published var preferences: Preferences {
         didSet {
             guard oldValue != preferences else { return }
-            preferences.save()
+            preferences.save(to: store)
             if oldValue.hover != preferences.hover || oldValue.delay != preferences.delay { configureHover() }
             if oldValue.providerID != preferences.providerID || oldValue.voices != preferences.voices {
                 stop()
@@ -99,6 +119,11 @@ struct Dwell {
     private var pendingRead: Task<Void, Never>?
     private var generation = 0
 
+    init(store: UserDefaults = .standard) {
+        self.store = store
+        preferences = Preferences.load(from: store)
+    }
+
     var voice: String {
         let saved = preferences.voices[preferences.providerID]
         return voices.first(where: { $0.id == saved })?.id ?? voices.first?.id ?? ""
@@ -131,21 +156,29 @@ struct Dwell {
         if access && feedback == L("missing") { feedback = nil }
     }
 
-    func request(_ accessibility: Bool) {
-        if accessibility {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-        } else {
-            _ = CGRequestScreenCaptureAccess()
-        }
+    func allowed(_ permission: ReadingPermission) -> Bool {
+        permission == .access ? access : screen
+    }
+
+    func openPrivacy(_ permission: ReadingPermission) {
+        // A request can just add parry to Recently Requested without
+        // presenting a prompt. Always take the user to the relevant pane.
+        if !allowed(permission) { permission.request() }
+        NSWorkspace.shared.open(permission.settingsURL)
         refreshPermissions()
     }
 
-    func openPrivacy(_ accessibility: Bool) {
-        let pane = accessibility ? "Accessibility" : "ScreenCapture"
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") {
-            NSWorkspace.shared.open(url)
+    func restoreDefaults() {
+        var defaults = Preferences()
+        if recording || shortcutError != nil || preferences.shortcut != defaults.shortcut {
+            finishRecording(defaults.shortcut)
+            // If registration failed, preserve the previous setting and
+            // the error shown by finishRecording.
+            defaults.shortcut = preferences.shortcut
         }
+        feedback = nil
+        preferences = defaults
+        stop()
     }
 
     func beginRecording() {

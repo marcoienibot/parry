@@ -20,16 +20,18 @@ cd ~/Downloads && shasum -a 256 -c parry-0.1.1.dmg.sha256
 
 To update, quit parry from its menu and replace the copy in Applications. To remove it, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
 
+The guide below covers [builds from the current source](docs/development.md). If you installed the disk image above, follow the [v0.1.1 guide](https://github.com/marcoienibot/parry/blob/v0.1.1/README.md).
+
 ## First reading
 
 Click the parrot in the menu bar and choose **Settings…**. In **Voice**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
 
 ### Allow reading in other apps
 
-1. In parry’s **Permissions**, click **Allow…** beside **Accessibility**. If no prompt appears, click **Open System Settings** below that button.
+1. In parry’s **Permissions**, click **Open System Settings** under **Accessibility**. This requests access and opens the privacy pane even if macOS skips the prompt.
 2. On [macOS 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes), this opens **Privacy & Security → System & App Protection Override**. Click **+** and pick **parry** under **Recently Requested**. If it’s missing, use **Choose App…** and select the installed copy.
 3. Click **Choose Apps** to limit access. Use **+** to select the app you want to read, such as TextEdit. Click **Add** and authenticate if prompted. The separate **Override System Protections** option grants control over your entire Mac.
-4. For text in images, optionally allow **Screen Recording** in parry’s **Permissions** section. Recognition runs on your Mac. Relaunch parry if prompted.
+4. For text in images, optionally click **Open System Settings** under **Screen recording**, then enable parry. Recognition runs on your Mac. Relaunch parry if prompted.
 
 After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.
 
@@ -40,6 +42,8 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Press Escape to cancel.
 
 ## Make it yours
+
+To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
 
 **Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
 

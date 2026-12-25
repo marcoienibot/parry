@@ -18,6 +18,8 @@
 "invalid" = "Utilizați o literă sau o cifră împreună cu ⌘, ⌥ sau ⌃.";
 "taken" = "Scurtătura nu este disponibilă. Încercați alta.";
 "reset" = "Resetează";
+"resetAll" = "Restabiliți configurările implicite…";
+"resetPrompt" = "Resetați toate configurările parry? Permisiunile din macOS nu se vor schimba.";
 "provider" = "Furnizor";
 "system" = "Vocile Mac-ului";
 "local" = "Vorbirea este generată pe acest Mac.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Permiteți aplicației parry să citească selecția sau să citească de la rândul de sub cursor până la sfârșitul textului.";
 "screen" = "Înregistrarea ecranului";
 "screenHelp" = "Opțional. Recunoaște textul din imagini și din aplicațiile care nu oferă acces la text. Imaginile rămân pe acest Mac.";
-"allow" = "Permite…";
+"accessSteps" = "Faceți clic pe +, selectați parry, apoi alegeți aplicațiile din care poate citi.";
+"enableSteps" = "Activați parry și redeschideți aplicația dacă vi se solicită.";
 "allowed" = "Permis";
 "openSettings" = "Deschide Configurări sistem";
 "missing" = "Acordați permisiunea de accesibilitate pentru a citi text din alte aplicații.";

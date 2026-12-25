@@ -18,6 +18,8 @@
 "invalid" = "Use a letter or number with ⌘, ⌥ or ⌃.";
 "taken" = "Shortcut unavailable. Try another.";
 "reset" = "Reset";
+"resetAll" = "Restore Defaults…";
+"resetPrompt" = "Reset all parry settings? macOS permissions won’t change.";
 "provider" = "Provider";
 "system" = "Mac voices";
 "local" = "Speech is generated on this Mac.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Allow parry to read your selection or read from the line under the pointer to the end of the text.";
 "screen" = "Screen recording";
 "screenHelp" = "Optional. Recognize text in images and apps that don’t share text. Images stay on this Mac.";
-"allow" = "Allow…";
+"accessSteps" = "Click +, select parry, then choose which apps it can read from.";
+"enableSteps" = "Turn on parry, then reopen it if prompted.";
 "allowed" = "Allowed";
 "openSettings" = "Open System Settings";
 "missing" = "Allow Accessibility to read text in other apps.";

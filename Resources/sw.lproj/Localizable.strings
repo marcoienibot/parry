@@ -18,6 +18,8 @@
 "invalid" = "Tumia herufi au tarakimu pamoja na ⌘, ⌥ au ⌃.";
 "taken" = "Njia hii ya mkato haipatikani. Jaribu nyingine.";
 "reset" = "Weka upya";
+"resetAll" = "Rejesha mipangilio chaguomsingi…";
+"resetPrompt" = "Ungependa kuweka upya mipangilio yote ya parry? Ruhusa za macOS hazitabadilika.";
 "provider" = "Mtoa huduma";
 "system" = "Sauti za Mac";
 "local" = "Sauti hutengenezwa kwenye Mac hii.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au isome kuanzia mstari ulio chini ya kishale hadi mwisho wa maandishi.";
 "screen" = "Kurekodi skrini";
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
-"allow" = "Ruhusu…";
+"accessSteps" = "Bofya +, chagua parry, kisha uchague programu ambazo inaweza kusoma maandishi yake.";
+"enableSteps" = "Washa parry, kisha uifungue tena ukiombwa.";
 "allowed" = "Imeruhusiwa";
 "openSettings" = "Fungua Mipangilio ya Mfumo";
 "missing" = "Toa ruhusa ya Ufikivu ili kusoma maandishi katika programu nyingine.";

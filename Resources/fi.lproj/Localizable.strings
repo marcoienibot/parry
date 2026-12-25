@@ -18,6 +18,8 @@
 "invalid" = "Käytä kirjainta tai numeroa yhdessä näppäimen ⌘, ⌥ tai ⌃ kanssa.";
 "taken" = "Oikotie ei ole käytettävissä. Kokeile toista.";
 "reset" = "Nollaa";
+"resetAll" = "Palauta oletusasetukset…";
+"resetPrompt" = "Nollataanko kaikki parryn asetukset? macOS:n käyttöoikeudet eivät muutu.";
 "provider" = "Tarjoaja";
 "system" = "Macin äänet";
 "local" = "Puhe tuotetaan tällä Macilla.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Anna parrylle lupa lukea valittu teksti tai lukea osoittimen alla olevalta riviltä tekstin loppuun asti.";
 "screen" = "Näytön tallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
-"allow" = "Salli…";
+"accessSteps" = "Klikkaa +, valitse parry ja valitse, mistä apeista se saa lukea.";
+"enableSteps" = "Laita parry päälle ja avaa se uudelleen, jos sinua pyydetään.";
 "allowed" = "Sallittu";
 "openSettings" = "Avaa Järjestelmäasetukset";
 "missing" = "Salli käyttöaputoimintojen käyttö tekstin lukemiseksi muissa apeissa.";

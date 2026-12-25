@@ -18,6 +18,8 @@
 "invalid" = "Izmantojiet burtu vai ciparu kopā ar ⌘, ⌥ vai ⌃.";
 "taken" = "Saīsne nav pieejama. Izmēģiniet citu.";
 "reset" = "Atiestatīt";
+"resetAll" = "Atjaunot noklusējuma iestatījumus…";
+"resetPrompt" = "Atiestatīt visus parry iestatījumus? macOS atļaujas nemainīsies.";
 "provider" = "Pakalpojuma sniedzējs";
 "system" = "Mac balsis";
 "local" = "Runa tiek ģenerēta šajā Mac datorā.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai lasīt no rindas zem rādītāja līdz teksta beigām.";
 "screen" = "Ekrāna ierakstīšana";
 "screenHelp" = "Nav obligāta. Atpazīst tekstu attēlos un lietotnēs, kas nedod piekļuvi tekstam. Attēli paliek šajā Mac datorā.";
-"allow" = "Atļaut…";
+"accessSteps" = "Noklikšķiniet uz +, atlasiet parry un izvēlieties, no kurām lietotnēm tas drīkst lasīt.";
+"enableSteps" = "Ieslēdziet parry un, ja tiek prasīts, atveriet to vēlreiz.";
 "allowed" = "Atļauts";
 "openSettings" = "Atvērt sistēmas iestatījumus";
 "missing" = "Piešķiriet pieejamības atļauju, lai lasītu tekstu citās lietotnēs.";

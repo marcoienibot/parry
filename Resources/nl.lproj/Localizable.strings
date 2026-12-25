@@ -18,6 +18,8 @@
 "invalid" = "Gebruik een letter of cijfer met ⌘, ⌥ of ⌃.";
 "taken" = "Toetscombinatie niet beschikbaar. Probeer een andere.";
 "reset" = "Stel opnieuw in";
+"resetAll" = "Herstel standaardinstellingen…";
+"resetPrompt" = "Alle instellingen van parry herstellen? De macOS-bevoegdheden blijven ongewijzigd.";
 "provider" = "Aanbieder";
 "system" = "Mac-stemmen";
 "local" = "De spraak wordt op deze Mac gegenereerd.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Laat parry de selectie voorlezen of vanaf de regel onder de aanwijzer tot het einde van de tekst lezen.";
 "screen" = "Schermopname";
 "screenHelp" = "Optioneel. Herkent tekst in afbeeldingen en in apps die geen toegang tot tekst geven. Afbeeldingen blijven op deze Mac.";
-"allow" = "Sta toe…";
+"accessSteps" = "Klik op +, selecteer parry en kies uit welke apps parry mag voorlezen.";
+"enableSteps" = "Schakel parry in en open de app opnieuw als daarom wordt gevraagd.";
 "allowed" = "Toegestaan";
 "openSettings" = "Open Systeeminstellingen";
 "missing" = "Geef toegang tot Toegankelijkheid om tekst in andere apps voor te lezen.";
