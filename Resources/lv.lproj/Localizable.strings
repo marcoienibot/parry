@@ -51,7 +51,7 @@
 "screenHelp" = "Nav obligāta. Atpazīst tekstu attēlos un lietotnēs, kas nedod piekļuvi tekstam. Attēli paliek šajā Mac datorā.";
 "accessSteps" = "Noklikšķiniet uz +, atlasiet parry un izvēlieties, no kurām lietotnēm tas drīkst lasīt.";
 "appAccess" = "Lai lasītu tekstu no lietotnes “%@”, ir vajadzīga atļauja.";
-"appAccessSteps" = "Noklikšķiniet uz ⓘ blakus parry un pēc tam uz +, lai pievienotu lietotni “%@”.";
+"appAccessSteps" = "Noklikšķiniet uz ⓘ blakus parry un pārbaudiet piekļuvi lietotnei “%@”. Ja tās nav sarakstā, noklikšķiniet uz +, lai to pievienotu.";
 "enableSteps" = "Ieslēdziet parry un, ja tiek prasīts, atveriet to vēlreiz.";
 "allowed" = "Atļauts";
 "openSettings" = "Atvērt sistēmas iestatījumus";

@@ -9,6 +9,7 @@ enum Trigger { case hover, shortcut, preview }
 struct ReadingTarget: Equatable {
     let bundleID: String
     let name: String
+    var isRegular = true
 
     static var frontmost: Self? {
         target(NSWorkspace.shared.frontmostApplication)
@@ -17,7 +18,7 @@ struct ReadingTarget: Equatable {
     private static func target(_ app: NSRunningApplication?) -> Self? {
         guard #available(macOS 27.3, *), let app, app != .current,
               let id = app.bundleIdentifier, !id.isEmpty else { return nil }
-        return Self(bundleID: id, name: app.localizedName ?? id)
+        return Self(bundleID: id, name: app.localizedName ?? id, isRegular: app.activationPolicy == .regular)
     }
 
     /// Only resolve the window owner after AX denies a hit. A selection in
@@ -412,10 +413,10 @@ struct Dwell {
     }
 
     func canRead(_ target: ReadingTarget?, trigger: Trigger) -> Bool {
-        // A dwell in the privacy pane must leave the original app available for rechecking.
-        if trigger == .hover, let deniedApp, let target,
-           target.bundleID == "com.apple.systempreferences", deniedApp.bundleID != target.bundleID {
-            return false
+        // Keep the original denial while a privacy pane or authentication dialog has focus.
+        if trigger == .hover, let deniedApp, deniedApp.bundleID != target?.bundleID {
+            guard let target, target.bundleID != "com.apple.systempreferences",
+                  target.isRegular || checkAccess(target.bundleID) else { return false }
         }
         refreshPermissions(for: target)
         guard allowed(.access) else {

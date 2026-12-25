@@ -51,7 +51,7 @@
 "screenHelp" = "Opțional. Recunoaște textul din imagini și din aplicațiile care nu oferă acces la text. Imaginile rămân pe acest Mac.";
 "accessSteps" = "Faceți clic pe +, selectați parry, apoi alegeți aplicațiile din care poate citi.";
 "appAccess" = "Este necesară permisiunea de a citi din aplicația %@.";
-"appAccessSteps" = "Faceți clic pe ⓘ lângă parry, apoi pe + pentru a adăuga aplicația %@.";
+"appAccessSteps" = "Faceți clic pe ⓘ lângă parry și verificați accesul la aplicația %@. Dacă lipsește din listă, faceți clic pe + pentru a o adăuga.";
 "enableSteps" = "Activați parry și redeschideți aplicația dacă vi se solicită.";
 "allowed" = "Permis";
 "openSettings" = "Deschide Configurări sistem";

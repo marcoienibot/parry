@@ -52,7 +52,9 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 1. Use **Choose Apps** to allow only TextEdit. Confirm that parry reads selected text in TextEdit.
 2. With Safari in front, try the shortcut and **Read now** separately. Both should open **Permissions**, name Safari and show **Open System Settings** without an **Allowed** badge for Accessibility.
 3. Try **Read on hover** in Safari. Confirm that Safari keeps focus and the warning in the parrot menu opens **Permissions**.
-4. Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click ⓘ next to parry, use **+** to add Safari and click **Done**. Return to parry and check that the warning clears. Read selected text on a webpage, then try a blank area with the selection cleared. Neither should reopen **Permissions**.
+4. With TextEdit in front and no text selected, point to text in a visible Safari window and press the shortcut. Check that the warning names Safari. Select text in TextEdit and repeat. The selection should take priority.
+5. Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click ⓘ next to parry, add Safari with **+**, choose **Ask First** and click **Done**. Try reading in Safari again. If parry shows the warning, click **Open System Settings** to request access. Accept the temporary permission prompt when it appears.
+6. Return to parry and check that the warning clears. Read selected text on a webpage, then try a blank area with the selection cleared. Neither should reopen **Permissions**.
 
 ### Checking for updates
 

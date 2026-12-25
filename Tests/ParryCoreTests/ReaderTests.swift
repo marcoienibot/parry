@@ -40,10 +40,15 @@ import Testing
     _ = NSApplication.shared
     let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
     let settings = ReadingTarget(bundleID: "com.apple.systempreferences", name: "System Settings")
+    let helper = ReadingTarget(bundleID: "test.auth", name: "Authentication", isRegular: false)
     var safariAllowed = false
     let reader = Reader(checkAccess: { $0 == nil || ($0 == safari.bundleID && safariAllowed) })
     #expect(!reader.canRead(safari, trigger: .shortcut))
     #expect(!reader.canRead(settings, trigger: .hover))
+    #expect(reader.deniedApp == safari)
+    #expect(!reader.canRead(helper, trigger: .hover))
+    #expect(reader.deniedApp == safari)
+    #expect(!reader.canRead(nil, trigger: .hover))
     #expect(reader.deniedApp == safari)
     safariAllowed = true
     reader.refreshPermissions()
@@ -53,13 +58,16 @@ import Testing
     #expect(!reader.canRead(safari, trigger: .hover))
     #expect(!reader.canRead(settings, trigger: .shortcut))
     #expect(reader.deniedApp == settings)
+    #expect(!reader.canRead(helper, trigger: .shortcut))
+    #expect(reader.deniedApp == helper)
 }
 
 @Test @MainActor func hoverShowsActionableMenuWarningWithoutOpeningSettingsOrBlockingOtherApps() {
     _ = NSApplication.shared
     let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
     let editor = ReadingTarget(bundleID: "com.apple.TextEdit", name: "TextEdit")
-    let reader = Reader(checkAccess: { $0 == nil || $0 == editor.bundleID })
+    let accessory = ReadingTarget(bundleID: "test.notes", name: "Quick Notes", isRegular: false)
+    let reader = Reader(checkAccess: { $0 == nil || $0 == editor.bundleID || $0 == accessory.bundleID })
     reader.showPermissions = { Issue.record("Hover must not take focus") }
     #expect(!reader.canRead(safari, trigger: .hover))
     let status = MenuStatus(reading: false, recording: false, accessWarning: reader.accessWarning,
@@ -67,6 +75,9 @@ import Testing
     #expect(status.needsAccess)
     #expect(status.title == "parry · " + safari.warning)
     #expect(reader.canRead(editor, trigger: .hover))
+    #expect(reader.accessWarning == nil)
+    #expect(!reader.canRead(safari, trigger: .hover))
+    #expect(reader.canRead(accessory, trigger: .hover))
     #expect(reader.accessWarning == nil)
 }
 

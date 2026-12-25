@@ -51,7 +51,7 @@
 "screenHelp" = "Valikuline. Tuvastab teksti piltidelt ja rakendustest, mis ei anna tekstile juurdepääsu. Pildid jäävad sellesse Maci.";
 "accessSteps" = "Klõpsa +, vali parry ja määra, millistest rakendustest see lugeda tohib.";
 "appAccess" = "Rakendusest %@ lugemiseks on vaja luba.";
-"appAccessSteps" = "Klõpsa parry kõrval nupul ⓘ ja lisa seejärel nupuga + rakendus %@.";
+"appAccessSteps" = "Klõpsa parry kõrval nupul ⓘ ja kontrolli juurdepääsu rakendusele %@. Kui rakendust loendis pole, lisa see nupuga +.";
 "enableSteps" = "Lülita parry sisse ja ava see küsimise korral uuesti.";
 "allowed" = "Lubatud";
 "openSettings" = "Ava süsteemiseaded";

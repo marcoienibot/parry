@@ -51,7 +51,7 @@
 "screenHelp" = "Opcional. Reconhece texto em imagens e em apps que não dão acesso ao texto. As imagens ficam neste Mac.";
 "accessSteps" = "Clique em +, selecione parry e escolha de quais apps ele pode ler o texto.";
 "appAccess" = "É preciso ter permissão para ler o texto do app %@.";
-"appAccessSteps" = "Clique em ⓘ ao lado de parry e depois em + para adicionar %@.";
+"appAccessSteps" = "Clique em ⓘ ao lado de parry e verifique o acesso ao app %@. Se ele não estiver na lista, clique em + para adicioná-lo.";
 "enableSteps" = "Ative o parry e abra-o novamente se solicitado.";
 "allowed" = "Permitido";
 "openSettings" = "Abrir Ajustes do Sistema";

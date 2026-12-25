@@ -51,7 +51,7 @@
 "screenHelp" = "Izbirno. Prepozna besedilo na slikah in v aplikacijah, ki ne omogočajo dostopa do besedila. Slike ostanejo v tem Macu.";
 "accessSteps" = "Kliknite +, izberite parry in določite, iz katerih aplikacij sme brati.";
 "appAccess" = "Za branje iz aplikacije %@ je potrebno dovoljenje.";
-"appAccessSteps" = "Kliknite ⓘ poleg aplikacije parry, nato kliknite + in dodajte aplikacijo %@.";
+"appAccessSteps" = "Kliknite ⓘ poleg aplikacije parry in preverite dostop do aplikacije %@. Če je ni na seznamu, jo dodajte s klikom na +.";
 "enableSteps" = "Vklopite parry in ga znova odprite, če ste k temu pozvani.";
 "allowed" = "Dovoljeno";
 "openSettings" = "Odpri sistemske nastavitve";

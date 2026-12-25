@@ -51,7 +51,7 @@
 "screenHelp" = "Valfrjálst. Greinir texta í myndum og forritum sem deila ekki texta. Myndir fara ekki af þessari Mac-tölvu.";
 "accessSteps" = "Smelltu á +, veldu parry og veldu síðan úr hvaða forritum það má lesa.";
 "appAccess" = "Leyfi þarf til að lesa úr %@.";
-"appAccessSteps" = "Smelltu á ⓘ við hliðina á parry og síðan á + til að bæta %@ við.";
+"appAccessSteps" = "Smelltu á ⓘ við hliðina á parry og athugaðu aðgang að %@. Ef forritið er ekki á listanum skaltu bæta því við með +.";
 "enableSteps" = "Kveiktu á parry og opnaðu það aftur ef beðið er um það.";
 "allowed" = "Leyft";
 "openSettings" = "Opna kerfisstillingar";

@@ -51,7 +51,7 @@
 "screenHelp" = "Optioneel. Herkent tekst in afbeeldingen en in apps die geen toegang tot tekst geven. Afbeeldingen blijven op deze Mac.";
 "accessSteps" = "Klik op +, selecteer parry en kies uit welke apps parry mag voorlezen.";
 "appAccess" = "Er is toestemming nodig om uit %@ voor te lezen.";
-"appAccessSteps" = "Klik op ⓘ naast parry en vervolgens op + om %@ toe te voegen.";
+"appAccessSteps" = "Klik op ⓘ naast parry en controleer de toegang tot %@. Staat de app niet in de lijst, klik dan op + om deze toe te voegen.";
 "enableSteps" = "Schakel parry in en open de app opnieuw als daarom wordt gevraagd.";
 "allowed" = "Toegestaan";
 "openSettings" = "Open Systeeminstellingen";

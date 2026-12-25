@@ -51,7 +51,7 @@
 "screenHelp" = "Valfritt. Känner igen text i bilder och i appar som inte ger tillgång till text. Bilderna stannar på den här Mac-datorn.";
 "accessSteps" = "Klicka på +, välj parry och välj sedan vilka appar den får läsa från.";
 "appAccess" = "Behörighet krävs för att läsa från %@.";
-"appAccessSteps" = "Klicka på ⓘ bredvid parry och sedan på + för att lägga till %@.";
+"appAccessSteps" = "Klicka på ⓘ bredvid parry och kontrollera åtkomsten till %@. Om appen saknas i listan klickar du på + för att lägga till den.";
 "enableSteps" = "Slå på parry och öppna appen igen om du uppmanas att göra det.";
 "allowed" = "Tillåtet";
 "openSettings" = "Öppna Systeminställningar";

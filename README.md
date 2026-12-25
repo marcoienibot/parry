@@ -41,7 +41,7 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 
 If you used **Choose Apps**, add each app you want parry to read from. On macOS 27.3 or later, press **⌥⌘R** or choose **Read now** with Safari in front. If parry needs permission, it opens **Permissions** and names Safari. With **Read on hover**, Safari keeps focus. Click the warning in the parrot menu to open **Permissions**.
 
-Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click the [Info button ⓘ next to parry](https://support.apple.com/en-us/149699), then click **+** and add **Safari**. Click **Done**, return to Safari and try again.
+Click **Open System Settings** under **Accessibility**. If Safari is set to **Ask First**, approve temporary access when macOS prompts you. To check the setting, click the [Info button ⓘ next to parry](https://support.apple.com/en-us/149699) in **System & App Protection Override**. If Safari is missing, click **+** to add it. Choose when parry can access Safari, click **Done**, then return to Safari and try again.
 
 ### Try it
 

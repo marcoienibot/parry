@@ -51,7 +51,7 @@
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
 "accessSteps" = "Bofya +, chagua parry, kisha uchague programu ambazo inaweza kusoma maandishi yake.";
 "appAccess" = "Ruhusa inahitajika ili kusoma maandishi kutoka %@.";
-"appAccessSteps" = "Bofya ⓘ karibu na parry, kisha ubofye + ili kuongeza %@.";
+"appAccessSteps" = "Bofya ⓘ karibu na parry na uangalie ruhusa ya kufikia %@. Ikiwa programu haipo kwenye orodha, bofya + ili kuiongeza.";
 "enableSteps" = "Washa parry, kisha uifungue tena ukiombwa.";
 "allowed" = "Imeruhusiwa";
 "openSettings" = "Fungua Mipangilio ya Mfumo";

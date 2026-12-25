@@ -51,7 +51,7 @@
 "screenHelp" = "Aukerakoa. Irudietako eta testua partekatzen ez duten aplikazioetako testua ezagutzen du. Irudiak Mac honetan geratzen dira.";
 "accessSteps" = "Egin klik + ikurrean, hautatu parry eta aukeratu zer aplikaziotatik irakur dezakeen.";
 "appAccess" = "Baimena behar da %@ aplikazioko testua irakurtzeko.";
-"appAccessSteps" = "Egin klik parry ondoko ⓘ ikurrean eta gero + ikurrean, %@ gehitzeko.";
+"appAccessSteps" = "Egin klik parry ondoko ⓘ ikurrean eta egiaztatu %@ aplikaziora sartzeko baimena. Zerrendan ez badago, gehitu + ikurrarekin.";
 "enableSteps" = "Aktibatu parry eta ireki berriro hala eskatzen bazaizu.";
 "allowed" = "Baimenduta";
 "openSettings" = "Ireki sistemaren ezarpenak";

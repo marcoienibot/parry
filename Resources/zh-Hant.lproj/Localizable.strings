@@ -51,7 +51,7 @@
 "screenHelp" = "選用。辨識影像中的文字，以及不提供文字的 App 中的文字。影像只會留在這部 Mac 上。";
 "accessSteps" = "按一下「+」，選取 parry，然後選擇允許它讀取文字的 App。";
 "appAccess" = "需要取得許可才能朗讀「%@」中的文字。";
-"appAccessSteps" = "按一下 parry 旁的 ⓘ，然後按一下「+」來加入「%@」。";
+"appAccessSteps" = "按一下 parry 旁的 ⓘ，檢查「%@」的取用權限。如果列表中沒有這個 App，請按一下「+」來加入。";
 "enableSteps" = "開啟 parry 旁的開關，若有提示，請重新開啟 App。";
 "allowed" = "已允許";
 "openSettings" = "打開系統設定";

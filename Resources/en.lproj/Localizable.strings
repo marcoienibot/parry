@@ -51,7 +51,7 @@
 "screenHelp" = "Optional. Recognize text in images and apps that don’t share text. Images stay on this Mac.";
 "accessSteps" = "Click +, select parry, then choose which apps it can read from.";
 "appAccess" = "Permission needed to read from %@.";
-"appAccessSteps" = "Click ⓘ next to parry, then click + to add %@.";
+"appAccessSteps" = "Click ⓘ next to parry and check access to %@. If the app isn’t listed, click + to add it.";
 "enableSteps" = "Turn on parry, then reopen it if prompted.";
 "allowed" = "Allowed";
 "openSettings" = "Open System Settings";

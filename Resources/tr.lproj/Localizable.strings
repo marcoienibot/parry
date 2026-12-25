@@ -51,7 +51,7 @@
 "screenHelp" = "İsteğe bağlıdır. Görüntülerdeki ve metne erişim sağlamayan uygulamalardaki yazıları tanır. Görüntüler bu Mac’te kalır.";
 "accessSteps" = "+ simgesini tıklayın, parry’yi seçin ve hangi uygulamalardan okuyabileceğini belirleyin.";
 "appAccess" = "%@ uygulamasından okumak için izin gerekiyor.";
-"appAccessSteps" = "parry’nin yanındaki ⓘ simgesini, ardından %@ uygulamasını eklemek için + simgesini tıklayın.";
+"appAccessSteps" = "parry’nin yanındaki ⓘ simgesini tıklayın ve %@ uygulamasına erişimi denetleyin. Uygulama listede yoksa eklemek için + simgesini tıklayın.";
 "enableSteps" = "parry’yi etkinleştirin ve istenirse yeniden açın.";
 "allowed" = "İzin verildi";
 "openSettings" = "Sistem Ayarları’nı aç";
