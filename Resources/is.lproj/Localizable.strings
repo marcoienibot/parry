@@ -23,6 +23,9 @@
 "provider" = "Þjónustuveita";
 "system" = "Raddir á Mac";
 "local" = "Talið er myndað á þessari Mac-tölvu.";
+"quality" = "Gæði";
+"fullPrecision" = "Full nákvæmni";
+"lessMemory" = "Minni minnisnotkun";
 "speed" = "Hraði";
 "preview" = "Hlusta";
 "sample" = "Grænn páfagaukur flýgur yfir hafið.";

@@ -5,6 +5,10 @@ public enum SpeechProvider: String, CaseIterable, Sendable {
     case kokoro, system
 }
 
+public enum KokoroQuality: String, Codable, CaseIterable, Sendable {
+    case full, compact
+}
+
 public struct SpeechVoice: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String

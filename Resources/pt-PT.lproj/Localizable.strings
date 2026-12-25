@@ -23,6 +23,9 @@
 "provider" = "Fornecedor";
 "system" = "Vozes do Mac";
 "local" = "A fala é gerada neste Mac.";
+"quality" = "Qualidade";
+"fullPrecision" = "Precisão total";
+"lessMemory" = "Menos memória";
 "speed" = "Velocidade";
 "preview" = "Ouvir";
 "sample" = "Um papagaio verde voa sobre o mar.";

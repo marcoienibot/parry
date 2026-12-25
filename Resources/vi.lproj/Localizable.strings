@@ -23,6 +23,9 @@
 "provider" = "Nhà cung cấp";
 "system" = "Giọng đọc của Mac";
 "local" = "Giọng nói được tạo trên máy Mac này.";
+"quality" = "Chất lượng";
+"fullPrecision" = "Độ chính xác đầy đủ";
+"lessMemory" = "Ít bộ nhớ hơn";
 "speed" = "Tốc độ";
 "preview" = "Nghe thử";
 "sample" = "Một chú vẹt xanh đang bay trên biển.";

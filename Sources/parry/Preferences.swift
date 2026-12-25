@@ -29,6 +29,7 @@ struct Preferences: Codable, Equatable {
     var shortcut = Shortcut.standard
     var providerID = SpeechProvider.kokoro.rawValue
     var voices: [String: String] = [:]
+    var quality = KokoroQuality.full
     var speed = 1.0
     var scope = Scope.word
     var style = Mark.fill
@@ -47,6 +48,7 @@ struct Preferences: Codable, Equatable {
         providerID = (try? c.decode(String.self, forKey: .providerID)) ?? providerID
         if SpeechProvider(rawValue: providerID) == nil { providerID = SpeechProvider.kokoro.rawValue }
         voices = (try? c.decode([String: String].self, forKey: .voices)) ?? voices
+        quality = (try? c.decode(KokoroQuality.self, forKey: .quality)) ?? quality
         speed = (try? c.decode(Double.self, forKey: .speed)) ?? speed
         scope = (try? c.decode(Scope.self, forKey: .scope)) ?? scope
         style = (try? c.decode(Mark.self, forKey: .style)) ?? style

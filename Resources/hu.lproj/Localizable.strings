@@ -23,6 +23,9 @@
 "provider" = "Szolgáltató";
 "system" = "A Mac hangjai";
 "local" = "A beszéd ezen a Macen jön létre.";
+"quality" = "Minőség";
+"fullPrecision" = "Teljes pontosság";
+"lessMemory" = "Kevesebb memória";
 "speed" = "Sebesség";
 "preview" = "Meghallgatás";
 "sample" = "Egy zöld papagáj repül a tenger felett.";

@@ -23,6 +23,9 @@
 "provider" = "المزوّد";
 "system" = "أصوات Mac";
 "local" = "يُولَّد الكلام على جهاز Mac هذا.";
+"quality" = "الجودة";
+"fullPrecision" = "دقة كاملة";
+"lessMemory" = "ذاكرة أقل";
 "speed" = "السرعة";
 "preview" = "استماع";
 "sample" = "ببغاء أخضر يحلّق فوق البحر.";

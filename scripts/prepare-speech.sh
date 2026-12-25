@@ -31,8 +31,10 @@ espeak=csukuangfj/espeak-ng/ed530aa113046142eb5115cf2fc9157854d0ffe1
 runtime=microsoft/onnxruntime/v1.28.2
 lib=sherpa-onnx-v1.13.8-osx-arm64-shared-lib
 weights=kokoro-int8-multi-lang-v1_0
+full=kokoro-multi-lang-v1_0
 fetch sherpa.tar.bz2 ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948 "$release/v1.13.8/$lib.tar.bz2"
 fetch kokoro.tar.bz2 72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653 "$release/tts-models/$weights.tar.bz2"
+fetch kokoro-full.tar.bz2 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4 "$release/tts-models/$full.tar.bz2"
 fetch c-api.h 2a1b95084be8fd1deb3228fcad2fd3f7f0258b64582f7402281ec174c7b7f4ce "$raw/$sherpa/sherpa-onnx/c-api/c-api.h"
 fetch licenses/eSpeak-GPL.txt 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903 "$raw/$espeak/COPYING"
 fetch licenses/piper-phonemize.txt 13746d509d74e55ea2265fbef204bb7cdbf84a8315b0207e988326cb54387028 "$raw/$piper/LICENSE.md"
@@ -42,8 +44,11 @@ fetch licenses/Sherpa.txt cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb0034
 
 tar xjf "$cache/sherpa.tar.bz2" -C "$temp"
 tar xjf "$cache/kokoro.tar.bz2" -C "$temp"
+# Both v1.0 archives have identical voices, language data and licenses.
+tar xjf "$cache/kokoro-full.tar.bz2" -C "$temp" "$full/model.onnx"
 cp "$temp/$lib/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$frameworks/"
 cp -R "$temp/$weights/"{model.int8.onnx,tokens.txt,voices.bin,espeak-ng-data,lexicon-zh.txt,LICENSE} "$model/"
+cp "$temp/$full/model.onnx" "$model/"
 cp "$cache/licenses/"{eSpeak-GPL,piper-phonemize,ONNX-Notices,ONNX-Runtime,Sherpa}.txt docs/speech.md "$licenses/"
 
 helper="$contents/Helpers/parry-speech"

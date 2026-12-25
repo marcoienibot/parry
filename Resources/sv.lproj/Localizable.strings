@@ -23,6 +23,9 @@
 "provider" = "Leverantör";
 "system" = "Mac-röster";
 "local" = "Talet skapas på den här Mac-datorn.";
+"quality" = "Kvalitet";
+"fullPrecision" = "Full precision";
+"lessMemory" = "Mindre minne";
 "speed" = "Hastighet";
 "preview" = "Lyssna";
 "sample" = "En grön papegoja flyger över havet.";

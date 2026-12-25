@@ -23,6 +23,9 @@
 "provider" = "Anbieter";
 "system" = "Mac-Stimmen";
 "local" = "Die Sprache wird auf diesem Mac erzeugt.";
+"quality" = "Qualität";
+"fullPrecision" = "Volle Präzision";
+"lessMemory" = "Weniger Speicher";
 "speed" = "Tempo";
 "preview" = "Anhören";
 "sample" = "Ein grüner Papagei fliegt über das Meer.";

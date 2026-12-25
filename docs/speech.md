@@ -1,14 +1,27 @@
 # Local speech
 
-parry runs the 8-bit version of [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) from the [sherpa-onnx model collection](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models). The weights and voices are bundled. Nothing is downloaded or uploaded while reading. Speech is generated a phrase at a time. Kokoro highlights estimate word boundaries from each phrase’s duration. Installed macOS voices supply word ranges through the system speech synthesizer.
+parry bundles [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) in [two precisions](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html). Nothing is downloaded or uploaded while reading. Speech is generated a phrase at a time. Kokoro highlights estimate word boundaries from each phrase’s duration. Installed macOS voices supply word ranges through the system speech synthesizer.
 
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 
-Only two inference threads run. The app prepares one phrase ahead and closes the helper after 20 seconds without a request. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
+## Comparing speech quality
+
+In **Voice → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
+
+The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. In one run on an M1 Pro, the helper peaked at about 651 MiB with full precision and 439 MiB with 8-bit weights across four English sentences and one Italian sentence. Both generated audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
+
+The helper uses two CPU threads. The app prepares one phrase ahead and closes the helper after 20 seconds without a request. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
+
+## Other local engines considered
+
+- [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini-1) offers streaming, word timings and optional Apple Neural Engine acceleration. The weights require a Hugging Face login and acceptance of a separate license, and its listed languages omit Hindi. Switching would change both the build process and language coverage.
+- [MLX Audio Swift](https://github.com/Neywa-Labs/mlx-audio-swift) offers larger models such as Qwen3-TTS through [MLX](https://github.com/ml-explore/mlx), which supports Apple silicon GPUs. A new runtime and voice set would need their own offline packaging, latency and listening tests. GPU support alone doesn't predict whether a voice will sound clearer.
+
+The comparison above used only the two bundled Kokoro models.
 
 ## Testing the packaged model
 
-With a built app, run `PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test --filter speech` from the repository root. This checks the signed helper in every offered locale, speed changes, range mapping and cancellation. The tests inspect WAV bytes without routing audio to the speakers.
+With a built app, run `PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test --filter speech` from the repository root. This checks the signed helper with both models in every offered locale, speed changes, range mapping and cancellation. The tests inspect WAV bytes without routing audio to the speakers.
 
 ## Building the helper
 

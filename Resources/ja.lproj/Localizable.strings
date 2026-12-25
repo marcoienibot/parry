@@ -23,6 +23,9 @@
 "provider" = "プロバイダ";
 "system" = "Macの声";
 "local" = "音声はこのMac上で生成されます。";
+"quality" = "音質";
+"fullPrecision" = "フル精度";
+"lessMemory" = "メモリを節約";
 "speed" = "速度";
 "preview" = "試聴";
 "sample" = "緑色のオウムが海の上を飛んでいます。";

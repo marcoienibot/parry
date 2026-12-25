@@ -26,7 +26,7 @@ enum Page: String, CaseIterable {
     var terms: [String] {
         switch self {
         case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp", "reset", "resetAll"]
-        case .voice: ["provider", "system", "speed", "preview", "local", "Kokoro"]
+        case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
@@ -196,6 +196,12 @@ struct Settings: View {
             VoicePicker(voices: reader.voices, selection: Binding(get: { reader.voice }, set: {
                 reader.preferences.voices[reader.preferences.providerID] = $0
             }))
+            if reader.preferences.provider == .kokoro {
+                Picker(L("quality"), selection: $reader.preferences.quality) {
+                    Text(L("fullPrecision")).tag(KokoroQuality.full)
+                    Text(L("lessMemory")).tag(KokoroQuality.compact)
+                }
+            }
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
         }
         sample

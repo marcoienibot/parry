@@ -35,6 +35,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var highlight: Task<Void, Never>?
     private var speaker = SpeechVoice.kokoro[0]
     private var rate = 1.0
+    private var quality = KokoroQuality.full
 
     public override init() { super.init() }
 
@@ -65,6 +66,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     public func speak(_ text: String, provider: SpeechProvider, voice: String, speed: Double,
+                      quality: KokoroQuality = .full,
                       onRange: @escaping (NSRange) -> Void, completion: @escaping (Bool) -> Void) {
         stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -83,6 +85,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             synthesizer.speak(utterance)
         case .kokoro:
             speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
+            self.quality = quality
             phrases = SpeechPhrases(text)
             prefetch()
         }
@@ -101,7 +104,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             playNext()
             return
         }
-        job = worker.render(phrase.spokenText, voice: speaker, speed: rate) { [weak self, session] data in
+        job = worker.render(phrase.spokenText, voice: speaker, speed: rate, quality: quality) { [weak self, session] data in
             guard let self, self.session == session else { return }
             self.job = nil
             if let data, let audio = try? AVAudioPlayer(data: data), audio.prepareToPlay() {

@@ -23,6 +23,9 @@
 "provider" = "Tarjoaja";
 "system" = "Macin äänet";
 "local" = "Puhe tuotetaan tällä Macilla.";
+"quality" = "Laatu";
+"fullPrecision" = "Täysi tarkkuus";
+"lessMemory" = "Pienempi muistinkäyttö";
 "speed" = "Nopeus";
 "preview" = "Kuuntele";
 "sample" = "Vihreä papukaija lentää meren yllä.";

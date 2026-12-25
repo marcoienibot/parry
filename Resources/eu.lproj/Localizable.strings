@@ -23,6 +23,9 @@
 "provider" = "Hornitzailea";
 "system" = "Mac-eko ahotsak";
 "local" = "Ahotsa Mac honetan bertan sortzen da.";
+"quality" = "Kalitatea";
+"fullPrecision" = "Doitasun osoa";
+"lessMemory" = "Memoria gutxiago";
 "speed" = "Abiadura";
 "preview" = "Entzun";
 "sample" = "Loro berde bat itsasoaren gainetik hegan doa.";

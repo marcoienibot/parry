@@ -5,6 +5,7 @@
 #include "c-api.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
@@ -22,10 +23,11 @@ static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
     return ok;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc > 2 || (argc == 2 && strcmp(argv[1], "--compact") != 0)) return 1;
     alarm(30);
     SherpaOnnxOfflineTtsConfig config = {0};
-    config.model.kokoro.model = "model.int8.onnx";
+    config.model.kokoro.model = argc == 2 ? "model.int8.onnx" : "model.onnx";
     config.model.kokoro.voices = "voices.bin";
     config.model.kokoro.tokens = "tokens.txt";
     config.model.kokoro.data_dir = "espeak-ng-data";

@@ -23,6 +23,9 @@
 "provider" = "Penyedia";
 "system" = "Suara Mac";
 "local" = "Pertuturan dijana pada Mac ini.";
+"quality" = "Kualiti";
+"fullPrecision" = "Ketepatan penuh";
+"lessMemory" = "Kurang memori";
 "speed" = "Kelajuan";
 "preview" = "Dengar";
 "sample" = "Seekor burung kakak tua berwarna hijau terbang di atas laut.";

@@ -49,6 +49,7 @@ import Testing
     #expect(preferences.hover)
     #expect(preferences.speed == 1.3)
     #expect(preferences.voices["kokoro"] == "35")
+    #expect(preferences.quality == .full)
     #expect(preferences.style == .fill)
     #expect(preferences.opacity == Preferences().opacity)
 }
@@ -63,6 +64,7 @@ import Testing
     changed.hover = true
     changed.delay = 1.5
     changed.provider = .system
+    changed.quality = .compact
     changed.voices = ["system": "test", "kokoro": "35"]
     changed.speed = 1.3
     changed.scope = .line
@@ -78,6 +80,21 @@ import Testing
     #expect(reader.preferences == Preferences())
     #expect(Preferences.load(from: store) == Preferences())
     #expect(store.bool(forKey: "introduced"))
+}
+
+@Test func kokoroQualityPersistsAcrossProvidersAndSurvivesUnknownValues() throws {
+    var settings = Preferences()
+    settings.quality = .compact
+    settings.provider = .system
+    let data = try JSONEncoder().encode(settings)
+    var restored = try JSONDecoder().decode(Preferences.self, from: data)
+    restored.provider = .kokoro
+    #expect(restored.quality == .compact)
+
+    let unknown = Data(#"{"quality":"future","speed":1.3}"#.utf8)
+    let recovered = try JSONDecoder().decode(Preferences.self, from: unknown)
+    #expect(recovered.quality == .full)
+    #expect(recovered.speed == 1.3)
 }
 
 @Test func shortcutSelectionOutlivesTheMenuAndHoverChanges() {

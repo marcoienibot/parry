@@ -23,6 +23,9 @@
 "provider" = "Pakalpojuma sniedzējs";
 "system" = "Mac balsis";
 "local" = "Runa tiek ģenerēta šajā Mac datorā.";
+"quality" = "Kvalitāte";
+"fullPrecision" = "Pilna precizitāte";
+"lessMemory" = "Mazāk atmiņas";
 "speed" = "Ātrums";
 "preview" = "Klausīties";
 "sample" = "Virs jūras lido zaļš papagailis.";

@@ -23,6 +23,9 @@
 "provider" = "પ્રદાતા";
 "system" = "Macના અવાજો";
 "local" = "આ Mac પર જ અવાજ તૈયાર થાય છે.";
+"quality" = "ગુણવત્તા";
+"fullPrecision" = "સંપૂર્ણ ચોકસાઈ";
+"lessMemory" = "ઓછી મેમરી";
 "speed" = "ઝડપ";
 "preview" = "સાંભળો";
 "sample" = "એક લીલો પોપટ સમુદ્રની ઉપર ઊડે છે.";

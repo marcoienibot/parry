@@ -23,6 +23,9 @@
 "provider" = "Sağlayıcı";
 "system" = "Mac sesleri";
 "local" = "Konuşma bu Mac’te oluşturulur.";
+"quality" = "Kalite";
+"fullPrecision" = "Tam hassasiyet";
+"lessMemory" = "Daha az bellek";
 "speed" = "Hız";
 "preview" = "Dinle";
 "sample" = "Yeşil bir papağan denizin üzerinde uçuyor.";

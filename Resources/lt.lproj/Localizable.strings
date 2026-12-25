@@ -23,6 +23,9 @@
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
 "local" = "Kalba generuojama šiame „Mac“ kompiuteryje.";
+"quality" = "Kokybė";
+"fullPrecision" = "Visas tikslumas";
+"lessMemory" = "Mažiau atminties";
 "speed" = "Greitis";
 "preview" = "Klausyti";
 "sample" = "Virš jūros skrenda žalia papūga.";

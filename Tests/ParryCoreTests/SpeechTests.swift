@@ -56,10 +56,11 @@ import Testing
 
 /// Opt in by pointing PARRY_TEST_CONTENTS to an app built with prepare-speech.sh.
 /// This exercises the real signed binaries without playing audio on the test Mac.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
-func speechRendersOfflineWithLanguageAndSpeedChanges() throws {
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
+      arguments: KokoroQuality.allCases)
+func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) throws {
     let contents = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
-    let filter = try SpeechFilter(contents: URL(fileURLWithPath: contents).standardizedFileURL)
+    let filter = try SpeechFilter(contents: URL(fileURLWithPath: contents).standardizedFileURL, quality: quality)
     func render(_ id: String, _ text: String, speed: Double = 1) throws -> Int {
         let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
         let data = try filter.render(text, voice: voice, speed: speed)
@@ -79,9 +80,42 @@ func speechRendersOfflineWithLanguageAndSpeedChanges() throws {
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
-func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase() async throws {
+func speechChangingQualityReplacesTheWarmHelper() async throws {
     let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
-    let filter = try SpeechFilter(contents: URL(fileURLWithPath: path).standardizedFileURL)
+    let contents = URL(fileURLWithPath: path).standardizedFileURL
+    let files = FileManager.default
+    let fixture = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let models = fixture.appendingPathComponent("Resources/Kokoro")
+    try files.createDirectory(at: models, withIntermediateDirectories: true)
+    defer { try? files.removeItem(at: fixture) }
+
+    // Expose only compact weights. A stale helper would incorrectly succeed for full.
+    for folder in ["Helpers", "Frameworks"] {
+        try files.createSymbolicLink(at: fixture.appendingPathComponent(folder),
+                                     withDestinationURL: contents.appendingPathComponent(folder))
+    }
+    let source = contents.appendingPathComponent("Resources/Kokoro")
+    for file in try files.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+        where file.lastPathComponent != "model.onnx" {
+        try files.createSymbolicLink(at: models.appendingPathComponent(file.lastPathComponent), withDestinationURL: file)
+    }
+    let worker = SpeechWorker(contents: fixture)
+    func render(_ quality: KokoroQuality) async -> Data? {
+        await withCheckedContinuation { result in
+            _ = worker.render("Hello.", voice: SpeechVoice.kokoro[0], speed: 1, quality: quality) {
+                result.resume(returning: $0)
+            }
+        }
+    }
+    #expect(await render(.compact) != nil)
+    #expect(await render(.full) == nil)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
+      arguments: KokoroQuality.allCases)
+func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQuality) async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
+    let filter = try SpeechFilter(contents: URL(fileURLWithPath: path).standardizedFileURL, quality: quality)
     let job = SpeechJob()
     let started = ContinuousClock.now
     let render = Task.detached {
