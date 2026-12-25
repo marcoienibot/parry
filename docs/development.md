@@ -13,6 +13,8 @@ The first build needs internet access to download the model, native speech runti
 
 The AppKit menu bar app owns the shortcut, pointer monitors and floating panel. SwiftUI presents the settings. ParryCore maps Accessibility and Vision results to screen rectangles, then maps speech callbacks to the same UTF-16 offsets. The native speech helper accepts length-delimited input on a private pipe. Phrase generation runs on a serial queue with one phrase of lookahead.
 
+For pages that expose paragraphs separately, capture starts at the hit text element and follows subsequent siblings up to the nearest document. The reader checks roles and protection before requesting text. It limits traversal to 750 ms or 16,384 elements, then measures visible text for highlighting. A page can expose more text than the reader can collect in that time. The page tests use the test process’s own Accessibility tree and require no permission to read other apps.
+
 ## Verify
 
 ```sh
@@ -35,10 +37,11 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 2. In Voice, listen to Heart, Sara and an installed Mac voice. Switch Kokoro from Full precision to Less memory during playback. Check that speech stops, then play the same sample again. Switch to Mac voices and back and verify the quality choice persists. Change the speed. Select two words in the sample and confirm only those words are spoken. Check the shortcut twice in quick succession.
 3. In Highlight, check word, line and off, then switch between fill, outline and underline. Check swatches, the custom color well and opacity. Quit and reopen to check persistence.
 4. With Accessibility enabled, open a text editor. Select part of a line, point to a different line and invoke the shortcut. Confirm only the selection is read. Clear the selection and point to a middle line. Check that the shortcut and hover both read from that line through wraps and blank lines to the end of the document. Test hover delay, jitter and repeated movement along the same line. Scroll while speaking, switch applications and check that stale markers disappear. Confirm a password field is silent. Repeat with a browser and an app that uses Electron.
-5. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.
-6. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
-7. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
-8. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
+5. On a web page with several paragraphs, links and form fields, start halfway through a wrapped paragraph. Confirm that speech continues into later paragraphs in reading order and skips form controls. Select a few words and verify that the selection still takes priority. Check the last paragraph separately.
+6. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.
+7. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
+8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
+9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
 ## Package
 

@@ -10,6 +10,14 @@ public struct TextBox: Equatable, Sendable {
         self.range = range
         self.rect = rect
     }
+
+    /// Two text runs may have different font sizes and either writing direction.
+    package static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
+        let overlap = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+        let gap = max(a.minX - b.maxX, b.minX - a.maxX)
+        let height = min(a.height, b.height)
+        return overlap > height / 2 && gap < height * 1.25
+    }
 }
 
 public struct Passage: Equatable, Sendable {
