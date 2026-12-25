@@ -125,6 +125,9 @@ struct Dwell {
         preferences = Preferences.load(from: store)
     }
 
+    // A failed attempt can leave an error in Settings while the previous shortcut works.
+    var registeredShortcut: Shortcut? { hotKey.isRegistered ? preferences.shortcut : nil }
+
     var voice: String {
         let saved = preferences.voices[preferences.providerID]
         return voices.first(where: { $0.id == saved })?.id ?? voices.first?.id ?? ""
@@ -136,8 +139,8 @@ struct Dwell {
         // App-directed key events can arrive without going through the
         // system hot-key dispatcher. Handle them only inside our own window.
         localShortcut = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, !self.recording, self.shortcutError == nil,
-                  Shortcut(event: event) == self.preferences.shortcut else { return event }
+            guard let self, let shortcut = self.registeredShortcut,
+                  Shortcut(event: event) == shortcut else { return event }
             if !event.isARepeat { self.toggle(local: true) }
             return nil
         }
@@ -152,9 +155,13 @@ struct Dwell {
     func refreshPermissions() {
         let trusted = AXIsProcessTrusted()
         let captureAllowed = CGPreflightScreenCaptureAccess()
-        if access != trusted { access = trusted }
         if screen != captureAllowed { screen = captureAllowed }
-        if access && feedback == L("missing") { feedback = nil }
+        let clearWarning = trusted && feedback == L("missing")
+        if access != trusted || clearWarning {
+            access = trusted
+            if clearWarning { feedback = nil }
+            onStatusChange?()
+        }
     }
 
     func allowed(_ permission: ReadingPermission) -> Bool {
@@ -184,10 +191,10 @@ struct Dwell {
 
     func beginRecording() {
         guard !recording else { return }
-        stop()
         recording = true
         shortcutError = nil
         hotKey.unregister()
+        stop()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             if event.isARepeat { return nil }
@@ -211,6 +218,7 @@ struct Dwell {
             let restored = hotKey.register(preferences.shortcut)
             shortcutError = shortcut == nil && restored ? nil : L("taken")
         }
+        onStatusChange?()
     }
 
     private func configureHover() {
@@ -349,7 +357,11 @@ struct Dwell {
         }
         refreshPermissions()
         guard access else {
-            if trigger == .shortcut { feedback = L("missing"); showPermissions?() }
+            if trigger == .shortcut {
+                feedback = L("missing")
+                onStatusChange?()
+                showPermissions?()
+            }
             return
         }
         lookup(for: trigger) { [capture, screen] in
