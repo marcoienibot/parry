@@ -25,6 +25,8 @@ python3 scripts/check-voices.py
 
 GitHub Actions runs the first command on pull requests and pushes to `main`. It needs no model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
+On GitHub-hosted runners without a Metal device, the suite skips only the raster test that runs Vision text recognition. The geometry tests still run. A local `swift test` exercises the real Vision model without requiring Screen Recording permission.
+
 For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
 
 ```sh

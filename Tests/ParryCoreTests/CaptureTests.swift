@@ -2,6 +2,7 @@ import ApplicationServices
 import CoreGraphics
 import CoreText
 import Foundation
+import Metal
 import Testing
 @testable import ParryCore
 
@@ -190,7 +191,10 @@ import Testing
 
 /// Exercise the real Vision model with a 2× raster. No app, file, display or
 /// screen-recording permission is needed by the fixture.
-@Test func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+@Test(.disabled(if: ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+                && MTLCreateSystemDefaultDevice() == nil,
+                "This GitHub-hosted runner has no Metal device for Vision text recognition."))
+func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     let context = try #require(CGContext(data: nil, width: 1600, height: 224, bitsPerComponent: 8,
                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
