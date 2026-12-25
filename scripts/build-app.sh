@@ -11,7 +11,7 @@ strip -N -o "$contents/MacOS/parry" "$bin/parry"
 swift scripts/icon.swift .build/parry.iconset
 iconutil -c icns .build/parry.iconset
 cp Resources/Info.plist "$contents"
-cp .build/parry.icns Resources/*.svg "$contents/Resources/"
+cp .build/parry.icns Resources/*.svg Resources/Bradipo-LICENSE.txt "$contents/Resources/"
 cp -R Resources/*.lproj "$contents/Resources/"
 scripts/prepare-speech.sh "$contents"
 codesign --force --options runtime --sign - "$app"

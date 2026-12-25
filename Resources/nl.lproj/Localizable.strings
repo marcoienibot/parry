@@ -11,6 +11,12 @@
 "hover" = "Lees voor bij aanwijzen";
 "hoverHelp" = "Houd de aanwijzer stil boven de regel waar het voorlezen moet beginnen.";
 "delay" = "Wachttijd bij aanwijzen";
+"launchAtLogin" = "Open bij inloggen";
+"loginApproval" = "Geef toestemming in Systeeminstellingen…";
+"loginFailed" = "Open bij inloggen kon niet worden gewijzigd";
+"loginItems" = "Open inlogonderdelen…";
+"resetLogin" = "Openen bij inloggen wordt uitgezet.";
+"loginInstall" = "Kopieer parry naar de map Apps en open het vanuit die map.";
 "shortcut" = "Toetscombinatie";
 "shortcutHelp" = "Druk één keer om voor te lezen en nogmaals om te stoppen. Geselecteerde tekst heeft voorrang.";
 "record" = "Leg toetscombinatie vast";

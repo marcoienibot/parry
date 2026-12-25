@@ -11,6 +11,12 @@
 "hover" = "Čitaj pri zadržavanju pokazivača";
 "hoverHelp" = "Držite pokazivač mirno iznad retka od kojeg želite započeti čitanje.";
 "delay" = "Odgoda čitanja";
+"launchAtLogin" = "Otvori pri prijavi";
+"loginApproval" = "Dopusti u Postavkama sustava…";
+"loginFailed" = "Nije moguće promijeniti otvaranje pri prijavi";
+"loginItems" = "Otvori stavke prijave…";
+"resetLogin" = "Otvaranje pri prijavi bit će isključeno.";
+"loginInstall" = "Kopirajte parry u mapu Aplikacije i otvorite ga odande.";
 "shortcut" = "Prečac na tipkovnici";
 "shortcutHelp" = "Pritisnite jednom za čitanje i ponovno za zaustavljanje. Odabrani tekst ima prednost.";
 "record" = "Snimi prečac";

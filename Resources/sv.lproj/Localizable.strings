@@ -11,6 +11,12 @@
 "hover" = "Läs upp när pekaren vilar";
 "hoverHelp" = "Håll pekaren stilla över raden där du vill att uppläsningen ska börja.";
 "delay" = "Väntetid före uppläsning";
+"launchAtLogin" = "Öppna vid inloggning";
+"loginApproval" = "Godkänn i Systeminställningar…";
+"loginFailed" = "Det gick inte att ändra Öppna vid inloggning";
+"loginItems" = "Öppna Inloggningsobjekt…";
+"resetLogin" = "Öppning vid inloggning stängs av.";
+"loginInstall" = "Kopiera parry till mappen Program och öppna det därifrån.";
 "shortcut" = "Kortkommando";
 "shortcutHelp" = "Tryck en gång för att läsa upp och en gång till för att stoppa. Markerad text har företräde.";
 "record" = "Spela in kortkommando";

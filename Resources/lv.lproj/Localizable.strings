@@ -11,6 +11,12 @@
 "hover" = "Lasīt, novietojot rādītāju";
 "hoverHelp" = "Turiet rādītāju nekustīgi virs rindas, no kuras jāsāk lasīt.";
 "delay" = "Gaidīšanas laiks";
+"launchAtLogin" = "Palaist, piesakoties sistēmā";
+"loginApproval" = "Atļaut sistēmas iestatījumos…";
+"loginFailed" = "Neizdevās mainīt palaišanu, piesakoties sistēmā";
+"loginItems" = "Atvērt pieteikšanās vienumus…";
+"resetLogin" = "Palaišana, piesakoties sistēmā, tiks izslēgta.";
+"loginInstall" = "Iekopējiet parry mapē Programmas un atveriet to no šīs mapes.";
 "shortcut" = "Tastatūras saīsne";
 "shortcutHelp" = "Nospiediet vienreiz, lai sāktu lasīt, un vēlreiz, lai pārtrauktu. Priekšroka ir atlasītajam tekstam.";
 "record" = "Ierakstīt saīsni";

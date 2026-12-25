@@ -11,6 +11,12 @@
 "hover" = "Bei ruhendem Zeiger vorlesen";
 "hoverHelp" = "Halte den Zeiger über der Zeile still, ab der vorgelesen werden soll.";
 "delay" = "Wartezeit vor dem Vorlesen";
+"launchAtLogin" = "Bei der Anmeldung öffnen";
+"loginApproval" = "In den Systemeinstellungen erlauben …";
+"loginFailed" = "„Bei der Anmeldung öffnen“ konnte nicht geändert werden";
+"loginItems" = "Anmeldeobjekte öffnen …";
+"resetLogin" = "Das Öffnen bei der Anmeldung wird ausgeschaltet.";
+"loginInstall" = "Kopiere parry in den Ordner „Programme“ und öffne es von dort.";
 "shortcut" = "Tastaturkurzbefehl";
 "shortcutHelp" = "Drücke die Tasten einmal zum Vorlesen und erneut zum Stoppen. Ausgewählter Text hat Vorrang.";
 "record" = "Kurzbefehl aufnehmen";

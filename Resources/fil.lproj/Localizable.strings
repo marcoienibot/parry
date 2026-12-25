@@ -11,6 +11,12 @@
 "hover" = "Basahin kapag itinapat ang pointer";
 "hoverHelp" = "Panatilihing nakatapat ang pointer sa linyang gusto mong simulang basahin.";
 "delay" = "Tagal ng paghihintay";
+"launchAtLogin" = "Buksan sa pag-log in";
+"loginApproval" = "Payagan sa System Settings…";
+"loginFailed" = "Hindi mabago ang pagbukas sa pag-log in";
+"loginItems" = "Buksan ang Login Items…";
+"resetLogin" = "Io-off ang pagbukas sa pag-log in.";
+"loginInstall" = "Kopyahin ang parry sa folder na Applications at buksan ito mula roon.";
 "shortcut" = "Keyboard shortcut";
 "shortcutHelp" = "Pindutin nang isang beses para magbasa at muli para huminto. Uunahin ang napiling teksto.";
 "record" = "Irekord ang shortcut";

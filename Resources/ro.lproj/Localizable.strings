@@ -11,6 +11,12 @@
 "hover" = "Citire la indicare";
 "hoverHelp" = "Țineți cursorul nemișcat deasupra rândului de la care doriți să înceapă citirea.";
 "delay" = "Timp de așteptare";
+"launchAtLogin" = "Deschide la inițierea sesiunii";
+"loginApproval" = "Aprobă în Configurări sistem…";
+"loginFailed" = "Nu s-a putut modifica deschiderea la inițierea sesiunii";
+"loginItems" = "Deschide articolele de login…";
+"resetLogin" = "Deschiderea la inițierea sesiunii va fi dezactivată.";
+"loginInstall" = "Copiați parry în dosarul Aplicații și deschideți-l de acolo.";
 "shortcut" = "Scurtătură din tastatură";
 "shortcutHelp" = "Apăsați o dată pentru citire și încă o dată pentru oprire. Textul selectat are prioritate.";
 "record" = "Înregistrează scurtătura";

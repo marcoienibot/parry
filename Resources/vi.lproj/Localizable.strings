@@ -11,6 +11,12 @@
 "hover" = "Đọc khi di con trỏ đến";
 "hoverHelp" = "Giữ con trỏ đứng yên trên dòng bạn muốn bắt đầu đọc.";
 "delay" = "Thời gian chờ";
+"launchAtLogin" = "Mở khi đăng nhập";
+"loginApproval" = "Cho phép trong Cài đặt hệ thống…";
+"loginFailed" = "Không thể thay đổi cài đặt mở khi đăng nhập";
+"loginItems" = "Mở Mục đăng nhập…";
+"resetLogin" = "Mở khi đăng nhập sẽ bị tắt.";
+"loginInstall" = "Sao chép parry vào thư mục Ứng dụng rồi mở từ đó.";
 "shortcut" = "Phím tắt";
 "shortcutHelp" = "Nhấn một lần để đọc và nhấn lần nữa để dừng. Văn bản được chọn sẽ được ưu tiên.";
 "record" = "Ghi phím tắt";

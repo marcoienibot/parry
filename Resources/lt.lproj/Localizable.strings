@@ -11,6 +11,12 @@
 "hover" = "Skaityti užvedus žymiklį";
 "hoverHelp" = "Laikykite žymiklį nejudantį virš eilutės, nuo kurios norite pradėti skaityti.";
 "delay" = "Delsa užvedus žymiklį";
+"launchAtLogin" = "Paleisti prisijungus";
+"loginApproval" = "Leisti sistemos nuostatose…";
+"loginFailed" = "Nepavyko pakeisti paleidimo prisijungus nuostatos";
+"loginItems" = "Atverti prisijungimo elementus…";
+"resetLogin" = "Paleidimas prisijungus bus išjungtas.";
+"loginInstall" = "Nukopijuokite „parry“ į programų aplanką ir atidarykite iš jo.";
 "shortcut" = "Klavišų derinys";
 "shortcutHelp" = "Paspauskite kartą, kad pradėtumėte skaityti, ir dar kartą, kad sustabdytumėte. Pirmenybė teikiama pažymėtam tekstui.";
 "record" = "Įrašyti derinį";

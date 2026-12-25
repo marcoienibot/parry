@@ -11,6 +11,12 @@
 "hover" = "포인터를 올려 읽기";
 "hoverHelp" = "읽기를 시작할 줄 위에 포인터를 가만히 두세요.";
 "delay" = "읽기 전 대기 시간";
+"launchAtLogin" = "로그인 시 열기";
+"loginApproval" = "시스템 설정에서 승인…";
+"loginFailed" = "로그인 시 열기 설정을 변경할 수 없습니다";
+"loginItems" = "로그인 항목 열기…";
+"resetLogin" = "로그인 시 열기가 꺼집니다.";
+"loginInstall" = "parry를 응용 프로그램 폴더에 복사한 다음 해당 폴더에서 여세요.";
 "shortcut" = "키보드 단축키";
 "shortcutHelp" = "한 번 누르면 읽고 다시 누르면 중단합니다. 선택한 텍스트가 우선입니다.";
 "record" = "단축키 기록";

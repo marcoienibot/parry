@@ -11,6 +11,12 @@
 "hover" = "Czytaj po wskazaniu";
 "hoverHelp" = "Zatrzymaj wskaźnik nad wierszem, od którego chcesz zacząć czytanie.";
 "delay" = "Opóźnienie po wskazaniu";
+"launchAtLogin" = "Otwieraj przy logowaniu";
+"loginApproval" = "Zatwierdź w Ustawieniach systemowych…";
+"loginFailed" = "Nie udało się zmienić ustawienia otwierania przy logowaniu";
+"loginItems" = "Otwórz rzeczy otwierane podczas logowania…";
+"resetLogin" = "Otwieranie przy logowaniu zostanie wyłączone.";
+"loginInstall" = "Skopiuj parry do folderu Aplikacje i otwórz z tego folderu.";
 "shortcut" = "Skrót klawiszowy";
 "shortcutHelp" = "Naciśnij raz, aby rozpocząć czytanie, i ponownie, aby je zatrzymać. Zaznaczony tekst ma pierwszeństwo.";
 "record" = "Nagraj skrót";

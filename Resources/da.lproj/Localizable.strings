@@ -11,6 +11,12 @@
 "hover" = "Læs op ved pegning";
 "hoverHelp" = "Hold markøren stille på den linje, hvor oplæsningen skal begynde.";
 "delay" = "Ventetid før oplæsning";
+"launchAtLogin" = "Åbn ved login";
+"loginApproval" = "Godkend i Systemindstillinger…";
+"loginFailed" = "Kunne ikke ændre Åbn ved login";
+"loginItems" = "Åbn Loginemner…";
+"resetLogin" = "Åbning ved login slås fra.";
+"loginInstall" = "Kopiér parry til mappen Programmer, og åbn den derfra.";
 "shortcut" = "Tastaturgenvej";
 "shortcutHelp" = "Tryk én gang for at læse op og igen for at stoppe. Markeret tekst har forrang.";
 "record" = "Optag genvej";

@@ -11,6 +11,12 @@
 "hover" = "Irakurri erakuslea gainean jartzean";
 "hoverHelp" = "Eduki erakuslea geldirik irakurtzen hasi nahi duzun lerroaren gainean.";
 "delay" = "Irakurri aurreko itxaronaldia";
+"launchAtLogin" = "Abiarazi saioa hastean";
+"loginApproval" = "Onartu sistemaren ezarpenetan…";
+"loginFailed" = "Ezin izan da aldatu saioa hastean abiarazteko aukera";
+"loginItems" = "Ireki saioa hasteko elementuak…";
+"resetLogin" = "Saioa hastean abiarazteko aukera desaktibatuko da.";
+"loginInstall" = "Kopiatu parry Aplikazioak karpetara eta ireki handik.";
 "shortcut" = "Laster-tekla";
 "shortcutHelp" = "Sakatu behin irakurtzeko eta berriro gelditzeko. Hautatutako testuak du lehentasuna.";
 "record" = "Grabatu laster-tekla";

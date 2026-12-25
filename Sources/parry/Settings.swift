@@ -26,7 +26,7 @@ enum Page: String, CaseIterable {
     var terms: [String] {
         switch self {
         case .general:
-            ["hover", "hoverHelp", "delay",
+            ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide",
              "reset", "resetAll"]
         case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
@@ -58,6 +58,7 @@ enum Page: String, CaseIterable {
 struct Settings: View {
     @ObservedObject var reader: Reader
     @ObservedObject var navigation: Navigation
+    @StateObject private var login = LoginItem()
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -168,6 +169,7 @@ struct Settings: View {
             if reader.preferences.hover {
                 Level("delay", value: $reader.preferences.delay, range: 0.3...3, step: 0.1, suffix: " s")
             }
+            LoginToggle(login: login)
         }
         if !reader.access {
             Section {
@@ -184,12 +186,18 @@ struct Settings: View {
         Section {
             Button(L("resetAll")) {
                 reader.finishRecording()
+                login.refresh()
                 navigation.confirmingReset = true
             }
-            .disabled(reader.preferences == Preferences() && reader.shortcutError == nil)
-            .alert(L("resetPrompt"), isPresented: $navigation.confirmingReset) {
+            .disabled(reader.preferences == Preferences() && reader.shortcutError == nil && !login.isRegistered)
+            .alert(L("resetPrompt"), isPresented: $navigation.confirmingReset, presenting: login.isRegistered) { resetLogin in
                 Button(role: .cancel) {}
-                Button(L("reset"), role: .destructive) { reader.restoreDefaults() }
+                Button(L("reset"), role: .destructive) {
+                    reader.restoreDefaults()
+                    if resetLogin { login.setEnabled(false) }
+                }
+            } message: { resetLogin in
+                if resetLogin { Text(L("resetLogin")) }
             }
         }
     }

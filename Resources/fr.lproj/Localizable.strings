@@ -11,6 +11,12 @@
 "hover" = "Lire au survol";
 "hoverHelp" = "Laissez le pointeur immobile sur la ligne où vous souhaitez commencer la lecture.";
 "delay" = "Délai de survol";
+"launchAtLogin" = "Ouvrir à l’ouverture de session";
+"loginApproval" = "Autoriser dans Réglages Système…";
+"loginFailed" = "Impossible de modifier le réglage de lancement à l’ouverture de session";
+"loginItems" = "Ouvrir les éléments d’ouverture…";
+"resetLogin" = "parry ne s’ouvrira plus à l’ouverture de session.";
+"loginInstall" = "Copiez parry dans le dossier Applications et ouvrez-le depuis ce dossier.";
 "shortcut" = "Raccourci clavier";
 "shortcutHelp" = "Appuyez une fois pour lire et une autre fois pour arrêter. Le texte sélectionné est prioritaire.";
 "record" = "Enregistrer un raccourci";

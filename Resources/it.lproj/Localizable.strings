@@ -11,6 +11,12 @@
 "hover" = "Leggi al passaggio del puntatore";
 "hoverHelp" = "Tieni fermo il puntatore sulla riga da cui vuoi iniziare la lettura.";
 "delay" = "Tempo di attesa";
+"launchAtLogin" = "Apri al login";
+"loginApproval" = "Approva in Impostazioni di Sistema…";
+"loginFailed" = "Impossibile modificare “Apri al login”";
+"loginItems" = "Apri “Elementi login”…";
+"resetLogin" = "L’apertura al login verrà disattivata.";
+"loginInstall" = "Copia parry nella cartella Applicazioni e aprilo da lì.";
 "shortcut" = "Abbreviazione da tastiera";
 "shortcutHelp" = "Premi una volta per leggere e di nuovo per interrompere. Il testo selezionato ha la precedenza.";
 "record" = "Registra abbreviazione";

@@ -11,6 +11,12 @@
 "hover" = "Read on hover";
 "hoverHelp" = "Hold the pointer still over the line where you want reading to start.";
 "delay" = "Hover delay";
+"launchAtLogin" = "Launch at login";
+"loginApproval" = "Approve in System Settings…";
+"loginFailed" = "Couldn’t change Launch at Login";
+"loginItems" = "Open Login Items…";
+"resetLogin" = "Launch at login will be turned off.";
+"loginInstall" = "Copy parry to Applications and open it from there.";
 "shortcut" = "Keyboard shortcut";
 "shortcutHelp" = "Press once to read, again to stop. Selected text comes first.";
 "record" = "Record shortcut";
