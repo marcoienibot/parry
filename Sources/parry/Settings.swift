@@ -25,7 +25,7 @@ enum Page: String, CaseIterable {
     }
     var terms: [String] {
         switch self {
-        case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp"]
+        case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp", "reset", "resetAll"]
         case .voice: ["provider", "system", "speed", "preview", "local", "Kokoro"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
@@ -39,6 +39,7 @@ enum Page: String, CaseIterable {
 @MainActor final class Navigation: ObservableObject {
     @Published var page = Page.general
     @Published var query = ""
+    @Published var confirmingReset = false
     var results: [Page] { Page.allCases.filter { $0.matches(query.trimmingCharacters(in: .whitespaces)) } }
 
     func show(_ destination: Page) {
@@ -173,6 +174,17 @@ struct Settings: View {
                 }.buttonStyle(.plain)
             }
         }
+        Section {
+            Button(L("resetAll")) {
+                reader.finishRecording()
+                navigation.confirmingReset = true
+            }
+            .disabled(reader.preferences == Preferences() && reader.shortcutError == nil)
+            .alert(L("resetPrompt"), isPresented: $navigation.confirmingReset) {
+                Button(role: .cancel) {}
+                Button(L("reset"), role: .destructive) { reader.restoreDefaults() }
+            }
+        }
     }
 
     @ViewBuilder private var voice: some View {
@@ -241,16 +253,10 @@ struct Settings: View {
 
     @ViewBuilder private var permissions: some View {
         Section {
-            permission(true)
-            permission(false)
+            permission(.access)
+            permission(.screen)
         }
         Section {
-            HStack(spacing: 14) {
-                Image(nsImage: parrotImage).resizable().frame(width: 45, height: 45).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) { Text("Kokoro").fontWeight(.medium); Text(L("local")).foregroundStyle(.secondary) }
-                Spacer()
-                Button(L("preview")) { navigation.show(.voice) }
-            }
             Button { navigation.show(.general) } label: {
                 HStack {
                     Text(L("guide")).fixedSize(horizontal: false, vertical: true)
@@ -262,21 +268,25 @@ struct Settings: View {
         }
     }
 
-    private func permission(_ access: Bool) -> some View {
-        let allowed = access ? reader.access : reader.screen
-        let key = access ? "access" : "screen"
-        return HStack(spacing: 14) {
-            Image(systemName: access ? "accessibility" : "text.viewfinder")
+    private func permission(_ permission: ReadingPermission) -> some View {
+        let allowed = reader.allowed(permission)
+        let key = permission.rawValue
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: permission == .access ? "accessibility" : "text.viewfinder")
                 .font(.system(size: 25)).foregroundStyle(.blue).frame(width: 34)
-            Explanation(key, key + "Help")
-            Spacer()
-            if allowed {
-                Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            } else {
-                VStack(alignment: .trailing, spacing: 7) {
-                    Button(L("allow")) { reader.request(access) }
-                    Button(L("openSettings")) { reader.openPrivacy(access) }
-                        .buttonStyle(.link).font(.caption)
+            VStack(alignment: .leading, spacing: 7) {
+                Explanation(key, key + "Help")
+                if permission == .access, #available(macOS 27.3, *) {
+                    Text(L("accessSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
+                } else if !allowed {
+                    Text(L("enableSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack {
+                    Button(L("openSettings")) { reader.openPrivacy(permission) }
+                        .accessibilityHint(L(key))
+                    if allowed {
+                        Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
                 }
             }
         }.padding(.vertical, 7)

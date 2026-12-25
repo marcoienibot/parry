@@ -37,6 +37,8 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 4. With Accessibility enabled, open a text editor. Select part of a line, point to a different line and invoke the shortcut. Confirm only the selection is read. Clear the selection and point to a middle line. Check that the shortcut and hover both read from that line through wraps and blank lines to the end of the document. Test hover delay, jitter and repeated movement along the same line. Scroll while speaking, switch applications and check that stale markers disappear. Confirm a password field is silent. Repeat with a browser and an app that uses Electron.
 5. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.
 6. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
+7. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
+8. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
 ## Package
 

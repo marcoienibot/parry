@@ -18,6 +18,8 @@
 "invalid" = "Gunakan huruf atau nombor dengan ⌘, ⌥ atau ⌃.";
 "taken" = "Pintasan tidak tersedia. Cuba yang lain.";
 "reset" = "Set semula";
+"resetAll" = "Pulihkan Lalai…";
+"resetPrompt" = "Set semula semua seting parry? Kebenaran macOS tidak akan berubah.";
 "provider" = "Penyedia";
 "system" = "Suara Mac";
 "local" = "Pertuturan dijana pada Mac ini.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Benarkan parry membaca teks yang dipilih atau membaca dari baris di bawah penuding hingga akhir teks.";
 "screen" = "Rakaman skrin";
 "screenHelp" = "Pilihan. Mengecam teks dalam imej dan app yang tidak memberikan akses kepada teks. Imej kekal pada Mac ini.";
-"allow" = "Benarkan…";
+"accessSteps" = "Klik +, pilih parry, kemudian pilih app yang teksnya boleh dibaca oleh parry.";
+"enableSteps" = "Aktifkan parry dan buka semula jika diminta.";
 "allowed" = "Dibenarkan";
 "openSettings" = "Buka Seting Sistem";
 "missing" = "Berikan keizinan Kebolehcapaian untuk membaca teks dalam app lain.";

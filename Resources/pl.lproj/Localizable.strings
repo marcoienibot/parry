@@ -18,6 +18,8 @@
 "invalid" = "Użyj litery lub cyfry z klawiszem ⌘, ⌥ lub ⌃.";
 "taken" = "Skrót niedostępny. Wypróbuj inny.";
 "reset" = "Wyzeruj";
+"resetAll" = "Przywróć ustawienia domyślne…";
+"resetPrompt" = "Wyzerować wszystkie ustawienia parry? Uprawnienia w macOS nie zmienią się.";
 "provider" = "Dostawca";
 "system" = "Głosy Maca";
 "local" = "Mowa jest generowana na tym Macu.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Pozwól aplikacji parry czytać zaznaczony tekst lub czytać od wiersza pod wskaźnikiem do końca tekstu.";
 "screen" = "Nagrywanie ekranu";
 "screenHelp" = "Opcjonalne. Rozpoznaje tekst na obrazach i w aplikacjach, które nie udostępniają tekstu. Obrazy pozostają na tym Macu.";
-"allow" = "Pozwól…";
+"accessSteps" = "Kliknij +, wybierz parry, a następnie wskaż aplikacje, z których parry może czytać.";
+"enableSteps" = "Włącz parry i otwórz ponownie, jeśli pojawi się taki monit.";
 "allowed" = "Dozwolone";
 "openSettings" = "Otwórz Ustawienia systemowe";
 "missing" = "Aby czytać tekst w innych aplikacjach, zezwól na korzystanie z funkcji dostępności.";

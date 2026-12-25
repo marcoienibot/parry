@@ -18,6 +18,8 @@
 "invalid" = "Naudokite raidę arba skaitmenį kartu su ⌘, ⌥ arba ⌃.";
 "taken" = "Šis derinys negalimas. Išbandykite kitą.";
 "reset" = "Nustatyti iš naujo";
+"resetAll" = "Atkurti numatytąsias nuostatas…";
+"resetPrompt" = "Atkurti visas „parry“ nuostatas? „macOS“ leidimai nepasikeis.";
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
 "local" = "Kalba generuojama šiame „Mac“ kompiuteryje.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba skaityti nuo eilutės po žymikliu iki teksto pabaigos.";
 "screen" = "Ekrano įrašymas";
 "screenHelp" = "Nebūtina. Atpažįsta tekstą vaizduose ir programose, kurios nesuteikia prieigos prie teksto. Vaizdai lieka šiame „Mac“ kompiuteryje.";
-"allow" = "Leisti…";
+"accessSteps" = "Spustelėkite +, pasirinkite „parry“, tada nurodykite, iš kurių programų galima skaityti.";
+"enableSteps" = "Įjunkite „parry“ ir, jei būsite paraginti, vėl atidarykite programą.";
 "allowed" = "Leidžiama";
 "openSettings" = "Atidaryti sistemos nustatymus";
 "missing" = "Norėdami skaityti kitų programų tekstą, suteikite prieigą prie prieinamumo funkcijų.";

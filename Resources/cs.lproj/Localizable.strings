@@ -18,6 +18,8 @@
 "invalid" = "Použijte písmeno nebo číslici spolu s ⌘, ⌥ nebo ⌃.";
 "taken" = "Zkratka není dostupná. Zkuste jinou.";
 "reset" = "Obnovit výchozí";
+"resetAll" = "Obnovit výchozí nastavení…";
+"resetPrompt" = "Obnovit všechna nastavení aplikace parry? Oprávnění macOS se nezmění.";
 "provider" = "Poskytovatel";
 "system" = "Hlasy Macu";
 "local" = "Řeč se generuje na tomto Macu.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Povolte aplikaci parry číst vybraný text nebo číst od řádku pod ukazatelem až do konce textu.";
 "screen" = "Záznam obrazovky";
 "screenHelp" = "Volitelné. Rozpozná text v obrázcích a aplikacích, které k textu neposkytují přístup. Obrázky zůstávají na tomto Macu.";
-"allow" = "Povolit…";
+"accessSteps" = "Klikněte na +, vyberte parry a zvolte aplikace, ze kterých může číst.";
+"enableSteps" = "Zapněte parry a po případné výzvě aplikaci znovu otevřete.";
 "allowed" = "Povoleno";
 "openSettings" = "Otevřít Nastavení systému";
 "missing" = "Pro čtení textu v jiných aplikacích udělte oprávnění ke zpřístupnění.";

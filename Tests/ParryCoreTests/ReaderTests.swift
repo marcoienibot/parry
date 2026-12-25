@@ -53,6 +53,33 @@ import Testing
     #expect(preferences.opacity == Preferences().opacity)
 }
 
+@Test @MainActor func settingsResetCancelsReadingAndSavesDefaults() throws {
+    _ = NSApplication.shared
+    let suite = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    store.set(true, forKey: "introduced")
+    var changed = Preferences()
+    changed.hover = true
+    changed.delay = 1.5
+    changed.provider = .system
+    changed.voices = ["system": "test", "kokoro": "35"]
+    changed.speed = 1.3
+    changed.scope = .line
+    changed.style = .outline
+    changed.tint = Tint.palette[2]
+    changed.opacity = 0.9
+    changed.save(to: store)
+    let reader = Reader(store: store)
+    #expect(reader.preferences == changed)
+    reader.lookup(for: .shortcut) { nil }
+    reader.restoreDefaults()
+    #expect(reader.active == nil)
+    #expect(reader.preferences == Preferences())
+    #expect(Preferences.load(from: store) == Preferences())
+    #expect(store.bool(forKey: "introduced"))
+}
+
 @Test func shortcutSelectionOutlivesTheMenuAndHoverChanges() {
     var dwell = Dwell()
     let selection = Passage(text: "read only this", isSelection: true)

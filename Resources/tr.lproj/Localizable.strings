@@ -18,6 +18,8 @@
 "invalid" = "⌘, ⌥ veya ⌃ ile birlikte bir harf veya rakam kullanın.";
 "taken" = "Kestirme kullanılamıyor. Başka bir tane deneyin.";
 "reset" = "Sıfırla";
+"resetAll" = "Saptanmışları Geri Yükle…";
+"resetPrompt" = "Tüm parry ayarları sıfırlansın mı? macOS izinleri değişmeyecek.";
 "provider" = "Sağlayıcı";
 "system" = "Mac sesleri";
 "local" = "Konuşma bu Mac’te oluşturulur.";
@@ -38,7 +40,8 @@
 "accessHelp" = "parry’nin seçili metni veya işaretçinin altındaki satırdan metnin sonuna kadar olan kısmı okumasına izin verin.";
 "screen" = "Ekran kaydı";
 "screenHelp" = "İsteğe bağlıdır. Görüntülerdeki ve metne erişim sağlamayan uygulamalardaki yazıları tanır. Görüntüler bu Mac’te kalır.";
-"allow" = "İzin ver…";
+"accessSteps" = "+ simgesini tıklayın, parry’yi seçin ve hangi uygulamalardan okuyabileceğini belirleyin.";
+"enableSteps" = "parry’yi etkinleştirin ve istenirse yeniden açın.";
 "allowed" = "İzin verildi";
 "openSettings" = "Sistem Ayarları’nı aç";
 "missing" = "Diğer uygulamalardaki metinleri okumak için Erişilebilirlik izni verin.";

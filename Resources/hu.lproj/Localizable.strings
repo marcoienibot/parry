@@ -18,6 +18,8 @@
 "invalid" = "Használjon betűt vagy számot a ⌘, ⌥ vagy ⌃ billentyűvel együtt.";
 "taken" = "A billentyűparancs nem érhető el. Próbáljon másikat.";
 "reset" = "Alaphelyzet";
+"resetAll" = "Alapbeállítások visszaállítása…";
+"resetPrompt" = "Visszaállítja a parry összes beállítását? A macOS engedélyei nem változnak.";
 "provider" = "Szolgáltató";
 "system" = "A Mac hangjai";
 "local" = "A beszéd ezen a Macen jön létre.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Engedélyezze a parry számára a kijelölt szöveg vagy a mutató alatti sortól a szöveg végéig tartó rész felolvasását.";
 "screen" = "Képernyőfelvétel";
 "screenHelp" = "Nem kötelező. Felismeri a szöveget képeken és olyan appokban, amelyek nem adnak hozzáférést a szöveghez. A képek ezen a Macen maradnak.";
-"allow" = "Engedélyezés…";
+"accessSteps" = "Kattintson a + jelre, válassza ki a parryt, majd adja meg, mely appokból olvashat fel.";
+"enableSteps" = "Kapcsolja be a parryt, és ha a rendszer kéri, nyissa meg újra.";
 "allowed" = "Engedélyezve";
 "openSettings" = "Rendszerbeállítások megnyitása";
 "missing" = "Más appok szövegének felolvasásához engedélyezze a kisegítő lehetőségek használatát.";

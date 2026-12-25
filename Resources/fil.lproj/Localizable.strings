@@ -18,6 +18,8 @@
 "invalid" = "Gumamit ng titik o numero kasama ng ⌘, ⌥ o ⌃.";
 "taken" = "Hindi puwedeng gamitin ang shortcut. Sumubok ng iba.";
 "reset" = "I-reset";
+"resetAll" = "Ibalik sa default…";
+"resetPrompt" = "I-reset ang lahat ng setting ng parry? Hindi magbabago ang mga pahintulot sa macOS.";
 "provider" = "Tagapagbigay";
 "system" = "Mga boses ng Mac";
 "local" = "Sa Mac na ito ginagawa ang boses.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magbasa mula sa linya sa ilalim ng pointer hanggang sa dulo ng teksto.";
 "screen" = "Pagre-record ng screen";
 "screenHelp" = "Opsyonal. Kinikilala ang teksto sa mga larawan at app na hindi nagbibigay ng access sa teksto. Mananatili ang mga larawan sa Mac na ito.";
-"allow" = "Payagan…";
+"accessSteps" = "I-click ang +, piliin ang parry, at piliin kung saang mga app ito puwedeng magbasa.";
+"enableSteps" = "I-on ang parry at buksan itong muli kung hihilingin.";
 "allowed" = "Pinapayagan";
 "openSettings" = "Buksan ang System Settings";
 "missing" = "Magbigay ng pahintulot sa Accessibility para makabasa ng teksto sa ibang app.";

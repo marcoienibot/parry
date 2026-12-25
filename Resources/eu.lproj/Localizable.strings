@@ -18,6 +18,8 @@
 "invalid" = "Erabili letra edo zenbaki bat ⌘, ⌥ edo ⌃ teklarekin.";
 "taken" = "Laster-tekla hau ez dago erabilgarri. Probatu beste bat.";
 "reset" = "Berrezarri";
+"resetAll" = "Berrezarri balio lehenetsiak…";
+"resetPrompt" = "Parryren ezarpen guztiak berrezarri nahi dituzu? macOSen baimenak ez dira aldatuko.";
 "provider" = "Hornitzailea";
 "system" = "Mac-eko ahotsak";
 "local" = "Ahotsa Mac honetan bertan sortzen da.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen azpiko lerrotik testuaren amaieraraino irakurtzeko.";
 "screen" = "Pantaila-grabazioa";
 "screenHelp" = "Aukerakoa. Irudietako eta testua partekatzen ez duten aplikazioetako testua ezagutzen du. Irudiak Mac honetan geratzen dira.";
-"allow" = "Baimendu…";
+"accessSteps" = "Egin klik + ikurrean, hautatu parry eta aukeratu zer aplikaziotatik irakur dezakeen.";
+"enableSteps" = "Aktibatu parry eta ireki berriro hala eskatzen bazaizu.";
 "allowed" = "Baimenduta";
 "openSettings" = "Ireki sistemaren ezarpenak";
 "missing" = "Eman irisgarritasun-baimena beste aplikazioetako testua irakurtzeko.";

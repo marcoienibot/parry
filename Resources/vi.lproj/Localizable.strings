@@ -18,6 +18,8 @@
 "invalid" = "Dùng một chữ cái hoặc chữ số cùng với ⌘, ⌥ hoặc ⌃.";
 "taken" = "Phím tắt không khả dụng. Hãy thử phím tắt khác.";
 "reset" = "Đặt lại";
+"resetAll" = "Khôi phục mặc định…";
+"resetPrompt" = "Đặt lại tất cả cài đặt của parry? Các quyền trong macOS sẽ không thay đổi.";
 "provider" = "Nhà cung cấp";
 "system" = "Giọng đọc của Mac";
 "local" = "Giọng nói được tạo trên máy Mac này.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc đọc từ dòng bên dưới con trỏ đến hết văn bản.";
 "screen" = "Ghi màn hình";
 "screenHelp" = "Không bắt buộc. Nhận dạng văn bản trong hình ảnh và ứng dụng không cho phép truy cập văn bản. Hình ảnh không rời khỏi máy Mac này.";
-"allow" = "Cho phép…";
+"accessSteps" = "Bấm vào +, chọn parry, rồi chọn các ứng dụng mà parry được phép đọc văn bản.";
+"enableSteps" = "Bật parry rồi mở lại ứng dụng nếu được yêu cầu.";
 "allowed" = "Đã cho phép";
 "openSettings" = "Mở Cài đặt hệ thống";
 "missing" = "Cấp quyền Trợ năng để đọc văn bản trong các ứng dụng khác.";

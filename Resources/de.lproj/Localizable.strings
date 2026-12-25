@@ -18,6 +18,8 @@
 "invalid" = "Verwende einen Buchstaben oder eine Ziffer mit ⌘, ⌥ oder ⌃.";
 "taken" = "Kurzbefehl nicht verfügbar. Versuche einen anderen.";
 "reset" = "Zurücksetzen";
+"resetAll" = "Standardeinstellungen wiederherstellen…";
+"resetPrompt" = "Alle Einstellungen von parry zurücksetzen? Die macOS-Berechtigungen bleiben unverändert.";
 "provider" = "Anbieter";
 "system" = "Mac-Stimmen";
 "local" = "Die Sprache wird auf diesem Mac erzeugt.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Erlaube parry, die Auswahl oder den Text von der Zeile unter dem Zeiger bis zum Ende vorzulesen.";
 "screen" = "Bildschirmaufnahme";
 "screenHelp" = "Optional. Erkennt Text in Bildern und in Apps, die ihren Text nicht freigeben. Die Bilder bleiben auf diesem Mac.";
-"allow" = "Erlauben…";
+"accessSteps" = "Klicke auf +, wähle parry und lege fest, aus welchen Apps parry vorlesen darf.";
+"enableSteps" = "Aktiviere parry und öffne die App erneut, wenn du dazu aufgefordert wirst.";
 "allowed" = "Erlaubt";
 "openSettings" = "Systemeinstellungen öffnen";
 "missing" = "Erlaube den Zugriff auf Bedienungshilfen, um Text in anderen Apps vorzulesen.";

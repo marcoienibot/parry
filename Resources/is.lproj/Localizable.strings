@@ -18,6 +18,8 @@
 "invalid" = "Notaðu bókstaf eða tölustaf með ⌘, ⌥ eða ⌃.";
 "taken" = "Þessi flýtilykill er ekki tiltækur. Prófaðu annan.";
 "reset" = "Endurstilla";
+"resetAll" = "Endurheimta sjálfgefnar stillingar…";
+"resetPrompt" = "Endurstilla allar stillingar parry? Heimildir í macOS breytast ekki.";
 "provider" = "Þjónustuveita";
 "system" = "Raddir á Mac";
 "local" = "Talið er myndað á þessari Mac-tölvu.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Leyfðu parry að lesa valinn texta eða lesa frá línunni undir bendlinum til loka textans.";
 "screen" = "Skjáupptaka";
 "screenHelp" = "Valfrjálst. Greinir texta í myndum og forritum sem deila ekki texta. Myndir fara ekki af þessari Mac-tölvu.";
-"allow" = "Leyfa…";
+"accessSteps" = "Smelltu á +, veldu parry og veldu síðan úr hvaða forritum það má lesa.";
+"enableSteps" = "Kveiktu á parry og opnaðu það aftur ef beðið er um það.";
 "allowed" = "Leyft";
 "openSettings" = "Opna kerfisstillingar";
 "missing" = "Veittu aðgengisheimild til að lesa texta í öðrum forritum.";

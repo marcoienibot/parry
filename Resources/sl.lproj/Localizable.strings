@@ -18,6 +18,8 @@
 "invalid" = "Uporabite črko ali številko skupaj s tipko ⌘, ⌥ ali ⌃.";
 "taken" = "Bližnjica ni na voljo. Poskusite drugo.";
 "reset" = "Ponastavi";
+"resetAll" = "Obnovi privzete nastavitve…";
+"resetPrompt" = "Ponastavim vse nastavitve aplikacije parry? Dovoljenja v macOS se ne bodo spremenila.";
 "provider" = "Ponudnik";
 "system" = "Glasovi v Macu";
 "local" = "Govor se ustvari v tem Macu.";
@@ -38,7 +40,8 @@
 "accessHelp" = "Dovolite aplikaciji parry, da prebere izbrano besedilo ali bere od vrstice pod kazalcem do konca besedila.";
 "screen" = "Snemanje zaslona";
 "screenHelp" = "Izbirno. Prepozna besedilo na slikah in v aplikacijah, ki ne omogočajo dostopa do besedila. Slike ostanejo v tem Macu.";
-"allow" = "Dovoli…";
+"accessSteps" = "Kliknite +, izberite parry in določite, iz katerih aplikacij sme brati.";
+"enableSteps" = "Vklopite parry in ga znova odprite, če ste k temu pozvani.";
 "allowed" = "Dovoljeno";
 "openSettings" = "Odpri sistemske nastavitve";
 "missing" = "Za branje besedila v drugih aplikacijah odobrite dostop do funkcij dostopnosti.";

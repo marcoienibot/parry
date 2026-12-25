@@ -1,15 +1,23 @@
 import Testing
 @testable import parry
 
-@Test func settingsSearchIncludesHighlightOffAndSystemSettings() {
+@Test func settingsSearchIncludesResetHighlightOffAndSystemSettings() {
+    #expect(Page.general.matches(L("resetAll")))
+    #expect(Page.general.matches(L("reset")))
     #expect(Page.highlight.matches(L("off")))
     #expect(Page.permissions.matches(L("openSettings")))
+}
+
+@Test func settingsLinksTargetSeparatePrivacyPanes() {
+    #expect(ReadingPermission.access.settingsURL.absoluteString ==
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    #expect(ReadingPermission.screen.settingsURL.absoluteString ==
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
 }
 
 @Test @MainActor func settingsLinksRevealDestinationsHiddenBySearch() {
     let navigation = Navigation()
     let links: [(Page, String, Page)] = [
-        (.permissions, "screen", .voice),
         (.permissions, "screen", .general),
         (.general, "hover", .permissions)
     ]
