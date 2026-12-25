@@ -4,16 +4,25 @@ import Foundation
 /// Closing the filter on idle returns the whole model and ONNX allocator to macOS.
 final class SpeechWorker {
     private let queue = DispatchQueue(label: "parry.kokoro", qos: .userInitiated)
+    private let contents: URL
     private var filter: SpeechFilter?
     private var release: DispatchWorkItem?
 
-    func render(_ text: String, voice: SpeechVoice, speed: Double,
+    init(contents: URL = Bundle.main.bundleURL.appendingPathComponent("Contents")) {
+        self.contents = contents
+    }
+
+    func render(_ text: String, voice: SpeechVoice, speed: Double, quality: KokoroQuality,
                 completion: @escaping @MainActor (Data?) -> Void) -> SpeechJob {
         let job = SpeechJob()
         queue.async { [self] in
             guard !job.isCancelled else { return }
             release?.cancel()
-            if filter == nil { filter = try? SpeechFilter(contents: Bundle.main.bundleURL.appendingPathComponent("Contents")) }
+            if filter?.quality != quality {
+                // Each helper loads one model for its lifetime.
+                filter = nil
+                filter = try? SpeechFilter(contents: contents, quality: quality)
+            }
             let data = job.render(filter, text: text, voice: voice, speed: speed)
             if data == nil { filter = nil }
             let item = DispatchWorkItem { [weak self] in self?.filter = nil }
@@ -59,12 +68,15 @@ final class SpeechJob {
 }
 
 final class SpeechFilter {
+    let quality: KokoroQuality
     private let process = Process()
     private let input = Pipe()
     private let output = Pipe()
 
-    init(contents: URL) throws {
+    init(contents: URL, quality: KokoroQuality = .full) throws {
+        self.quality = quality
         process.executableURL = contents.appendingPathComponent("Helpers/parry-speech")
+        process.arguments = quality == .compact ? ["--compact"] : []
         process.currentDirectoryURL = contents.appendingPathComponent("Resources/Kokoro")
         process.standardInput = input
         process.standardOutput = output

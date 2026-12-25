@@ -23,6 +23,9 @@
 "provider" = "提供者";
 "system" = "Mac 聲音";
 "local" = "語音會在這部 Mac 上產生。";
+"quality" = "音質";
+"fullPrecision" = "全精度";
+"lessMemory" = "節省記憶體";
 "speed" = "語速";
 "preview" = "試聽";
 "sample" = "一隻綠色的鸚鵡飛過海面。";

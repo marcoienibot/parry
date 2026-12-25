@@ -21,7 +21,7 @@ PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
 python3 scripts/check-voices.py
 ```
 
-The first command runs local tests without requiring model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices. It checks WAV format, length and signal without playing or saving the speech.
+The first command runs local tests without requiring model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
 For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
 
@@ -32,7 +32,7 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 ## Manual checks
 
 1. Open Settings from the parrot. Change the shortcut, cancel a recording with Escape, then restore the default. Check search, narrow windows and the system appearance. Test an Arabic per-app language with an English system.
-2. In Voice, listen to Heart, Sara and an installed Mac voice. Change the speed. Select two words in the sample and confirm only those words are spoken. Check the shortcut twice in quick succession.
+2. In Voice, listen to Heart, Sara and an installed Mac voice. Switch Kokoro from Full precision to Less memory during playback. Check that speech stops, then play the same sample again. Switch to Mac voices and back and verify the quality choice persists. Change the speed. Select two words in the sample and confirm only those words are spoken. Check the shortcut twice in quick succession.
 3. In Highlight, check word, line and off, then switch between fill, outline and underline. Check swatches, the custom color well and opacity. Quit and reopen to check persistence.
 4. With Accessibility enabled, open a text editor. Select part of a line, point to a different line and invoke the shortcut. Confirm only the selection is read. Clear the selection and point to a middle line. Check that the shortcut and hover both read from that line through wraps and blank lines to the end of the document. Test hover delay, jitter and repeated movement along the same line. Scroll while speaking, switch applications and check that stale markers disappear. Confirm a password field is silent. Repeat with a browser and an app that uses Electron.
 5. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.

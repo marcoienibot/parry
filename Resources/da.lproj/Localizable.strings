@@ -23,6 +23,9 @@
 "provider" = "Udbyder";
 "system" = "Mac-stemmer";
 "local" = "Talen genereres på denne Mac.";
+"quality" = "Kvalitet";
+"fullPrecision" = "Fuld præcision";
+"lessMemory" = "Mindre hukommelse";
 "speed" = "Hastighed";
 "preview" = "Lyt";
 "sample" = "En grøn papegøje flyver over havet.";

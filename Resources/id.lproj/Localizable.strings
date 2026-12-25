@@ -23,6 +23,9 @@
 "provider" = "Penyedia";
 "system" = "Suara Mac";
 "local" = "Suara dihasilkan di Mac ini.";
+"quality" = "Kualitas";
+"fullPrecision" = "Presisi penuh";
+"lessMemory" = "Hemat memori";
 "speed" = "Kecepatan";
 "preview" = "Dengarkan";
 "sample" = "Seekor burung beo hijau terbang di atas laut.";

@@ -23,6 +23,9 @@
 "provider" = "Aanbieder";
 "system" = "Mac-stemmen";
 "local" = "De spraak wordt op deze Mac gegenereerd.";
+"quality" = "Kwaliteit";
+"fullPrecision" = "Volledige precisie";
+"lessMemory" = "Minder geheugen";
 "speed" = "Snelheid";
 "preview" = "Luister";
 "sample" = "Een groene papegaai vliegt over de zee.";

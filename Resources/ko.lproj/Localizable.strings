@@ -23,6 +23,9 @@
 "provider" = "제공자";
 "system" = "Mac 음성";
 "local" = "이 Mac에서 음성을 생성합니다.";
+"quality" = "음질";
+"fullPrecision" = "전체 정밀도";
+"lessMemory" = "메모리 절약";
 "speed" = "속도";
 "preview" = "미리 듣기";
 "sample" = "초록색 앵무새 한 마리가 바다 위를 날아갑니다.";

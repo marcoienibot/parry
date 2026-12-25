@@ -23,6 +23,9 @@
 "provider" = "Tagapagbigay";
 "system" = "Mga boses ng Mac";
 "local" = "Sa Mac na ito ginagawa ang boses.";
+"quality" = "Kalidad";
+"fullPrecision" = "Buong katumpakan";
+"lessMemory" = "Mas kaunting memory";
 "speed" = "Bilis";
 "preview" = "Makinig";
 "sample" = "Lumilipad sa ibabaw ng dagat ang isang berdeng loro.";

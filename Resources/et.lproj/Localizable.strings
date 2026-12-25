@@ -23,6 +23,9 @@
 "provider" = "Pakkuja";
 "system" = "Maci hääled";
 "local" = "Kõne luuakse selles Macis.";
+"quality" = "Kvaliteet";
+"fullPrecision" = "Täistäpsus";
+"lessMemory" = "Väiksem mälukasutus";
 "speed" = "Kiirus";
 "preview" = "Kuula";
 "sample" = "Roheline papagoi lendab mere kohal.";

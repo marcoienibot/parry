@@ -84,7 +84,8 @@ struct Dwell {
             guard oldValue != preferences else { return }
             preferences.save(to: store)
             if oldValue.hover != preferences.hover || oldValue.delay != preferences.delay { configureHover() }
-            if oldValue.providerID != preferences.providerID || oldValue.voices != preferences.voices {
+            if oldValue.providerID != preferences.providerID || oldValue.voices != preferences.voices ||
+                oldValue.quality != preferences.quality {
                 stop()
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
@@ -404,7 +405,8 @@ struct Dwell {
         feedback = nil
         onStatusChange?()
         let current = generation
-        speech.speak(passage.text, provider: preferences.provider, voice: voice, speed: preferences.speed) {
+        speech.speak(passage.text, provider: preferences.provider, voice: voice, speed: preferences.speed,
+                     quality: preferences.quality) {
             [weak self] range in
             guard let self, self.generation == current else { return }
             if trigger == .preview {

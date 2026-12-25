@@ -23,6 +23,9 @@
 "provider" = "Dostawca";
 "system" = "Głosy Maca";
 "local" = "Mowa jest generowana na tym Macu.";
+"quality" = "Jakość";
+"fullPrecision" = "Pełna precyzja";
+"lessMemory" = "Mniej pamięci";
 "speed" = "Szybkość";
 "preview" = "Posłuchaj";
 "sample" = "Zielona papuga leci nad morzem.";

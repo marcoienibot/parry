@@ -23,6 +23,9 @@
 "provider" = "Poskytovateľ";
 "system" = "Hlasy Macu";
 "local" = "Reč sa generuje na tomto Macu.";
+"quality" = "Kvalita";
+"fullPrecision" = "Plná presnosť";
+"lessMemory" = "Menej pamäte";
 "speed" = "Rýchlosť";
 "preview" = "Vypočuť";
 "sample" = "Nad morom letí zelený papagáj.";

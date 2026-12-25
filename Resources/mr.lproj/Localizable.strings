@@ -23,6 +23,9 @@
 "provider" = "प्रदाता";
 "system" = "Mac वरील आवाज";
 "local" = "याच Mac वर आवाज तयार होतो.";
+"quality" = "गुणवत्ता";
+"fullPrecision" = "पूर्ण अचूकता";
+"lessMemory" = "कमी मेमरी";
 "speed" = "वेग";
 "preview" = "ऐका";
 "sample" = "एक हिरवा पोपट समुद्रावरून उडतो.";

@@ -23,6 +23,9 @@
 "provider" = "Proveedor";
 "system" = "Voces del Mac";
 "local" = "La voz se genera en este Mac.";
+"quality" = "Calidad";
+"fullPrecision" = "Precisión completa";
+"lessMemory" = "Menos memoria";
 "speed" = "Velocidad";
 "preview" = "Escuchar";
 "sample" = "Un loro verde vuela sobre el mar.";

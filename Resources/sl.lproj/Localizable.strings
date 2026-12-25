@@ -23,6 +23,9 @@
 "provider" = "Ponudnik";
 "system" = "Glasovi v Macu";
 "local" = "Govor se ustvari v tem Macu.";
+"quality" = "Kakovost";
+"fullPrecision" = "Polna natančnost";
+"lessMemory" = "Manj pomnilnika";
 "speed" = "Hitrost";
 "preview" = "Poslušaj";
 "sample" = "Zelena papiga leti nad morjem.";

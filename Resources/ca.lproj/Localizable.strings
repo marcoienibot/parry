@@ -23,6 +23,9 @@
 "provider" = "Proveïdor";
 "system" = "Veus del Mac";
 "local" = "La veu es genera en aquest Mac.";
+"quality" = "Qualitat";
+"fullPrecision" = "Precisió completa";
+"lessMemory" = "Menys memòria";
 "speed" = "Velocitat";
 "preview" = "Escolta";
 "sample" = "Un lloro verd vola sobre el mar.";

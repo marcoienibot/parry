@@ -23,6 +23,9 @@
 "provider" = "Fournisseur";
 "system" = "Voix du Mac";
 "local" = "La parole est synthétisée sur ce Mac.";
+"quality" = "Qualité";
+"fullPrecision" = "Pleine précision";
+"lessMemory" = "Mémoire réduite";
 "speed" = "Vitesse";
 "preview" = "Écouter";
 "sample" = "Un perroquet vert survole la mer.";

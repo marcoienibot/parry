@@ -23,6 +23,9 @@
 "provider" = "Furnizor";
 "system" = "Vocile Mac-ului";
 "local" = "Vorbirea este generată pe acest Mac.";
+"quality" = "Calitate";
+"fullPrecision" = "Precizie completă";
+"lessMemory" = "Mai puțină memorie";
 "speed" = "Viteză";
 "preview" = "Ascultă";
 "sample" = "Un papagal verde zboară deasupra mării.";

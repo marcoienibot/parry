@@ -23,6 +23,9 @@
 "provider" = "提供方";
 "system" = "Mac 声音";
 "local" = "语音在这台 Mac 上生成。";
+"quality" = "音质";
+"fullPrecision" = "全精度";
+"lessMemory" = "节省内存";
 "speed" = "语速";
 "preview" = "试听";
 "sample" = "一只绿色的鹦鹉飞过海面。";

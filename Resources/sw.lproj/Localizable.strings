@@ -23,6 +23,9 @@
 "provider" = "Mtoa huduma";
 "system" = "Sauti za Mac";
 "local" = "Sauti hutengenezwa kwenye Mac hii.";
+"quality" = "Ubora";
+"fullPrecision" = "Usahihi kamili";
+"lessMemory" = "Kumbukumbu kidogo";
 "speed" = "Kasi";
 "preview" = "Sikiliza";
 "sample" = "Kasuku wa kijani anaruka juu ya bahari.";

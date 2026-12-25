@@ -23,6 +23,9 @@
 "provider" = "Poskytovatel";
 "system" = "Hlasy Macu";
 "local" = "Řeč se generuje na tomto Macu.";
+"quality" = "Kvalita";
+"fullPrecision" = "Plná přesnost";
+"lessMemory" = "Nižší spotřeba paměti";
 "speed" = "Rychlost";
 "preview" = "Poslechnout";
 "sample" = "Nad mořem letí zelený papoušek.";

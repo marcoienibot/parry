@@ -18,22 +18,23 @@ groups = [
     (range(42, 45), "pt-br", "Bom dia."),
     (range(45, 53), "en-us", "你好世界。"),
 ]
-count = 0
-with subprocess.Popen([contents / "Helpers/parry-speech"], cwd=contents / "Resources/Kokoro",
-                      stdin=subprocess.PIPE, stdout=subprocess.PIPE) as helper:
-    for speakers, language, text in groups:
-        data = text.encode("utf-8")
-        for speaker in speakers:
-            header = f"{speaker} 100 {language} {len(data)}\n".encode()
-            helper.stdin.write(header + data)
-            helper.stdin.flush()
-            size, = struct.unpack("<I", helper.stdout.read(4))
-            with wave.open(io.BytesIO(helper.stdout.read(size))) as wav:
-                samples = wav.readframes(wav.getnframes())
-                if wav.getframerate() != 24000 or len(samples) < 4800 or not any(samples):
-                    raise ValueError(f"Bad waveform for voice {speaker}")
-            count += 1
-        print(f"{count} voices checked", flush=True)
-    helper.stdin.close()
-    if helper.wait(timeout=10) != 0:
-        raise RuntimeError("The speech filter did not exit cleanly")
+for mode, args in [("Full precision", []), ("Less memory", ["--compact"])]:
+    count = 0
+    with subprocess.Popen([contents / "Helpers/parry-speech", *args], cwd=contents / "Resources/Kokoro",
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as helper:
+        for speakers, language, text in groups:
+            data = text.encode("utf-8")
+            for speaker in speakers:
+                header = f"{speaker} 100 {language} {len(data)}\n".encode()
+                helper.stdin.write(header + data)
+                helper.stdin.flush()
+                size, = struct.unpack("<I", helper.stdout.read(4))
+                with wave.open(io.BytesIO(helper.stdout.read(size))) as wav:
+                    samples = wav.readframes(wav.getnframes())
+                    if wav.getframerate() != 24000 or len(samples) < 4800 or not any(samples):
+                        raise ValueError(f"Bad waveform for voice {speaker}")
+                count += 1
+            print(f"{mode}: {count} voices checked", flush=True)
+        helper.stdin.close()
+        if helper.wait(timeout=10) != 0:
+            raise RuntimeError("The speech filter did not exit cleanly")

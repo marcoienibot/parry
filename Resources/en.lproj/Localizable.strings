@@ -23,6 +23,9 @@
 "provider" = "Provider";
 "system" = "Mac voices";
 "local" = "Speech is generated on this Mac.";
+"quality" = "Quality";
+"fullPrecision" = "Full precision";
+"lessMemory" = "Less memory";
 "speed" = "Speed";
 "preview" = "Listen";
 "sample" = "A green parrot flies over the sea.";

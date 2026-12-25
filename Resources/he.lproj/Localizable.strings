@@ -23,6 +23,9 @@
 "provider" = "ספק";
 "system" = "קולות ה־Mac";
 "local" = "הדיבור נוצר ב־Mac הזה.";
+"quality" = "איכות";
+"fullPrecision" = "דיוק מלא";
+"lessMemory" = "פחות זיכרון";
 "speed" = "מהירות";
 "preview" = "האזנה";
 "sample" = "תוכי ירוק עף מעל הים.";

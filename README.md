@@ -47,6 +47,8 @@ To undo your changes, choose **General → Restore Defaults** and confirm. This 
 
 **Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
 
+For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
+
 **Highlight** follows one word or the current line. Choose a fill, outline or underline and adjust its color and opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
 
 **Language** follows your Mac. To use a different interface language, go to **System Settings → General → Language & Region → Applications** and add parry. The 53 interface localizations cover 51 languages. Voice support depends on the provider.

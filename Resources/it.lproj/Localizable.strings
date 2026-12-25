@@ -23,6 +23,9 @@
 "provider" = "Fornitore";
 "system" = "Voci del Mac";
 "local" = "La voce viene generata su questo Mac.";
+"quality" = "Qualità";
+"fullPrecision" = "Precisione piena";
+"lessMemory" = "Meno memoria";
 "speed" = "Velocità";
 "preview" = "Ascolta";
 "sample" = "Un pappagallo verde vola sul mare.";
