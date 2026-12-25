@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import Testing
+import Vision
 @testable import ParryCore
 
 @Test func captureChecksTheProtectedContentAttributeAdvertisedByAppKit() {
@@ -34,20 +35,21 @@ import Testing
 @Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {
     let document = "🦜 before\ngreen bird\nlast word" as NSString
     let row = document.range(of: "green bird\n")
-    let firstWords = [document.range(of: "green"), document.range(of: "bird")]
+    let firstRequests = ["green bird", "green", "bird"].map { document.range(of: $0) }
     for visible in [nil, NSRange(location: 0, length: 0)] {
         var requests = [NSRange]()
+        var requestsAtLineLookup = [[NSRange]]()
         let passage = try #require(CaptureLayout.pointed(
             at: CGPoint(x: row.location, y: 1), line: row, raw: document.substring(with: row),
             detail: .words, textFrom: document.substring(from:), visible: visible, lineAt: { _ in
-                #expect(visible == nil)
-                #expect(requests.dropFirst() == firstWords[...])
+                requestsAtLineLookup.append(requests)
                 return nil
             }
         ) { range in
             requests.append(range)
             return CGRect(x: range.location, y: 0, width: range.length, height: 15)
         })
+        #expect(requestsAtLineLookup == (visible == nil ? [firstRequests] : []))
         let expected = visible == nil ? ["green", "bird", "last", "word"] : ["green", "bird"]
         #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == expected)
         #expect(requests.count == Set(requests).count)
@@ -188,9 +190,7 @@ import Testing
     #expect(screen == CGRect(x: -1350, y: -372, width: 900, height: 28))
 }
 
-/// Exercise the real Vision model with a 2× raster. No app, file, display or
-/// screen-recording permission is needed by the fixture.
-@Test func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+private func makeTextRaster() throws -> CGImage {
     let context = try #require(CGContext(data: nil, width: 1600, height: 224, bitsPerComponent: 8,
                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -205,7 +205,35 @@ import Testing
         context.textPosition = CGPoint(x: 60, y: baseline)
         CTLineDraw(CTLineCreateWithAttributedString(line), context)
     }
-    let image = try #require(context.makeImage())
+    return try #require(context.makeImage())
+}
+
+private func canRunVisionRasterTest() throws -> Bool {
+    guard ProcessInfo.processInfo.environment["PARRY_TEST_PROBE_VISION"] == "1" else { return true }
+    let image = try makeTextRaster()
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.automaticallyDetectsLanguage = true
+    do {
+        try VNImageRequestHandler(cgImage: image).perform([request])
+    } catch {
+        let failure = error as NSError
+        print("Standalone Vision request failed: \(type(of: error)), \(failure.domain) code \(failure.code), \(error)")
+        // GitHub-hosted xcode-27 returned this error on the standalone raster request.
+        guard failure.domain == "TextRecognition.CRImageReaderError", failure.code == 9 else { throw error }
+        return false
+    }
+    let recognizedText = request.results?.contains { $0.topCandidates(1).first?.string.isEmpty == false }
+    try #require(recognizedText == true, "Standalone Vision request returned no text")
+    return true
+}
+
+/// Exercise the real Vision model with a 2× raster. No app, file, display or
+/// screen-recording permission is needed by the fixture.
+@Test(.enabled(if: try canRunVisionRasterTest(),
+               "The standalone Vision request in CI returned TextRecognition.CRImageReaderError code 9."))
+func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+    let image = try makeTextRaster()
     let crop = CGRect(x: -800, y: 200, width: 800, height: 112)
     let point = CGPoint(x: -740, y: 282)
     let passage = try #require(CaptureOCR.read(image: image, in: crop, at: point))

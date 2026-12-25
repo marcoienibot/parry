@@ -23,7 +23,11 @@ PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
 python3 scripts/check-voices.py
 ```
 
-The first command runs local tests without requiring model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
+GitHub Actions runs `swift test --no-parallel` on pull requests and pushes to `main`. Running the tests serially reduces contention on the hosted Mac during the 300 ms that capture allows for measuring text. This suite needs no model downloads.
+
+Setting `PARRY_TEST_CONTENTS` adds helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
+
+The raster test runs Vision on an image drawn in memory and needs no Screen Recording permission. GitHub Actions sets `PARRY_TEST_PROBE_VISION=1` to first run a standalone Vision request on the same fixture. Swift Testing skips only this integration test if that request returns `TextRecognition.CRImageReaderError` code 9, the error observed on the GitHub-hosted `xcode-27` runner. Empty results, other errors and failures in Parry still fail the test. The geometry tests always run.
 
 For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
 
@@ -58,4 +62,6 @@ codesign --force --options runtime --sign - .build/parry.app
 scripts/package-dmg.sh
 ```
 
-The second step refreshes the helper and assembles the separate source archive. Sign the app again after refreshing the helper. The disk image and its SHA-256 file are in `dist/`. Mount read-only, verify the enclosed signature with `codesign --verify --deep --strict` and launch a copy before distributing. Attach `.work/speech/parry-speech-sources.zip` beside the DMG. See [speech sources and notices](speech.md).
+The second step refreshes the helper and assembles the separate source archive. Sign the app again after refreshing the helper. The packaging script verifies the disk image, mounts it read-only and checks the enclosed app and nested signatures, bundle metadata, executables, localizations, speech files, notices and Applications shortcut. Only a verified image and its SHA-256 file go into `dist/`. If packaging fails, an older image can still be there.
+
+Packaging runs locally. It checks for required files without running the speech engine. Run the bundled voice checks above and launch a copy from the image before distributing. Attach `.work/speech/parry-speech-sources.zip` beside the DMG. See [speech sources and notices](speech.md).
