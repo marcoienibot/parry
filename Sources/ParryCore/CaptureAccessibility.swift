@@ -4,6 +4,7 @@ import Foundation
 
 enum CaptureAccessibility {
     static let protectedContentAttribute = NSAccessibility.Attribute.containsProtectedContent.rawValue
+    static let maximumDepth = 256
 
     private struct UnavailableElement: Error {}
     enum Result {
@@ -38,8 +39,15 @@ enum CaptureAccessibility {
 
         var hit: AXUIElement?
         try check(AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit))
+        return try pointed(at: point, hit: hit, detail: detail)
+    }
+
+    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail) throws -> Result {
         let hitPath = try ancestry(of: hit)
         guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
+        if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
+            return .found(page)
+        }
         for element in hitPath {
             guard !Task.isCancelled else { return .blocked }
             if let result = pointedText(in: element, at: point, detail: detail) { return .found(result) }
@@ -53,8 +61,13 @@ enum CaptureAccessibility {
 
     private static func ancestry(of element: AXUIElement?) throws -> [AXUIElement] {
         var path = [AXUIElement]()
+        var seen = Set<AXUIElement>()
         var next = element
-        while let current = next, path.count < 6, !Task.isCancelled {
+        // A web paragraph can be many groups below the document.
+        while let current = next {
+            guard path.count < maximumDepth, seen.insert(current).inserted, !Task.isCancelled else {
+                throw UnavailableElement()
+            }
             path.append(current)
             next = try current.element(kAXParentAttribute)
         }
@@ -78,6 +91,16 @@ enum CaptureAccessibility {
         if let range, range.length > 0, selected?.isEmpty != false {
             selected = try element.string(in: range)
         }
+        // Web selections can span multiple nodes with no single character
+        // range. Ask the document for its selection, never the entire page.
+        if selected?.isEmpty != false, (range?.length ?? 0) == 0,
+           try element.checkedValue(kAXRoleAttribute) as? String == "AXWebArea",
+           let markers = try element.checkedValue("AXSelectedTextMarkerRange") {
+            guard CFGetTypeID(markers) == AXTextMarkerRangeGetTypeID() else { return .blocked }
+            selected = try markerSelection(markers as! AXTextMarkerRange) {
+                try element.checkedValue("AXStringForTextMarkerRange", markers) as? String
+            }
+        }
         guard let text = selected, !text.isEmpty else {
             return (range?.length ?? 0) > 0 ? .blocked : nil
         }
@@ -88,7 +111,14 @@ enum CaptureAccessibility {
         return .found(passage)
     }
 
-    private static func pointedText(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
+    static func markerSelection(_ range: AXTextMarkerRange, text: () throws -> String?) throws -> String? {
+        // A caret can have a marker range but no corresponding string.
+        if CFEqual(AXTextMarkerRangeCopyStartMarker(range), AXTextMarkerRangeCopyEndMarker(range)) { return nil }
+        guard let value = try text(), !value.isEmpty else { throw UnavailableElement() }
+        return value
+    }
+
+    static func pointedText(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
         var position = point
         guard let parameter = AXValueCreate(.cgPoint, &position),
               let character = axRange(element.value(kAXRangeForPositionParameterizedAttribute, parameter)),
@@ -99,8 +129,8 @@ enum CaptureAccessibility {
                                      lineAt: element.line, bounds: element.bounds)
     }
 
-    private static func label(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
-        guard let role = element.value(kAXRoleAttribute) as? String,
+    static func label(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
+        guard let role = element.role,
               [kAXStaticTextRole, kAXTextFieldRole, kAXButtonRole, "AXLink"].contains(role),
               let frame = element.frame, frame.contains(point),
               let text = (element.value(kAXValueAttribute) as? String) ?? (element.value(kAXTitleAttribute) as? String),
@@ -131,9 +161,10 @@ package enum CaptureLayout {
     }
 
     package static func selection(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail = .words,
+                          deadline: ContinuousClock.Instant = .now + .milliseconds(300),
                           lineAt: (Int) -> NSRange?, bounds: @escaping (NSRange) -> CGRect?) -> Passage {
         passage(text: text, range: range, visible: visible, detail: detail, firstLine: nil,
-                lineAt: lineAt, bounds: bounds)
+                deadline: deadline, lineAt: lineAt, bounds: bounds)
     }
 
     package static func pointed(at point: CGPoint, line: NSRange, raw: String, detail: CaptureDetail,
@@ -159,7 +190,9 @@ package enum CaptureLayout {
     }
 
     private static func passage(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail,
-                                firstLine: (box: TextBox, next: Int)?, lineAt: (Int) -> NSRange?,
+                                firstLine: (box: TextBox, next: Int)?,
+                                deadline: ContinuousClock.Instant = .now + .milliseconds(300),
+                                lineAt: (Int) -> NSRange?,
                                 bounds: @escaping (NSRange) -> CGRect?) -> Passage {
         // The pointed frame also suppresses repeat hovers when highlighting is off.
         var lines = firstLine.map { [$0.box] } ?? []
@@ -169,7 +202,6 @@ package enum CaptureLayout {
             return Passage(text: text, lines: lines, isSelection: firstLine == nil)
         }
         let nsText = text as NSString
-        let deadline = ContinuousClock.now + .milliseconds(300)
         var words = [TextBox]()
         var attempts = 0
         func appendWords(in local: NSRange) {
@@ -231,7 +263,9 @@ private func unpack(_ raw: CFTypeRef?, type: AXValueType, into destination: Unsa
     return AXValueGetValue(raw as! AXValue, type, destination)
 }
 
-private extension AXUIElement {
+extension AXUIElement {
+    var role: String? { value(kAXRoleAttribute) as? String }
+
     func value(_ key: String, _ parameter: CFTypeRef? = nil) -> CFTypeRef? {
         try? checkedValue(key, parameter)
     }
@@ -261,11 +295,36 @@ private extension AXUIElement {
     }
 
     var frame: CGRect? {
+        Self.frame(position: value(kAXPositionAttribute), size: value(kAXSizeAttribute))
+    }
+
+    private static func frame(position: CFTypeRef?, size rawSize: CFTypeRef?) -> CGRect? {
         var point = CGPoint.zero
         var size = CGSize.zero
-        guard unpack(value(kAXPositionAttribute), type: .cgPoint, into: &point),
-              unpack(value(kAXSizeAttribute), type: .cgSize, into: &size) else { return nil }
+        guard unpack(position, type: .cgPoint, into: &point), unpack(rawSize, type: .cgSize, into: &size)
+        else { return nil }
         return CGRect(origin: point, size: size)
+    }
+
+    /// Fetch metadata in one round trip per node. Request text separately,
+    /// only after the role and both protection checks permit reading it.
+    func pageAttributes() throws -> (role: String, frame: CGRect?)? {
+        let keys = [kAXRoleAttribute, kAXSubroleAttribute, CaptureAccessibility.protectedContentAttribute,
+                    kAXPositionAttribute, kAXSizeAttribute]
+        var raw: CFArray?
+        let status = AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &raw)
+        if status == .notImplemented || status == .attributeUnsupported {
+            guard try !isProtected, let role else { return nil }
+            return (role, frame)
+        }
+        guard status == .success, let values = raw as? [CFTypeRef], values.count == keys.count,
+              let role = values[0] as? String else { return nil }
+        for field in values[1...2] {
+            var error = AXError.success
+            if unpack(field, type: .axError, into: &error) { try CaptureAccessibility.check(error) }
+        }
+        guard values[1] as? String != kAXSecureTextFieldSubrole, values[2] as? Bool != true else { return nil }
+        return (role, Self.frame(position: values[3], size: values[4]))
     }
 
     func line(at index: Int) -> NSRange? {

@@ -19,7 +19,18 @@ extension Passage {
             else { upper = mid }
         }
         guard lower < boxes.count, NSIntersectionRange(boxes[lower].range, range).length > 0 else { return nil }
-        return boxes[lower].rect
+        // A spoken word may straddle an inline link or a style change.
+        // Only join boxes covered by this callback, never a neighboring word.
+        var previous = boxes[lower]
+        var rect = previous.rect
+        for next in boxes.dropFirst(lower + 1) {
+            guard next.range.location == NSMaxRange(previous.range),
+                  NSIntersectionRange(next.range, range).length > 0,
+                  TextBox.areNeighbors(previous.rect, next.rect) else { break }
+            rect = rect.union(next.rect)
+            previous = next
+        }
+        return rect
     }
 }
 

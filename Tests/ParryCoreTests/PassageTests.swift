@@ -30,6 +30,18 @@ import Testing
     #expect(passage.bounds(for: NSRange(location: 3, length: 1), scope: .word) == nil)
 }
 
+@Test func highlightsJoinOnlyContiguousFragmentsInTheSpokenRange() {
+    let a = TextBox(range: NSRange(location: 0, length: 1), rect: CGRect(x: 0, y: 0, width: 15, height: 15))
+    let b = TextBox(range: NSRange(location: 1, length: 1), rect: CGRect(x: 15, y: 0, width: 15, height: 15))
+    let pair = Passage(text: "你好", words: [a, b])
+    #expect(pair.bounds(for: a.range, scope: .word) == a.rect)
+    #expect(pair.bounds(for: b.range, scope: .word) == b.rect)
+    for next in [b.rect.offsetBy(dx: 16, dy: 0), b.rect.offsetBy(dx: 0, dy: 20)] {
+        let split = Passage(text: "你好", words: [a, TextBox(range: b.range, rect: next)])
+        #expect(split.bounds(for: NSRange(location: 0, length: 2), scope: .word) == a.rect)
+    }
+}
+
 @Test func dwellFiltersJitterAndDoesNotRepeatTheSameLine() {
     var dwell = Dwell()
     #expect((dwell.moved(to: CGPoint(x: -120, y: 37))) == true)

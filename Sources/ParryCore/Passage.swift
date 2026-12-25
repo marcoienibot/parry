@@ -10,6 +10,19 @@ public struct TextBox: Equatable, Sendable {
         self.range = range
         self.rect = rect
     }
+
+    /// Two text runs may have different font sizes and either writing direction.
+    /// Ignore a couple of points of rounding at a style boundary.
+    static func gapOnSameLine(_ a: CGRect, _ b: CGRect) -> CGFloat? {
+        let overlap = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+        guard overlap > min(a.height, b.height) / 2 else { return nil }
+        let gap = max(a.minX - b.maxX, b.minX - a.maxX)
+        return gap <= 2 ? 0 : gap
+    }
+
+    package static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
+        gapOnSameLine(a, b) == 0
+    }
 }
 
 public struct Passage: Equatable, Sendable {

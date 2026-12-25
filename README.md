@@ -56,7 +56,8 @@ For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer 
 ## What to expect
 
 - Text, image regions and synthesized speech stay on this Mac. parry doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
-- A reading stays within the text field or document the app shares. If the app shares only one line, or parry uses OCR, it reads just the pointed line. OCR can't reliably identify selections. Protected fields that macOS identifies are skipped. Keep hover off when working with private material.
+- A reading stays within the text field or document the app shares. On accessible pages, parry continues into later paragraphs, skipping controls, protected content and embedded documents. If the app exposes an inline link separately, pointing at it can start there instead of at the beginning of the line. Very large, slow or partially loaded pages may stop early.
+- If the app only shares a single line, or parry uses OCR, it reads just that line. OCR can't reliably identify selections. Keep hover off when working with private material.
 - Kokoro's word timing is estimated within each phrase. Mac voices provide speech ranges directly. Highlighting needs visible text positions. When only a line's bounds are available, parry marks that line. Scrolling stops hover playback. If you started with the shortcut, scrolling hides the highlight while speech continues.
 - Allow time for the voice to warm up on its first reading. The first use of image recognition can also take longer while macOS prepares Vision. parry loads the local model on demand and releases it after 20 seconds without a synthesis request.
 
