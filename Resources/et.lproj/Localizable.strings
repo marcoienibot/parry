@@ -11,6 +11,12 @@
 "hover" = "Loe osutamisel ette";
 "hoverHelp" = "Hoia kursorit paigal real, kust soovid ettelugemist alustada.";
 "delay" = "Viivitus osutamisel";
+"launchAtLogin" = "Käivita sisselogimisel";
+"loginApproval" = "Luba süsteemiseadetes…";
+"loginFailed" = "Sisselogimisel käivitamise seadet ei saanud muuta";
+"loginItems" = "Ava sisselogimisüksused…";
+"resetLogin" = "Käivitamine sisselogimisel lülitatakse välja.";
+"loginInstall" = "Kopeeri parry kausta Rakendused ja ava see sealt.";
 "shortcut" = "Kiirklahv";
 "shortcutHelp" = "Vajuta üks kord ettelugemiseks ja uuesti peatamiseks. Valitud tekst on eelisjärjekorras.";
 "record" = "Salvesta kiirklahv";

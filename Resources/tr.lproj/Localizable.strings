@@ -11,6 +11,12 @@
 "hover" = "İşaretçiyi üzerinde tutunca oku";
 "hoverHelp" = "İşaretçiyi okumanın başlamasını istediğiniz satırın üzerinde sabit tutun.";
 "delay" = "Bekleme süresi";
+"launchAtLogin" = "Oturum açıldığında başlat";
+"loginApproval" = "Sistem Ayarları’nda izin ver…";
+"loginFailed" = "Oturum açıldığında başlatma ayarı değiştirilemedi";
+"loginItems" = "Giriş öğelerini aç…";
+"resetLogin" = "Oturum açıldığında başlatma kapatılacak.";
+"loginInstall" = "parry’yi Uygulamalar klasörüne kopyalayıp oradan açın.";
 "shortcut" = "Klavye kestirmesi";
 "shortcutHelp" = "Okumak için bir kez, durdurmak için tekrar basın. Seçili metne öncelik verilir.";
 "record" = "Kestirmeyi kaydet";

@@ -11,6 +11,12 @@
 "hover" = "Lesa þegar bendillinn staldrar við";
 "hoverHelp" = "Haltu bendlinum kyrrum yfir línunni þar sem lesturinn á að hefjast.";
 "delay" = "Biðtími fyrir lestur";
+"launchAtLogin" = "Opna við innskráningu";
+"loginApproval" = "Samþykkja í kerfisstillingum…";
+"loginFailed" = "Ekki tókst að breyta stillingu um opnun við innskráningu";
+"loginItems" = "Opna innskráningaratriði…";
+"resetLogin" = "Slökkt verður á opnun við innskráningu.";
+"loginInstall" = "Afritaðu parry í möppuna Forrit og opnaðu það þaðan.";
 "shortcut" = "Flýtilykill";
 "shortcutHelp" = "Ýttu einu sinni til að lesa og aftur til að stöðva. Valinn texti hefur forgang.";
 "record" = "Skrá flýtilykil";

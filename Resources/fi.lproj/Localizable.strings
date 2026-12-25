@@ -11,6 +11,12 @@
 "hover" = "Lue osoitettaessa";
 "hoverHelp" = "Pidä osoitinta paikallaan rivillä, jolta haluat lukemisen alkavan.";
 "delay" = "Osoitusviive";
+"launchAtLogin" = "Avaa sisäänkirjauduttaessa";
+"loginApproval" = "Hyväksy Järjestelmäasetuksissa…";
+"loginFailed" = "Avaamista sisäänkirjauduttaessa ei voitu muuttaa";
+"loginItems" = "Avaa kirjautumiskohteet…";
+"resetLogin" = "Avaus sisäänkirjautuessa poistetaan käytöstä.";
+"loginInstall" = "Kopioi parry Ohjelmat-kansioon ja avaa se sieltä.";
 "shortcut" = "Näppäinoikotie";
 "shortcutHelp" = "Aloita lukeminen painamalla kerran ja lopeta painamalla uudelleen. Valittu teksti on etusijalla.";
 "record" = "Tallenna oikotie";

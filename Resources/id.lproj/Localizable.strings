@@ -11,6 +11,12 @@
 "hover" = "Bacakan saat ditunjuk";
 "hoverHelp" = "Diamkan penunjuk di atas baris awal yang ingin dibacakan.";
 "delay" = "Jeda sebelum membaca";
+"launchAtLogin" = "Buka saat masuk";
+"loginApproval" = "Izinkan di Pengaturan Sistem…";
+"loginFailed" = "Pengaturan Buka saat Masuk tidak dapat diubah";
+"loginItems" = "Buka Item Masuk…";
+"resetLogin" = "Pembukaan saat masuk akan dimatikan.";
+"loginInstall" = "Salin parry ke folder Aplikasi dan buka dari sana.";
 "shortcut" = "Pintasan papan ketik";
 "shortcutHelp" = "Tekan sekali untuk membaca dan sekali lagi untuk berhenti. Teks yang dipilih diutamakan.";
 "record" = "Rekam pintasan";

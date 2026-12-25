@@ -11,6 +11,12 @@
 "hover" = "Llegeix en passar-hi el punter";
 "hoverHelp" = "Deixa el punter quiet sobre la línia on vols començar la lectura.";
 "delay" = "Temps d’espera";
+"launchAtLogin" = "Obre en iniciar la sessió";
+"loginApproval" = "Autoritza a la Configuració del Sistema…";
+"loginFailed" = "No s’ha pogut canviar l’opció d’obrir en iniciar la sessió";
+"loginItems" = "Obre els ítems d’inici de sessió…";
+"resetLogin" = "L’obertura en iniciar la sessió es desactivarà.";
+"loginInstall" = "Copia el parry a la carpeta Aplicacions i obre’l des d’allà.";
 "shortcut" = "Drecera de teclat";
 "shortcutHelp" = "Prem-la una vegada per llegir i una altra per aturar la lectura. El text seleccionat té prioritat.";
 "record" = "Enregistra una drecera";

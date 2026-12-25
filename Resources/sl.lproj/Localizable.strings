@@ -11,6 +11,12 @@
 "hover" = "Beri ob mirovanju kazalca";
 "hoverHelp" = "Kazalec zadržite pri miru nad vrstico, pri kateri želite začeti branje.";
 "delay" = "Čas do začetka branja";
+"launchAtLogin" = "Odpri ob prijavi";
+"loginApproval" = "Dovoli v Nastavitvah sistema …";
+"loginFailed" = "Odpiranja ob prijavi ni bilo mogoče spremeniti";
+"loginItems" = "Odpri prijavne elemente …";
+"resetLogin" = "Odpiranje ob prijavi bo izklopljeno.";
+"loginInstall" = "Kopirajte parry v mapo Aplikacije in ga odprite iz te mape.";
 "shortcut" = "Bližnjica na tipkovnici";
 "shortcutHelp" = "Pritisnite enkrat za začetek branja in še enkrat za ustavitev. Izbrano besedilo ima prednost.";
 "record" = "Posnemi bližnjico";

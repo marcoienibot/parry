@@ -11,6 +11,12 @@
 "hover" = "Soma unapoelekeza kishale";
 "hoverHelp" = "Shikilia kishale bila kukisogeza juu ya mstari unaotaka usomaji uanzie.";
 "delay" = "Muda wa kusubiri";
+"launchAtLogin" = "Fungua unapoingia";
+"loginApproval" = "Idhinisha katika Mipangilio ya Mfumo…";
+"loginFailed" = "Imeshindikana kubadili mpangilio wa kufungua unapoingia";
+"loginItems" = "Fungua vipengee vya kuingia…";
+"resetLogin" = "Kufungua unapoingia kutazimwa.";
+"loginInstall" = "Nakili parry kwenye folda ya Programu na uifungue kutoka hapo.";
 "shortcut" = "Njia ya mkato ya kibodi";
 "shortcutHelp" = "Bonyeza mara moja ili kusoma na tena ili kusitisha. Maandishi yaliyochaguliwa yanapewa kipaumbele.";
 "record" = "Rekodi njia ya mkato";

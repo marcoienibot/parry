@@ -11,6 +11,12 @@
 "hover" = "Baca apabila dituding";
 "hoverHelp" = "Biarkan penuding pegun pada baris yang anda mahu mula dengar.";
 "delay" = "Masa menunggu";
+"launchAtLogin" = "Buka semasa log masuk";
+"loginApproval" = "Luluskan dalam Seting Sistem…";
+"loginFailed" = "Seting Buka semasa log masuk tidak dapat diubah";
+"loginItems" = "Buka Item Log Masuk…";
+"resetLogin" = "Pembukaan semasa log masuk akan dimatikan.";
+"loginInstall" = "Salin parry ke folder Aplikasi dan buka dari situ.";
 "shortcut" = "Pintasan papan kekunci";
 "shortcutHelp" = "Tekan sekali untuk membaca dan sekali lagi untuk berhenti. Teks yang dipilih diberi keutamaan.";
 "record" = "Rakam pintasan";

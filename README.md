@@ -26,6 +26,8 @@ The guide below covers [builds from the current source](docs/development.md). If
 
 Click the parrot in the menu bar and choose **Settings…**. In **Voice**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
 
+To start parry when you sign in, turn on **General → Launch at login** in the installed app. It starts off. If macOS asks for approval, follow the link to Login Items in System Settings.
+
 ### Allow reading in other apps
 
 1. In parry’s **Permissions**, click **Open System Settings** under **Accessibility**. This requests access and opens the privacy pane even if macOS skips the prompt.
@@ -43,7 +45,7 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 
 ## Make it yours
 
-To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
+To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences and turns off Launch at login. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
 
 **Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
 

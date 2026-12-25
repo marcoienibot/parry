@@ -11,6 +11,12 @@
 "hover" = "Číst při najetí ukazatelem";
 "hoverHelp" = "Ponechte ukazatel na řádku, od kterého chcete začít číst.";
 "delay" = "Prodleva po najetí";
+"launchAtLogin" = "Spustit při přihlášení";
+"loginApproval" = "Povolit v Nastavení systému…";
+"loginFailed" = "Spouštění při přihlášení se nepodařilo změnit";
+"loginItems" = "Otevřít přihlašovací položky…";
+"resetLogin" = "Spouštění při přihlášení se vypne.";
+"loginInstall" = "Zkopírujte parry do složky Aplikace a spusťte ho odtud.";
 "shortcut" = "Klávesová zkratka";
 "shortcutHelp" = "Prvním stisknutím spustíte čtení, dalším ho zastavíte. Vybraný text má přednost.";
 "record" = "Zaznamenat zkratku";

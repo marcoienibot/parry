@@ -11,6 +11,12 @@
 "hover" = "游標停留時朗讀";
 "hoverHelp" = "將游標停在要開始朗讀的那一行上。";
 "delay" = "停留時間";
+"launchAtLogin" = "登入時開啟";
+"loginApproval" = "在「系統設定」中允許…";
+"loginFailed" = "無法更改「登入時開啟」設定";
+"loginItems" = "開啟登入項目…";
+"resetLogin" = "登入時將不再自動開啟。";
+"loginInstall" = "將 parry 複製到「應用程式」檔案夾，然後從該處打開。";
 "shortcut" = "鍵盤快速鍵";
 "shortcutHelp" = "按一次開始朗讀，再按一次停止。如果已選取文字，則只會朗讀選取的內容。";
 "record" = "錄製快速鍵";

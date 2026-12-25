@@ -11,6 +11,12 @@
 "hover" = "Felolvasás rámutatáskor";
 "hoverHelp" = "Tartsa mozdulatlanul a mutatót azon a soron, ahonnan a felolvasást kezdené.";
 "delay" = "Várakozás rámutatáskor";
+"launchAtLogin" = "Megnyitás bejelentkezéskor";
+"loginApproval" = "Engedélyezés a Rendszerbeállításokban…";
+"loginFailed" = "A bejelentkezéskori megnyitás módosítása sikertelen";
+"loginItems" = "Bejelentkezési elemek megnyitása…";
+"resetLogin" = "A megnyitás bejelentkezéskor ki lesz kapcsolva.";
+"loginInstall" = "Másolja a parry alkalmazást az Alkalmazások mappába, majd nyissa meg onnan.";
 "shortcut" = "Billentyűparancs";
 "shortcutHelp" = "Nyomja meg egyszer a felolvasáshoz, majd újra a leállításhoz. A kijelölt szöveg elsőbbséget élvez.";
 "record" = "Billentyűparancs rögzítése";

@@ -11,6 +11,12 @@
 "hover" = "Leer al situar el puntero";
 "hoverHelp" = "Mantén el puntero quieto sobre la línea donde quieras empezar la lectura.";
 "delay" = "Tiempo de espera";
+"launchAtLogin" = "Abrir al iniciar sesión";
+"loginApproval" = "Autorizar en Ajustes del Sistema…";
+"loginFailed" = "No se ha podido cambiar la opción de abrir al iniciar sesión";
+"loginItems" = "Abrir ítems de inicio…";
+"resetLogin" = "Se desactivará la apertura al iniciar sesión.";
+"loginInstall" = "Copia parry en la carpeta Aplicaciones y ábrelo desde allí.";
 "shortcut" = "Atajo de teclado";
 "shortcutHelp" = "Púlsalo una vez para leer y otra para detener la lectura. El texto seleccionado tiene prioridad.";
 "record" = "Grabar atajo";
