@@ -29,12 +29,23 @@ enum CapturePage {
             }
         }
 
-        func continues(_ previous: Flow, from old: CGRect?, to next: CGRect?) -> Bool {
-            guard previous.block == block else { return false }
-            // A cell or list item may contain several separate paragraphs.
-            if paragraph { return true }
-            guard let old, let next, !old.isEmpty, !next.isEmpty else { return linked || previous.linked }
-            return TextBox.areNeighbors(old, next)
+        func separator(after previous: Flow, from old: CGRect?, to next: CGRect?,
+                       last: Character?, first: Character?) -> String {
+            guard previous.block == block else { return "\n\n" }
+            if let old, let next, let gap = TextBox.gapOnSameLine(old, next) {
+                if gap == 0 { return "" }
+                // Tall paragraph frames in adjacent columns can overlap vertically.
+                if gap > 24 { return "\n\n" }
+            } else if !paragraph {
+                // In a group, list item or table cell, a link can wrap onto
+                // the next row. A larger vertical gap starts a new paragraph.
+                guard linked || previous.linked, let old, let next,
+                      max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
+            }
+            if last?.isWhitespace == true || first?.isWhitespace == true || first?.isPunctuation == true {
+                return ""
+            }
+            return " "
         }
     }
 
@@ -68,15 +79,20 @@ enum CapturePage {
         var lastFrame = hit.frame
 
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
-            guard depth < CaptureAccessibility.maximumDepth, canContinue, seen.insert(element).inserted,
+            // Descending uses the worker's stack. The iterative ancestry walk can go deeper.
+            guard depth < 96, canContinue, seen.insert(element).inserted,
                   let attributes = try? element.pageAttributes() else { return }
             if attributes.role == kAXStaticTextRole {
                 guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
-                if !flow.continues(previous, from: lastFrame, to: attributes.frame),
-                   !run.allSatisfy(\.isWhitespace) {
-                    text.append("\n\n")
-                    length += 2
+                if run.allSatisfy(\.isWhitespace) {
+                    text.append(run)
+                    length += run.utf16.count
+                    return
                 }
+                let separator = flow.separator(after: previous, from: lastFrame, to: attributes.frame,
+                                               last: text.last, first: run.first)
+                text.append(separator)
+                length += separator.utf16.count
                 if detail != .none { fragments.append((element, run, length, attributes.frame)) }
                 text.append(run)
                 length += run.utf16.count

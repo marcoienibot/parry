@@ -36,7 +36,7 @@ import Testing
     let pair = Passage(text: "你好", words: [a, b])
     #expect(pair.bounds(for: a.range, scope: .word) == a.rect)
     #expect(pair.bounds(for: b.range, scope: .word) == b.rect)
-    for next in [b.rect.offsetBy(dx: 100, dy: 0), b.rect.offsetBy(dx: 0, dy: 20)] {
+    for next in [b.rect.offsetBy(dx: 16, dy: 0), b.rect.offsetBy(dx: 0, dy: 20)] {
         let split = Passage(text: "你好", words: [a, TextBox(range: b.range, rect: next)])
         #expect(split.bounds(for: NSRange(location: 0, length: 2), scope: .word) == a.rect)
     }

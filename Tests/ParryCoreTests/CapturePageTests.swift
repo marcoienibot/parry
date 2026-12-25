@@ -39,12 +39,17 @@ import Testing
     paragraph("Earlier.", in: section, y: 390)
     let hit = paragraph("A 🦜 perches.", in: section, y: 340)
     let body = group(in: section, role: kAXGroupRole)
-    paragraph("More within the se", in: body, y: 290).frame.size.width = 170
+    let prefix = paragraph("More within the se", in: body, y: 290)
+    let width = (prefix.string as NSString).size(withAttributes: [.font: try #require(prefix.font)]).width
+    prefix.frame.size.width = width + 10 // Allow the text view's padding on both sides.
     let link = group(in: body, role: "AXLink")
-    paragraph("ction", in: link, y: 290).frame = CGRect(x: 180, y: 290, width: 60, height: 40)
-    paragraph(".", in: body, y: 290).frame = CGRect(x: 240, y: 290, width: 35, height: 40)
+    paragraph("ction", in: link, y: 290).frame = CGRect(x: 10 + width, y: 290, width: 60, height: 40)
+    paragraph(".", in: body, y: 290).frame = CGRect(x: 75 + width, y: 290, width: 35, height: 40)
     let column = group(in: body, role: "AXLink")
-    paragraph("See also", in: column, y: 290).frame = CGRect(x: 400, y: 290, width: 130, height: 40)
+    paragraph("See also", in: column, y: 290).frame = CGRect(x: 350, y: 290, width: 90, height: 40)
+    let otherLink = group(in: body, role: "AXLink")
+    paragraph("Docs", in: otherLink, y: 290).frame = CGRect(x: 456, y: 290, width: 80, height: 40)
+    paragraph("Next paragraph.", in: body, y: 220).frame = CGRect(x: 350, y: 220, width: 180, height: 40)
     // The target follows more entries than the old first-page cap.
     let earlier: [Any] = (0..<2100).map { _ in
         let item = NSAccessibilityElement()
@@ -60,10 +65,16 @@ import Testing
     let item = group(in: page, role: "AXListItem")
     paragraph("Task", in: item, y: 240)
     paragraph("Details", in: item, y: 190)
+    paragraph("here.", in: group(in: item, role: "AXLink"), y: 150)
+    let columns = group(in: page, role: "AXListItem")
+    paragraph("Left", in: columns, y: 190).frame = CGRect(x: 150, y: 190, width: 100, height: 80)
+    paragraph("Right", in: columns, y: 190).frame = CGRect(x: 282, y: 190, width: 100, height: 80)
     let nested = group(in: page, role: "AXWebArea")
     nested.frame = CGRect(x: 0, y: 140, width: 540, height: 32)
     let nestedHit = paragraph("Another document.\nBeyond viewport.", in: nested, y: -12)
-    paragraph("Heading", in: group(in: page, role: "AXHeading"), y: 90)
+    let heading = group(in: page, role: "AXHeading")
+    paragraph("Two-line", in: heading, y: 115).frame.size.height = 24
+    paragraph("heading", in: heading, y: 90).frame.size.height = 24
     let table = group(in: page, role: kAXTableRole)
     let row = group(in: table, role: kAXRowRole)
     let cell = group(in: row, role: kAXCellRole)
@@ -105,12 +116,12 @@ import Testing
                 Issue.record("The pointed paragraph was not found")
                 return
             }
-            let paragraphs = ["A 🦜 perches.", "More within the section.", "See also",
-                              "Task", "Details", "Heading", "Summary", "Last word."]
+            let paragraphs = ["A 🦜 perches.", "More within the section.", "See also Docs", "Next paragraph.",
+                              "Task", "Details here.", "Left", "Right", "Two-line heading", "Summary", "Last word."]
             #expect(passage.text == paragraphs.joined(separator: "\n\n"))
             #expect(!passage.isSelection)
             #expect(passage.lines.first?.rect.contains(point) == true)
-            #expect(passage.lines.count == (detail == .none ? 1 : 10))
+            #expect(passage.lines.count == (detail == .none ? 1 : 16))
             if detail == .words {
                 #expect(passage.words.last.map { (passage.text as NSString).substring(with: $0.range) } == "word")
                 let section = (passage.text as NSString).range(of: "section")

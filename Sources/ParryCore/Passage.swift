@@ -12,11 +12,16 @@ public struct TextBox: Equatable, Sendable {
     }
 
     /// Two text runs may have different font sizes and either writing direction.
-    package static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
+    /// Ignore a couple of points of rounding at a style boundary.
+    static func gapOnSameLine(_ a: CGRect, _ b: CGRect) -> CGFloat? {
         let overlap = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+        guard overlap > min(a.height, b.height) / 2 else { return nil }
         let gap = max(a.minX - b.maxX, b.minX - a.maxX)
-        let height = min(a.height, b.height)
-        return overlap > height / 2 && gap < height * 1.25
+        return gap <= 2 ? 0 : gap
+    }
+
+    package static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
+        gapOnSameLine(a, b) == 0
     }
 }
 
