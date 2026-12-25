@@ -28,8 +28,12 @@ import SwiftUI
         let edit = NSMenu()
         for (key, action) in [("a", #selector(NSText.selectAll(_:))), ("x", #selector(NSText.cut(_:))),
                               ("c", #selector(NSText.copy(_:))), ("v", #selector(NSText.paste(_:))),
+                              ("z", Selector(("undo:"))), ("Z", Selector(("redo:"))),
                               ("f", #selector(findSettings)), ("w", #selector(NSWindow.performClose(_:)))] {
-            edit.addItem(withTitle: key, action: action, keyEquivalent: key)
+            // These are responder-chain shortcuts, not commands to list in VoiceOver.
+            let shortcut = edit.addItem(withTitle: key, action: action, keyEquivalent: key)
+            shortcut.isHidden = true
+            shortcut.allowsKeyEquivalentWhenHidden = true
         }
         bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = bar
@@ -120,12 +124,18 @@ import SwiftUI
     func windowWillClose(_ notification: Notification) {
         reader.finishRecording()
         reader.stop()
-        if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.close() }
+        NSColorPanel.closeIfCreated()
         if NSApp.isActive { previousApp?.activate() }
         previousApp = nil
         settings = nil
     }
     func applicationWillTerminate(_ notification: Notification) { reader.stop() }
+}
+
+extension NSColorPanel {
+    static func closeIfCreated() {
+        if sharedColorPanelExists { shared.close() }
+    }
 }
 
 // AppKit can otherwise inherit the system's layout when parry alone uses

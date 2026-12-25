@@ -25,14 +25,21 @@ enum Page: String, CaseIterable {
     }
     var terms: [String] {
         switch self {
-        case .general: ["hover", "delay", "shortcut", "shortcutHelp", "hoverHelp", "reset", "resetAll"]
+        case .general:
+            ["hover", "hoverHelp", "delay",
+             "shortcut", "shortcutHelp", "record", "press", "guide",
+             "reset", "resetAll"]
         case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
     }
-    func matches(_ query: String) -> Bool {
-        query.isEmpty || ([rawValue] + terms).contains { L($0).localizedStandardContains(query) }
+    func matches(_ query: String, localize: (String) -> String = L) -> Bool {
+        // Some translations put a space before a button’s ellipsis.
+        let words = query.split { $0.isWhitespace || $0 == "." || $0 == "…" }
+        guard !words.isEmpty else { return true }
+        let labels = ([rawValue] + terms).map(localize)
+        return words.allSatisfy { word in labels.contains { $0.localizedStandardContains(word) } }
     }
 }
 
@@ -40,7 +47,7 @@ enum Page: String, CaseIterable {
     @Published var page = Page.general
     @Published var query = ""
     @Published var confirmingReset = false
-    var results: [Page] { Page.allCases.filter { $0.matches(query.trimmingCharacters(in: .whitespaces)) } }
+    var results: [Page] { Page.allCases.filter { $0.matches(query) } }
 
     func show(_ destination: Page) {
         if !results.contains(destination) { query = "" }
@@ -57,7 +64,7 @@ struct Settings: View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             VStack(spacing: 8) {
                 HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                     TextField(L("search"), text: $navigation.query)
                         .textFieldStyle(.plain)
                         .focused($searching)
@@ -237,6 +244,7 @@ struct Settings: View {
                     ColorPicker(L("color"), selection: Binding(get: { reader.preferences.tint.color },
                                 set: { reader.preferences.tint = Tint(color: $0) }), supportsOpacity: false)
                         .labelsHidden().frame(width: 48)
+                        .onDisappear(perform: NSColorPanel.closeIfCreated)
                 }.accessibilityElement(children: .contain)
                 Level("opacity", value: $reader.preferences.effectiveOpacity,
                       range: reader.preferences.opacityRange, step: 0.02, suffix: "%")
@@ -325,13 +333,14 @@ private struct Level: View {
         self.key = key; _value = value; self.range = range; self.step = step; self.suffix = suffix
     }
     var body: some View {
+        let display = Text(suffix == "%" ? value.formatted(.percent.precision(.fractionLength(0)))
+                           : value.formatted(.number.precision(.fractionLength(1))) + suffix)
         HStack {
-            Text(L(key))
+            Text(L(key)).accessibilityHidden(true)
             Spacer()
-            Slider(value: $value, in: range, step: step).frame(maxWidth: 220).accessibilityLabel(L(key))
-            Text(suffix == "%" ? value.formatted(.percent.precision(.fractionLength(0)))
-                 : value.formatted(.number.precision(.fractionLength(1))) + suffix)
-                .monospacedDigit().frame(minWidth: 51, alignment: .trailing)
+            Slider(value: $value, in: range, step: step).frame(maxWidth: 220)
+                .accessibilityLabel(L(key)).accessibilityValue(display)
+            display.monospacedDigit().frame(minWidth: 51, alignment: .trailing).accessibilityHidden(true)
         }.accessibilityElement(children: .contain)
     }
 }

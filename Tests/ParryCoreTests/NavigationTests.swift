@@ -1,6 +1,33 @@
 import Testing
 @testable import parry
 
+@Test @MainActor func settingsSearchMatchesAllWordsOnOnePageInAnyOrder() {
+    let navigation = Navigation()
+    navigation.query = "  \t\n "
+    #expect(navigation.results == Page.allCases)
+    navigation.query = L("voice") + "  " + L("speed")
+    #expect(navigation.results == [.voice])
+    navigation.query = L("opacity") + "\t" + L("highlight")
+    #expect(navigation.results == [.highlight])
+    navigation.query = L("opacity") + " " + L("speed")
+    #expect(navigation.results.isEmpty)
+}
+
+@Test func settingsSearchMatchesTranslatedLabelsAndTypedEllipses() {
+    for label in ["Restaurer les réglages…", "Restaurer les réglages …"] {
+        let labels = ["general": "Général", "resetAll": label]
+        for ending in [".", "..", "...", "…", " …"] {
+            #expect(Page.general.matches("reglages\(ending) GENERAL", localize: { labels[$0] ?? "" }))
+        }
+    }
+}
+
+@Test func settingsSearchIncludesShortcutInstructions() {
+    for key in ["record", "guide", "press"] {
+        #expect(Page.general.matches(L(key)))
+    }
+}
+
 @Test func settingsSearchIncludesResetHighlightOffAndSystemSettings() {
     #expect(Page.general.matches(L("resetAll")))
     #expect(Page.general.matches(L("reset")))
