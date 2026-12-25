@@ -17,10 +17,15 @@ import Testing
     reader.finishRecording(custom)
     try #require(reader.preferences.shortcut == custom)
     reader.preferences.speed = 1.4
+    var advertised = [Shortcut?]()
+    reader.onStatusChange = { [weak reader] in advertised.append(reader?.registeredShortcut) }
     reader.beginRecording()
+    #expect(advertised == [nil])
     reader.restoreDefaults()
     #expect(!reader.recording)
     #expect(reader.shortcutError == L("taken"))
+    #expect(reader.registeredShortcut == custom)
+    #expect(advertised.last == custom)
     var expected = Preferences()
     expected.shortcut = custom
     #expect(reader.preferences == expected)
@@ -29,6 +34,7 @@ import Testing
     owner.unregister()
     reader.restoreDefaults()
     #expect(reader.shortcutError == nil)
+    #expect(advertised.last == .standard)
     #expect(reader.preferences == Preferences())
     #expect(Preferences.load(from: store) == Preferences())
 }
@@ -60,4 +66,58 @@ import Testing
     #expect(calls == 1)
     key.unregister()
     #expect(key.register(binding))
+}
+
+@Test func menuStatusShowsOnlyUsableShortcutsAndPrioritizesReading() {
+    let keys = "⌥⌘R"
+    let failure = MenuStatus(reading: false, recording: false, access: false, shortcut: nil, feedback: nil)
+    #expect(failure.shortcutUnavailable)
+    #expect(!failure.needsAccess)
+    #expect(failure.title == "parry · " + L("taken"))
+    #expect(failure.toolTip == failure.title)
+    #expect(failure.readNow == L("readNow"))
+
+    let recording = MenuStatus(reading: false, recording: true, access: true, shortcut: nil, feedback: nil)
+    #expect(!recording.shortcutUnavailable)
+    #expect(recording.title == "parry · " + L("press"))
+    #expect(recording.readNow == L("readNow"))
+
+    let reading = MenuStatus(reading: true, recording: false, access: false, shortcut: nil, feedback: L("empty"))
+    #expect(!reading.shortcutUnavailable)
+    #expect(!reading.needsAccess)
+    #expect(reading.title == "parry · " + L("reading"))
+    #expect(reading.toolTip == reading.title)
+
+    let ready = MenuStatus(reading: false, recording: false, access: true, shortcut: keys, feedback: nil)
+    #expect(ready.title == "parry · " + L("ready"))
+    #expect(!ready.needsAccess)
+    #expect(ready.toolTip.contains(keys))
+    #expect(ready.readNow.contains(keys))
+    let denied = MenuStatus(reading: false, recording: false, access: false, shortcut: keys, feedback: L("empty"))
+    #expect(denied.title == "parry · " + L("missing"))
+    #expect(denied.needsAccess)
+    #expect(!denied.shortcutUnavailable)
+    let feedback = MenuStatus(reading: false, recording: false, access: true, shortcut: keys, feedback: L("empty"))
+    #expect(feedback.title == "parry · " + L("empty"))
+}
+
+@Test @MainActor func unavailableShortcutIsNotAdvertisedUntilRegistrationSucceeds() throws {
+    _ = NSApplication.shared
+    let suite = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let custom = Shortcut(code: UInt32(kVK_ANSI_7), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
+    let owner = HotKey()
+    try #require(owner.register(custom))
+    defer { owner.unregister() }
+
+    let reader = Reader(store: store)
+    reader.preferences.shortcut = custom
+    reader.beginRecording()
+    reader.finishRecording()
+    #expect(reader.shortcutError == L("taken"))
+    #expect(reader.registeredShortcut == nil)
+    owner.unregister()
+    reader.finishRecording(custom)
+    #expect(reader.registeredShortcut == custom)
 }

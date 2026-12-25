@@ -49,6 +49,7 @@ struct Shortcut: Codable, Equatable {
     private var reference: EventHotKeyRef?
     private var handler: EventHandlerRef?
     var action: (() -> Void)?
+    var isRegistered: Bool { reference != nil }
 
     init() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
