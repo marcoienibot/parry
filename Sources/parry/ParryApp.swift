@@ -4,19 +4,18 @@ import SwiftUI
 struct MenuStatus {
     let reading: Bool
     let recording: Bool
-    let access: Bool
+    let accessWarning: String?
     let shortcut: String?
     let feedback: String?
 
     var shortcutUnavailable: Bool { !reading && !recording && shortcut == nil }
-    var needsAccess: Bool { !reading && !recording && shortcut != nil && !access }
+    var needsAccess: Bool { !reading && !recording && shortcut != nil && accessWarning != nil }
 
     var title: String {
         let message = if reading { L("reading") }
             else if recording { L("press") }
             else if shortcutUnavailable { L("taken") }
-            else if needsAccess { L("missing") }
-            else { feedback ?? L("ready") }
+            else { accessWarning ?? feedback ?? L("ready") }
         return "parry · " + message
     }
 
@@ -66,8 +65,8 @@ struct MenuStatus {
         updateStatus()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedApp),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
-        if !reader.access || reader.shortcutError != nil || !UserDefaults.standard.bool(forKey: "introduced") {
-            openSettings(reader.access ? .general : .permissions)
+        if !reader.hasAnyAccess || reader.shortcutError != nil || !UserDefaults.standard.bool(forKey: "introduced") {
+            openSettings(reader.hasAnyAccess ? .general : .permissions)
             UserDefaults.standard.set(true, forKey: "introduced")
         }
     }
@@ -77,8 +76,9 @@ struct MenuStatus {
     }
 
     @discardableResult private func updateStatus() -> MenuStatus {
-        let status = MenuStatus(reading: reader.active != nil, recording: reader.recording, access: reader.access,
-                                shortcut: reader.registeredShortcut?.description, feedback: reader.feedback)
+        let status = MenuStatus(reading: reader.active != nil, recording: reader.recording,
+                                accessWarning: reader.accessWarning, shortcut: reader.registeredShortcut?.description,
+                                feedback: reader.feedback)
         if status.reading != shownStatus?.reading {
             item.button?.image = status.reading ? NSImage(systemSymbolName: "waveform", accessibilityDescription: nil) : parrot
         }

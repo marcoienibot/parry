@@ -50,6 +50,8 @@
 "screen" = "Gravação do ecrã";
 "screenHelp" = "Opcional. Reconhece texto em imagens e em aplicações que não dão acesso ao texto. As imagens ficam neste Mac.";
 "accessSteps" = "Clique em +, selecione parry e escolha de que aplicações pode ler o texto.";
+"appAccess" = "É necessária permissão para ler o texto da aplicação %@.";
+"appAccessSteps" = "Clique em ⓘ ao lado de parry e verifique o acesso à aplicação %@. Se não estiver na lista, clique em + para a adicionar.";
 "enableSteps" = "Ative o parry e volte a abri-lo se tal lhe for pedido.";
 "allowed" = "Permitido";
 "openSettings" = "Abrir Definições do Sistema";

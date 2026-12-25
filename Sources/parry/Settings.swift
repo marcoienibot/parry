@@ -172,12 +172,12 @@ struct Settings: View {
             }
             LoginToggle(login: login)
         }
-        if !reader.access {
+        if let warning = reader.accessWarning {
             Section {
                 Button { navigation.show(.permissions) } label: {
                     HStack {
                         Image(systemName: "hand.raised.fill").foregroundStyle(.blue)
-                        Text(L("missing")).fixedSize(horizontal: false, vertical: true)
+                        Text(warning).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Image(systemName: "chevron.forward").foregroundStyle(.secondary)
                     }.contentShape(.rect)
@@ -294,21 +294,33 @@ struct Settings: View {
     private func permission(_ permission: ReadingPermission) -> some View {
         let allowed = reader.allowed(permission)
         let key = permission.rawValue
+        let deniedApp = permission == .access ? reader.deniedApp : nil
+        let symbol = permission == .access ? "accessibility" : "text.viewfinder"
+        let openSettings = Button(L("openSettings")) { reader.openPrivacy(permission) }
+            .accessibilityHint(L(key))
         return HStack(alignment: .top, spacing: 14) {
-            Image(systemName: permission == .access ? "accessibility" : "text.viewfinder")
-                .font(.system(size: 25)).foregroundStyle(.blue).frame(width: 34)
+            Image(systemName: deniedApp == nil ? symbol : "exclamationmark.triangle.fill")
+                .font(.system(size: 25)).foregroundStyle(deniedApp == nil ? Color.blue : .orange)
+                .frame(width: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 7) {
-                Explanation(key, key + "Help")
-                if permission == .access, #available(macOS 27.3, *) {
-                    Text(L("accessSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
-                } else if !allowed {
-                    Text(L("enableSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
-                }
-                HStack {
-                    Button(L("openSettings")) { reader.openPrivacy(permission) }
-                        .accessibilityHint(L(key))
-                    if allowed {
-                        Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                if let app = deniedApp {
+                    Text(L(key))
+                    Text(app.warning).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(reader.hasAnyAccess ? String(format: L("appAccessSteps"), app.name) : L("accessSteps"))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    openSettings.buttonStyle(.borderedProminent)
+                } else {
+                    Explanation(key, key + "Help")
+                    if permission == .access, #available(macOS 27.3, *) {
+                        Text(L("accessSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    } else if !allowed {
+                        Text(L("enableSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack {
+                        openSettings
+                        if allowed {
+                            Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
                     }
                 }
             }

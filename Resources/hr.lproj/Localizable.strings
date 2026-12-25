@@ -50,6 +50,8 @@
 "screen" = "Snimanje zaslona";
 "screenHelp" = "Neobavezno. Prepoznaje tekst na slikama i u aplikacijama koje ne omogućuju pristup tekstu. Slike ostaju na ovom Macu.";
 "accessSteps" = "Kliknite +, odaberite parry i zatim odaberite iz kojih aplikacija smije čitati.";
+"appAccess" = "Za čitanje iz aplikacije %@ potrebno je dopuštenje.";
+"appAccessSteps" = "Kliknite ⓘ pokraj aplikacije parry i provjerite pristup aplikaciji %@. Ako aplikacija nije na popisu, dodajte je pomoću +.";
 "enableSteps" = "Uključite parry i ponovno ga otvorite ako se to zatraži.";
 "allowed" = "Dopušteno";
 "openSettings" = "Otvori Postavke sustava";

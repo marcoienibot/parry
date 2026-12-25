@@ -70,34 +70,34 @@ import Testing
 
 @Test func menuStatusShowsOnlyUsableShortcutsAndPrioritizesReading() {
     let keys = "⌥⌘R"
-    let failure = MenuStatus(reading: false, recording: false, access: false, shortcut: nil, feedback: nil)
+    let failure = MenuStatus(reading: false, recording: false, accessWarning: L("missing"), shortcut: nil, feedback: nil)
     #expect(failure.shortcutUnavailable)
     #expect(!failure.needsAccess)
     #expect(failure.title == "parry · " + L("taken"))
     #expect(failure.toolTip == failure.title)
     #expect(failure.readNow == L("readNow"))
 
-    let recording = MenuStatus(reading: false, recording: true, access: true, shortcut: nil, feedback: nil)
+    let recording = MenuStatus(reading: false, recording: true, accessWarning: nil, shortcut: nil, feedback: nil)
     #expect(!recording.shortcutUnavailable)
     #expect(recording.title == "parry · " + L("press"))
     #expect(recording.readNow == L("readNow"))
 
-    let reading = MenuStatus(reading: true, recording: false, access: false, shortcut: nil, feedback: L("empty"))
+    let reading = MenuStatus(reading: true, recording: false, accessWarning: L("missing"), shortcut: nil, feedback: L("empty"))
     #expect(!reading.shortcutUnavailable)
     #expect(!reading.needsAccess)
     #expect(reading.title == "parry · " + L("reading"))
     #expect(reading.toolTip == reading.title)
 
-    let ready = MenuStatus(reading: false, recording: false, access: true, shortcut: keys, feedback: nil)
+    let ready = MenuStatus(reading: false, recording: false, accessWarning: nil, shortcut: keys, feedback: nil)
     #expect(ready.title == "parry · " + L("ready"))
     #expect(!ready.needsAccess)
     #expect(ready.toolTip.contains(keys))
     #expect(ready.readNow.contains(keys))
-    let denied = MenuStatus(reading: false, recording: false, access: false, shortcut: keys, feedback: L("empty"))
+    let denied = MenuStatus(reading: false, recording: false, accessWarning: L("missing"), shortcut: keys, feedback: L("empty"))
     #expect(denied.title == "parry · " + L("missing"))
     #expect(denied.needsAccess)
     #expect(!denied.shortcutUnavailable)
-    let feedback = MenuStatus(reading: false, recording: false, access: true, shortcut: keys, feedback: L("empty"))
+    let feedback = MenuStatus(reading: false, recording: false, accessWarning: nil, shortcut: keys, feedback: L("empty"))
     #expect(feedback.title == "parry · " + L("empty"))
 }
 

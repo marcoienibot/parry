@@ -50,6 +50,8 @@
 "screen" = "屏幕录制";
 "screenHelp" = "可选。识别图像中的文字，以及不提供文本的 App 中的文字。图像不会离开这台 Mac。";
 "accessSteps" = "点按“+”，选择 parry，然后选取允许它读取文本的 App。";
+"appAccess" = "需要获得许可才能朗读“%@”中的文本。";
+"appAccessSteps" = "点按 parry 旁边的 ⓘ，检查对“%@”的访问权限。如果列表中没有这个 App，请点按“+”添加。";
 "enableSteps" = "打开 parry 旁边的开关，按照提示重新打开 App。";
 "allowed" = "已允许";
 "openSettings" = "打开系统设置";
