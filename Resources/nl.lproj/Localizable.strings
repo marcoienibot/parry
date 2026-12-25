@@ -59,3 +59,12 @@
 "reading" = "Bezig met voorlezen…";
 "ready" = "Gereed";
 "guide" = "Selecteer tekst of wijs een regel aan en druk op de toetscombinatie.";
+"version" = "Versie";
+"sourceCode" = "Broncode";
+"checkUpdates" = "Zoek naar updates…";
+"updateHelp" = "parry zoekt nooit zelf naar updates.";
+"checkingUpdates" = "Zoeken naar updates…";
+"upToDate" = "parry is up-to-date";
+"updateAvailable" = "parry %@ is beschikbaar";
+"openReleases" = "Open releasepagina";
+"updateFailed" = "Zoeken naar updates is mislukt.";

@@ -59,3 +59,12 @@
 "reading" = "Sedang membaca…";
 "ready" = "Sedia";
 "guide" = "Pilih teks atau tuding pada baris, kemudian tekan pintasan.";
+"version" = "Versi";
+"sourceCode" = "Kod sumber";
+"checkUpdates" = "Semak kemas kini…";
+"updateHelp" = "parry tidak pernah menyemak kemas kini secara automatik.";
+"checkingUpdates" = "Menyemak kemas kini…";
+"upToDate" = "parry sudah terkini";
+"updateAvailable" = "parry %@ kini tersedia";
+"openReleases" = "Buka halaman keluaran";
+"updateFailed" = "Tidak dapat menyemak kemas kini.";

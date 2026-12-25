@@ -59,3 +59,12 @@
 "reading" = "읽는 중…";
 "ready" = "준비됨";
 "guide" = "텍스트를 선택하거나 줄 위에 포인터를 놓은 다음 단축키를 누르세요.";
+"version" = "버전";
+"sourceCode" = "소스 코드";
+"checkUpdates" = "업데이트 확인…";
+"updateHelp" = "parry는 업데이트를 자동으로 확인하지 않습니다.";
+"checkingUpdates" = "업데이트 확인 중…";
+"upToDate" = "parry가 최신 버전입니다";
+"updateAvailable" = "parry %@ 업데이트 사용 가능";
+"openReleases" = "릴리스 페이지 열기";
+"updateFailed" = "업데이트를 확인할 수 없습니다.";

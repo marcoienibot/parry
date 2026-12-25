@@ -59,3 +59,12 @@
 "reading" = "מקריא…";
 "ready" = "מוכן";
 "guide" = "יש לבחור טקסט או להצביע על שורה ולאחר מכן ללחוץ על קיצור המקשים.";
+"version" = "גרסה";
+"sourceCode" = "קוד מקור";
+"checkUpdates" = "חיפוש עדכונים…";
+"updateHelp" = "parry אינו מחפש עדכונים אוטומטית.";
+"checkingUpdates" = "מתבצע חיפוש עדכונים…";
+"upToDate" = "parry מעודכן";
+"updateAvailable" = "גרסה %@ של parry זמינה";
+"openReleases" = "פתיחת דף הגרסאות";
+"updateFailed" = "לא ניתן היה לחפש עדכונים.";

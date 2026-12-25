@@ -59,3 +59,12 @@
 "reading" = "S’està llegint…";
 "ready" = "A punt";
 "guide" = "Selecciona text o assenyala una línia i prem la drecera.";
+"version" = "Versió";
+"sourceCode" = "Codi font";
+"checkUpdates" = "Cerca actualitzacions…";
+"updateHelp" = "El parry no cerca mai actualitzacions automàticament.";
+"checkingUpdates" = "S’estan cercant actualitzacions…";
+"upToDate" = "El parry està al dia";
+"updateAvailable" = "El parry %@ està disponible";
+"openReleases" = "Obre la pàgina de versions";
+"updateFailed" = "No s’han pogut cercar actualitzacions.";

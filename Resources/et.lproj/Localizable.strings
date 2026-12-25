@@ -59,3 +59,12 @@
 "reading" = "Loen ette…";
 "ready" = "Valmis";
 "guide" = "Vali tekst või osuta reale ja vajuta siis kiirklahvi.";
+"version" = "Versioon";
+"sourceCode" = "Lähtekood";
+"checkUpdates" = "Otsi värskendusi…";
+"updateHelp" = "parry ei otsi ise värskendusi.";
+"checkingUpdates" = "Värskenduste otsimine…";
+"upToDate" = "parry on ajakohane";
+"updateAvailable" = "Saadaval on parry %@";
+"openReleases" = "Ava väljalasete leht";
+"updateFailed" = "Värskendusi ei saanud otsida.";

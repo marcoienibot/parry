@@ -59,3 +59,12 @@
 "reading" = "正在朗读…";
 "ready" = "就绪";
 "guide" = "选择文本或将指针移到某一行上，然后按下快捷键。";
+"version" = "版本";
+"sourceCode" = "源代码";
+"checkUpdates" = "检查更新…";
+"updateHelp" = "parry 不会自动检查更新。";
+"checkingUpdates" = "正在检查更新…";
+"upToDate" = "parry 已是最新版本";
+"updateAvailable" = "parry %@ 已推出";
+"openReleases" = "打开发布页面";
+"updateFailed" = "无法检查更新。";

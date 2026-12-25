@@ -59,3 +59,12 @@
 "reading" = "Skaitoma…";
 "ready" = "Paruošta";
 "guide" = "Pažymėkite tekstą arba užveskite žymiklį ant eilutės ir paspauskite klavišų derinį.";
+"version" = "Versija";
+"sourceCode" = "Pirminis kodas";
+"checkUpdates" = "Ieškoti naujinių…";
+"updateHelp" = "„parry“ savarankiškai neieško naujinių.";
+"checkingUpdates" = "Ieškoma naujinių…";
+"upToDate" = "Naudojate naujausią „parry“ versiją";
+"updateAvailable" = "Išleista „parry“ %@ versija";
+"openReleases" = "Atverti leidimų puslapį";
+"updateFailed" = "Nepavyko patikrinti, ar yra naujinių.";

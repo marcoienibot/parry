@@ -59,3 +59,12 @@
 "reading" = "Reading…";
 "ready" = "Ready";
 "guide" = "Select text or point to a line, then press the shortcut.";
+"version" = "Version";
+"sourceCode" = "Source code";
+"checkUpdates" = "Check for Updates…";
+"updateHelp" = "parry checks only when you ask.";
+"checkingUpdates" = "Checking for Updates…";
+"upToDate" = "parry is up to date";
+"updateAvailable" = "parry %@ is available";
+"openReleases" = "Open Releases Page";
+"updateFailed" = "Couldn’t check for updates.";

@@ -59,3 +59,12 @@
 "reading" = "Čítanie…";
 "ready" = "Pripravené";
 "guide" = "Označte text alebo ukážte na riadok a stlačte klávesovú skratku.";
+"version" = "Verzia";
+"sourceCode" = "Zdrojový kód";
+"checkUpdates" = "Vyhľadať aktualizácie…";
+"updateHelp" = "parry nikdy nehľadá aktualizácie automaticky.";
+"checkingUpdates" = "Vyhľadávajú sa aktualizácie…";
+"upToDate" = "parry je aktuálne";
+"updateAvailable" = "K dispozícii je parry %@";
+"openReleases" = "Otvoriť stránku s vydaniami";
+"updateFailed" = "Nepodarilo sa vyhľadať aktualizácie.";

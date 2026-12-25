@@ -59,3 +59,12 @@
 "reading" = "Luetaan…";
 "ready" = "Valmis";
 "guide" = "Valitse teksti tai osoita riviä ja paina sitten näppäinoikotietä.";
+"version" = "Versio";
+"sourceCode" = "Lähdekoodi";
+"checkUpdates" = "Etsi päivityksiä…";
+"updateHelp" = "parry ei etsi päivityksiä automaattisesti.";
+"checkingUpdates" = "Etsitään päivityksiä…";
+"upToDate" = "parry on ajan tasalla";
+"updateAvailable" = "parry %@ on saatavilla";
+"openReleases" = "Avaa julkaisusivu";
+"updateFailed" = "Päivitysten etsiminen epäonnistui.";

@@ -43,6 +43,12 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 - To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Pause on a different line to restart there. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Press Escape to cancel.
 
+## Check for updates
+
+Choose **General → Check for Updates…** to compare your version with the latest public release on GitHub. parry only checks when you ask and sends no reading content or settings. General also links to the source code.
+
+If an update is available, choose **Open Releases Page** and download the DMG and its matching `.sha256` file from that release. Verify the download using the new file names, quit parry and replace the copy in Applications. macOS may ask you to grant permissions again.
+
 ## Make it yours
 
 To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences and turns off Launch at login. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.

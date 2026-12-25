@@ -59,3 +59,12 @@
 "reading" = "Lendo…";
 "ready" = "Pronto";
 "guide" = "Selecione o texto ou aponte para uma linha e pressione o atalho.";
+"version" = "Versão";
+"sourceCode" = "Código-fonte";
+"checkUpdates" = "Buscar atualizações…";
+"updateHelp" = "O parry nunca busca atualizações automaticamente.";
+"checkingUpdates" = "Buscando atualizações…";
+"upToDate" = "O parry está atualizado";
+"updateAvailable" = "O parry %@ está disponível";
+"openReleases" = "Abrir página de versões";
+"updateFailed" = "Não foi possível buscar atualizações.";

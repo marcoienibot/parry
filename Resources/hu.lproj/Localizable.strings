@@ -59,3 +59,12 @@
 "reading" = "Felolvasás…";
 "ready" = "Kész";
 "guide" = "Jelöljön ki szöveget, vagy mutasson egy sorra, majd nyomja meg a billentyűparancsot.";
+"version" = "Verzió";
+"sourceCode" = "Forráskód";
+"checkUpdates" = "Frissítések keresése…";
+"updateHelp" = "A parry soha nem keres automatikusan frissítéseket.";
+"checkingUpdates" = "Frissítések keresése…";
+"upToDate" = "A parry naprakész";
+"updateAvailable" = "Elérhető a parry %@ verziója";
+"openReleases" = "Kiadások oldalának megnyitása";
+"updateFailed" = "Nem sikerült frissítéseket keresni.";

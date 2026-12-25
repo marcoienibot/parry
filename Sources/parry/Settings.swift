@@ -28,7 +28,7 @@ enum Page: String, CaseIterable {
         case .general:
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide",
-             "reset", "resetAll"]
+             "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
         case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
@@ -100,7 +100,7 @@ struct Settings: View {
                     Image(nsImage: parrotImage).resizable().accessibilityHidden(true).frame(width: 34, height: 34)
                     Text("parry").font(.system(size: 17, weight: .bold, design: .rounded))
                     Spacer()
-                    Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                    Text(UpdateRow.installed)
                         .foregroundStyle(.secondary).font(.caption)
                 }
                 .padding(.horizontal, 18).padding(.bottom, 16)
@@ -144,6 +144,7 @@ struct Settings: View {
                     Text(L("guide")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(.vertical, 6)
+            UpdateRow()
         }
         Section {
             HStack {
