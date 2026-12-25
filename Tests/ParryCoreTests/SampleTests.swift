@@ -124,7 +124,7 @@ import Testing
     #expect(reader.feedback == L("empty"))
     reader.settingsPageChanged()
     #expect(reader.feedback == nil)
-    reader.lookup(for: .shortcut) { Passage(text: "From another app.") }
+    reader.lookup(for: .shortcut) { .found(Passage(text: "From another app.")) }
     reader.settingsPageChanged()
     #expect(reader.active == .shortcut)
 }

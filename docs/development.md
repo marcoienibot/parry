@@ -1,6 +1,6 @@
 # Build and test parry
 
-Use Apple silicon, macOS 27 and the Swift 6.4 toolchain. The Command Line Tools are sufficient. All commands run from the repository root.
+Use Apple silicon, Swift 6.4 and the macOS 27.3 SDK or later for the per-app Accessibility API. The Command Line Tools are sufficient. The built app runs on macOS 27 or later. All commands run from the repository root.
 
 ## Build
 
@@ -46,6 +46,13 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 7. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
 8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
+
+### Per-app access on macOS 27.3 or later
+
+1. Use **Choose Apps** to allow only TextEdit. Confirm that parry reads selected text in TextEdit.
+2. With Safari in front, try the shortcut and **Read now** separately. Both should open **Permissions**, name Safari and show **Open System Settings** without an **Allowed** badge for Accessibility.
+3. Try **Read on hover** in Safari. Confirm that Safari keeps focus and the warning in the parrot menu opens **Permissions**.
+4. Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click ⓘ next to parry, use **+** to add Safari and click **Done**. Return to parry and check that the warning clears. Read selected text on a webpage, then try a blank area with the selection cleared. Neither should reopen **Permissions**.
 
 ### Checking for updates
 

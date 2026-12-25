@@ -7,14 +7,9 @@ enum CaptureAccessibility {
     static let maximumDepth = 256
 
     private struct UnavailableElement: Error {}
-    enum Result {
-        case found(Passage)
-        /// A known selection or protected field must never fall through to OCR.
-        case blocked
-        case unavailable
-    }
+    private struct AccessDenied: Error {}
 
-    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool) -> Result {
+    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool) -> CaptureResult {
         guard trusted else { return .blocked }
         do {
             return try checkedRead(at: point, detail: detail)
@@ -24,7 +19,7 @@ enum CaptureAccessibility {
         }
     }
 
-    private static func checkedRead(at point: CGPoint, detail: CaptureDetail) throws -> Result {
+    private static func checkedRead(at point: CGPoint, detail: CaptureDetail) throws -> CaptureResult {
         let system = AXUIElementCreateSystemWide()
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
@@ -38,13 +33,21 @@ enum CaptureAccessibility {
         }
 
         var hit: AXUIElement?
-        try check(AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit))
-        return try pointed(at: point, hit: hit, detail: detail)
+        let status = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
+        return try pointed(at: point, hit: hit, detail: detail, status: status)
     }
 
-    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail) throws -> Result {
-        let hitPath = try ancestry(of: hit)
-        guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
+    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail,
+                        status: AXError = .success) throws -> CaptureResult {
+        // The window under the pointer can belong to a different app from the selection.
+        let hitPath: [AXUIElement]
+        do {
+            try check(status)
+            hitPath = try ancestry(of: hit)
+            guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
+        } catch is AccessDenied {
+            return .pointAccessDenied
+        }
         if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
             return .found(page)
         }
@@ -80,12 +83,14 @@ enum CaptureAccessibility {
         switch status {
         case .success, .attributeUnsupported, .parameterizedAttributeUnsupported, .noValue, .notImplemented:
             return
+        case .apiDisabled:
+            throw AccessDenied()
         default:
             throw UnavailableElement()
         }
     }
 
-    private static func selection(in element: AXUIElement, detail: CaptureDetail) throws -> Result? {
+    private static func selection(in element: AXUIElement, detail: CaptureDetail) throws -> CaptureResult? {
         let range = axRange(try element.checkedValue(kAXSelectedTextRangeAttribute))
         var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String
         if let range, range.length > 0, selected?.isEmpty != false {

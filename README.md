@@ -37,6 +37,12 @@ To start parry when you sign in, turn on **General → Launch at login** in the 
 
 After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.
 
+### Add Safari or another app
+
+If you used **Choose Apps**, add each app you want parry to read from. On macOS 27.3 or later, press **⌥⌘R** or choose **Read now** with Safari in front. If parry needs permission, it opens **Permissions** and names Safari. With **Read on hover**, Safari keeps focus. Click the warning in the parrot menu to open **Permissions**.
+
+Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click the [Info button ⓘ next to parry](https://support.apple.com/en-us/149699), then click **+** and add **Safari**. Click **Done**, return to Safari and try again.
+
 ### Try it
 
 - In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a line to read from there through wrapped lines, line breaks and blank lines.

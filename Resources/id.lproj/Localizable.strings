@@ -50,6 +50,8 @@
 "screen" = "Perekaman layar";
 "screenHelp" = "Opsional. Mengenali teks dalam gambar dan app yang tidak memberikan akses ke teks. Gambar tetap berada di Mac ini.";
 "accessSteps" = "Klik +, pilih parry, lalu pilih app yang teksnya boleh dibaca oleh parry.";
+"appAccess" = "Izin diperlukan untuk membaca teks dari %@.";
+"appAccessSteps" = "Klik ⓘ di sebelah parry, lalu klik + untuk menambahkan %@.";
 "enableSteps" = "Nyalakan parry, lalu buka kembali jika diminta.";
 "allowed" = "Diizinkan";
 "openSettings" = "Buka Pengaturan Sistem";

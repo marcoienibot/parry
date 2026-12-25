@@ -50,6 +50,8 @@
 "screen" = "Rakaman skrin";
 "screenHelp" = "Pilihan. Mengecam teks dalam imej dan app yang tidak memberikan akses kepada teks. Imej kekal pada Mac ini.";
 "accessSteps" = "Klik +, pilih parry, kemudian pilih app yang teksnya boleh dibaca oleh parry.";
+"appAccess" = "Kebenaran diperlukan untuk membaca teks daripada %@.";
+"appAccessSteps" = "Klik ⓘ di sebelah parry, kemudian klik + untuk menambah %@.";
 "enableSteps" = "Aktifkan parry dan buka semula jika diminta.";
 "allowed" = "Dibenarkan";
 "openSettings" = "Buka Seting Sistem";

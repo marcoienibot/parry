@@ -50,6 +50,8 @@
 "screen" = "Näytön tallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
 "accessSteps" = "Klikkaa +, valitse parry ja valitse, mistä apeista se saa lukea.";
+"appAccess" = "Apin %@ tekstin lukemiseen tarvitaan lupa.";
+"appAccessSteps" = "Klikkaa parryn vieressä olevaa ⓘ-painiketta ja lisää sitten %@ klikkaamalla +.";
 "enableSteps" = "Laita parry päälle ja avaa se uudelleen, jos sinua pyydetään.";
 "allowed" = "Sallittu";
 "openSettings" = "Avaa Järjestelmäasetukset";

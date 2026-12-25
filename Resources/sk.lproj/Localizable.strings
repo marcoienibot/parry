@@ -50,6 +50,8 @@
 "screen" = "Nahrávanie obrazovky";
 "screenHelp" = "Voliteľné. Rozpozná text na obrázkoch a v apkách, ktoré neposkytujú prístup k textu. Obrázky zostanú na tomto Macu.";
 "accessSteps" = "Kliknite na +, vyberte parry a zvoľte apky, z ktorých môže čítať.";
+"appAccess" = "Na čítanie textu z apky %@ je potrebné povolenie.";
+"appAccessSteps" = "Kliknite na ⓘ vedľa parry a potom pomocou + pridajte apku %@.";
 "enableSteps" = "Zapnite parry a na prípadnú výzvu apku znova otvorte.";
 "allowed" = "Povolené";
 "openSettings" = "Otvoriť Systémové nastavenia";

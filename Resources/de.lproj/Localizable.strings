@@ -50,6 +50,8 @@
 "screen" = "Bildschirmaufnahme";
 "screenHelp" = "Optional. Erkennt Text in Bildern und in Apps, die ihren Text nicht freigeben. Die Bilder bleiben auf diesem Mac.";
 "accessSteps" = "Klicke auf +, wähle parry und lege fest, aus welchen Apps parry vorlesen darf.";
+"appAccess" = "Zum Vorlesen aus „%@“ ist eine Berechtigung erforderlich.";
+"appAccessSteps" = "Klicke neben parry auf ⓘ und dann auf +, um „%@“ hinzuzufügen.";
 "enableSteps" = "Aktiviere parry und öffne die App erneut, wenn du dazu aufgefordert wirst.";
 "allowed" = "Erlaubt";
 "openSettings" = "Systemeinstellungen öffnen";

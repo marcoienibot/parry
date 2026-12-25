@@ -50,6 +50,8 @@
 "screen" = "Záznam obrazovky";
 "screenHelp" = "Volitelné. Rozpozná text v obrázcích a aplikacích, které k textu neposkytují přístup. Obrázky zůstávají na tomto Macu.";
 "accessSteps" = "Klikněte na +, vyberte parry a zvolte aplikace, ze kterých může číst.";
+"appAccess" = "Ke čtení textu z aplikace %@ je potřeba oprávnění.";
+"appAccessSteps" = "Klikněte na ⓘ vedle parry a potom pomocí + přidejte aplikaci %@.";
 "enableSteps" = "Zapněte parry a po případné výzvě aplikaci znovu otevřete.";
 "allowed" = "Povoleno";
 "openSettings" = "Otevřít Nastavení systému";

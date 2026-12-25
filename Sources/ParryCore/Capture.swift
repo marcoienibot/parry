@@ -7,6 +7,15 @@ import Vision
 /// Hover retains the line frame in every mode so dwell suppression can use it.
 public enum CaptureDetail: Sendable { case words, lines, none }
 
+package enum CaptureResult: Sendable {
+    case found(Passage)
+    /// Selection or protection checks prevent further capture, including OCR.
+    case blocked
+    case pointAccessDenied
+    /// Only this result permits an OCR fallback.
+    case unavailable
+}
+
 /// One request per dwell or shortcut. Blocking Accessibility and Vision work runs
 /// on a separate actor, never on the main actor or for every mouse movement.
 public final class TextCapture: Sendable {
@@ -16,29 +25,30 @@ public final class TextCapture: Sendable {
 
     /// The point uses Quartz screen coordinates, including on secondary displays.
     public func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail = .words) async -> Passage? {
-        guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return nil }
+        if case .found(let passage) = await readResult(at: point, allowOCR: allowOCR, detail: detail) {
+            return passage
+        }
+        return nil
+    }
+
+    package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
+        guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
         return await worker.read(at: point, allowOCR: allowOCR, detail: detail)
     }
 }
 
 private actor CaptureWorker {
-    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> Passage? {
-        guard !Task.isCancelled else { return nil }
-        switch CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted()) {
-        case .found(let passage):
-            return Task.isCancelled ? nil : passage
-        case .blocked:
-            return nil
-        case .unavailable:
-            break
-        }
-
-        guard allowOCR, !Task.isCancelled, CGPreflightScreenCaptureAccess() else { return nil }
+    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
+        guard !Task.isCancelled else { return .blocked }
+        let result = CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted())
+        guard !Task.isCancelled else { return .blocked }
+        guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
         var display = CGDirectDisplayID()
         var count: UInt32 = 0
-        guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return nil }
+        guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return .unavailable }
         let crop = CaptureOCR.crop(around: point, on: CGDisplayBounds(display))
-        return await CaptureOCR.readScreen(in: crop, at: point, detail: detail)
+        guard let passage = await CaptureOCR.readScreen(in: crop, at: point, detail: detail) else { return .unavailable }
+        return .found(passage)
     }
 }
 

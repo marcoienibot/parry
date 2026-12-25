@@ -102,9 +102,11 @@ import Testing
         let translation = try table(folder)
         #expect(Set(translation.keys) == Set(base.keys))
         #expect(translation.values.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        let format = try #require(translation["updateAvailable"])
-        #expect(format.components(separatedBy: "%@").count == 2)
-        #expect(!format.replacingOccurrences(of: "%@", with: "").contains("%"))
+        for key in ["updateAvailable", "appAccess", "appAccessSteps"] {
+            let format = try #require(translation[key])
+            #expect(format.components(separatedBy: "%@").count == 2)
+            #expect(!format.replacingOccurrences(of: "%@", with: "").contains("%"))
+        }
         if folder.lastPathComponent != "en.lproj" {
             #expect(translation["sample"] != base["sample"])
         }

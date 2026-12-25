@@ -6,6 +6,35 @@ import SwiftUI
 
 enum Trigger { case hover, shortcut, preview }
 
+struct ReadingTarget: Equatable {
+    let bundleID: String
+    let name: String
+
+    static var frontmost: Self? {
+        target(NSWorkspace.shared.frontmostApplication)
+    }
+
+    private static func target(_ app: NSRunningApplication?) -> Self? {
+        guard #available(macOS 27.3, *), let app, app != .current,
+              let id = app.bundleIdentifier, !id.isEmpty else { return nil }
+        return Self(bundleID: id, name: app.localizedName ?? id)
+    }
+
+    /// Only resolve the window owner after AX denies a hit. A selection in
+    /// the front app takes precedence over any window under the pointer.
+    @MainActor static func at(_ point: CGPoint) -> Self? {
+        guard let height = NSScreen.screens.first?.frame.height else { return nil }
+        let location = NSPoint(x: point.x, y: height - point.y)
+        let number = NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0)
+        guard let id = CGWindowID(exactly: number), id != kCGNullWindowID,
+              let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
+              let pid = windows.first?[kCGWindowOwnerPID as String] as? pid_t else { return nil }
+        return target(NSRunningApplication(processIdentifier: pid))
+    }
+
+    var warning: String { String(format: L("appAccess"), name) }
+}
+
 enum ReadingPermission: String {
     case access, screen
 
@@ -14,11 +43,19 @@ enum ReadingPermission: String {
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
     }
 
-    func request() {
+    static func checkAccess(to bundleID: String?, prompt: Bool = false) -> Bool {
+        var options: [String: Any] = [:]
+        if #available(macOS 27.3, *), let bundleID {
+            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = bundleID
+        }
+        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    func request(for target: ReadingTarget?) {
         switch self {
         case .access:
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+            _ = Self.checkAccess(to: target?.bundleID, prompt: true)
         case .screen:
             _ = CGRequestScreenCaptureAccess()
         }
@@ -79,6 +116,7 @@ struct Dwell {
 
 @MainActor final class Reader: ObservableObject {
     private let store: UserDefaults
+    private let checkAccess: (String?) -> Bool
     @Published var preferences: Preferences {
         didSet {
             guard oldValue != preferences else { return }
@@ -93,7 +131,9 @@ struct Dwell {
                 oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { highlight.hide() }
         }
     }
-    @Published private(set) var access = AXIsProcessTrusted()
+    @Published private(set) var hasAnyAccess: Bool
+    @Published private(set) var deniedApp: ReadingTarget?
+    var accessWarning: String? { deniedApp?.warning ?? (hasAnyAccess ? nil : L("missing")) }
     @Published private(set) var screen = CGPreflightScreenCaptureAccess()
     @Published private(set) var voices: [SpeechVoice] = []
     @Published private(set) var active: Trigger? {
@@ -120,8 +160,11 @@ struct Dwell {
     private var pendingRead: Task<Void, Never>?
     private var generation = 0
 
-    init(store: UserDefaults = .standard) {
+    init(store: UserDefaults = .standard,
+         checkAccess: @escaping (String?) -> Bool = { ReadingPermission.checkAccess(to: $0) }) {
         self.store = store
+        self.checkAccess = checkAccess
+        hasAnyAccess = checkAccess(nil)
         preferences = Preferences.load(from: store)
     }
 
@@ -153,25 +196,32 @@ struct Dwell {
     }
 
     func refreshPermissions() {
-        let trusted = AXIsProcessTrusted()
+        // Opening Settings makes parry frontmost. Recheck the app that failed.
+        refreshPermissions(for: deniedApp)
+    }
+
+    private func refreshPermissions(for target: ReadingTarget?) {
+        // General trust can mean that just one other app is allowed.
+        let trusted = checkAccess(nil)
+        let denied = target.flatMap { checkAccess($0.bundleID) ? nil : $0 }
         let captureAllowed = CGPreflightScreenCaptureAccess()
         if screen != captureAllowed { screen = captureAllowed }
-        let clearWarning = trusted && feedback == L("missing")
-        if access != trusted || clearWarning {
-            access = trusted
-            if clearWarning { feedback = nil }
+        if hasAnyAccess != trusted || deniedApp != denied {
+            hasAnyAccess = trusted
+            deniedApp = denied
+            if !trusted || denied != nil { feedback = nil }
             onStatusChange?()
         }
     }
 
     func allowed(_ permission: ReadingPermission) -> Bool {
-        permission == .access ? access : screen
+        permission == .access ? hasAnyAccess && deniedApp == nil : screen
     }
 
     func openPrivacy(_ permission: ReadingPermission) {
         // A request can just add parry to Recently Requested without
         // presenting a prompt. Always take the user to the relevant pane.
-        if !allowed(permission) { permission.request() }
+        if !allowed(permission) { permission.request(for: deniedApp) }
         NSWorkspace.shared.open(permission.settingsURL)
         refreshPermissions()
     }
@@ -355,36 +405,46 @@ struct Dwell {
             }
             return
         }
-        refreshPermissions()
-        guard access else {
-            if trigger == .shortcut {
-                feedback = L("missing")
-                onStatusChange?()
-                showPermissions?()
-            }
-            return
-        }
-        lookup(for: trigger) { [capture, screen] in
-            await capture.read(at: point, allowOCR: screen, detail: detail)
+        guard canRead(.frontmost, trigger: trigger) else { return }
+        lookup(for: trigger, pointedApp: { ReadingTarget.at(point) }) { [capture, screen] in
+            await capture.readResult(at: point, allowOCR: screen, detail: detail)
         }
     }
 
-    func lookup(for trigger: Trigger, fetch: @escaping () async -> Passage?) {
+    func canRead(_ target: ReadingTarget?, trigger: Trigger) -> Bool {
+        // A dwell in the privacy pane must leave the original app available for rechecking.
+        if trigger == .hover, let deniedApp, let target,
+           target.bundleID == "com.apple.systempreferences", deniedApp.bundleID != target.bundleID {
+            return false
+        }
+        refreshPermissions(for: target)
+        guard allowed(.access) else {
+            if trigger == .shortcut { showPermissions?() }
+            return false
+        }
+        return true
+    }
+
+    func lookup(for trigger: Trigger, pointedApp: @escaping () -> ReadingTarget? = { nil },
+                fetch: @escaping () async -> CaptureResult) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
         if active == nil { active = trigger; onStatusChange?() }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            let passage = await fetch()
+            let result = await fetch()
             guard !Task.isCancelled, let self else { return }
             self.pendingRead = nil
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front, let passage,
-                  self.dwell.remember(passage, trigger: trigger) else {
-                if trigger == .shortcut { self.feedback = L("empty") }
-                if self.playing == nil { self.active = nil; self.onStatusChange?() }
+            let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == front
+            if sameApp, case .found(let passage) = result, self.dwell.remember(passage, trigger: trigger) {
+                self.play(passage, trigger: trigger, source: .external)
                 return
             }
-            self.play(passage, trigger: trigger, source: .external)
+            if self.playing == nil { self.active = nil }
+            // Confirm the window owner is actually denied before naming it.
+            if sameApp, case .pointAccessDenied = result, !self.canRead(pointedApp(), trigger: trigger) { return }
+            if trigger == .shortcut { self.feedback = L("empty") }
+            self.onStatusChange?()
         }
     }
 

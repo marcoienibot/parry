@@ -50,6 +50,8 @@
 "screen" = "Skærmoptagelse";
 "screenHelp" = "Valgfrit. Genkender tekst på billeder og i apps, der ikke giver adgang til tekst. Billederne forbliver på denne Mac.";
 "accessSteps" = "Klik på +, vælg parry, og vælg, hvilke apps den må læse fra.";
+"appAccess" = "Der kræves tilladelse til at læse fra %@.";
+"appAccessSteps" = "Klik på ⓘ ud for parry, og klik derefter på + for at tilføje %@.";
 "enableSteps" = "Slå parry til, og åbn den igen, hvis du bliver bedt om det.";
 "allowed" = "Tilladt";
 "openSettings" = "Åbn Systemindstillinger";

@@ -9,6 +9,119 @@ import Testing
     #expect(Scope.off.captureDetail == .none)
 }
 
+@Test @MainActor func shortcutIdentifiesDeniedAppAndRechecksItWhenReturningFromSettings() {
+    _ = NSApplication.shared
+    let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
+    var safariAllowed = false
+    let reader = Reader(checkAccess: { id in id != safari.bundleID || safariAllowed })
+    var shown = [ReadingTarget]()
+    reader.showPermissions = {
+        if let app = reader.deniedApp { shown.append(app) }
+    }
+    defer { reader.showPermissions = nil }
+
+    #expect(reader.allowed(.access))
+    #expect(!reader.canRead(safari, trigger: .shortcut))
+    #expect(shown == [safari])
+    #expect(!reader.allowed(.access))
+    #expect(reader.accessWarning == safari.warning)
+    reader.refreshPermissions()
+    #expect(reader.deniedApp == safari)
+
+    safariAllowed = true
+    reader.refreshPermissions()
+    #expect(reader.accessWarning == nil)
+    #expect(reader.allowed(.access))
+    #expect(reader.canRead(safari, trigger: .shortcut))
+    #expect(shown == [safari])
+}
+
+@Test @MainActor func systemSettingsHoverPreservesTheAppBeingAuthorized() {
+    _ = NSApplication.shared
+    let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
+    let settings = ReadingTarget(bundleID: "com.apple.systempreferences", name: "System Settings")
+    var safariAllowed = false
+    let reader = Reader(checkAccess: { $0 == nil || ($0 == safari.bundleID && safariAllowed) })
+    #expect(!reader.canRead(safari, trigger: .shortcut))
+    #expect(!reader.canRead(settings, trigger: .hover))
+    #expect(reader.deniedApp == safari)
+    safariAllowed = true
+    reader.refreshPermissions()
+    #expect(reader.accessWarning == nil)
+
+    safariAllowed = false
+    #expect(!reader.canRead(safari, trigger: .hover))
+    #expect(!reader.canRead(settings, trigger: .shortcut))
+    #expect(reader.deniedApp == settings)
+}
+
+@Test @MainActor func hoverShowsActionableMenuWarningWithoutOpeningSettingsOrBlockingOtherApps() {
+    _ = NSApplication.shared
+    let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
+    let editor = ReadingTarget(bundleID: "com.apple.TextEdit", name: "TextEdit")
+    let reader = Reader(checkAccess: { $0 == nil || $0 == editor.bundleID })
+    reader.showPermissions = { Issue.record("Hover must not take focus") }
+    #expect(!reader.canRead(safari, trigger: .hover))
+    let status = MenuStatus(reading: false, recording: false, accessWarning: reader.accessWarning,
+                            shortcut: "⌥⌘R", feedback: L("empty"))
+    #expect(status.needsAccess)
+    #expect(status.title == "parry · " + safari.warning)
+    #expect(reader.canRead(editor, trigger: .hover))
+    #expect(reader.accessWarning == nil)
+}
+
+@Test @MainActor func unknownTargetUsesGeneralAccessibilityPermission() {
+    _ = NSApplication.shared
+    var trusted = false
+    let reader = Reader(checkAccess: { id in
+        #expect(id == nil)
+        return trusted
+    })
+    var requests = 0
+    reader.showPermissions = { requests += 1 }
+    #expect(!reader.canRead(nil, trigger: .shortcut))
+    #expect(requests == 1)
+    #expect(reader.accessWarning == L("missing"))
+    trusted = true
+    #expect(reader.canRead(nil, trigger: .shortcut))
+    #expect(reader.accessWarning == nil)
+    #expect(requests == 1)
+}
+
+@Test @MainActor func onlyDeniedPointerReadsCheckTheWindowBehindTheFrontApp() async {
+    _ = NSApplication.shared
+    let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
+    let reader = Reader(checkAccess: { $0 != safari.bundleID })
+    var windowsChecked = 0
+    var opened = 0
+    reader.showPermissions = { opened += 1 }
+    func attempt(_ result: CaptureResult) async {
+        await withCheckedContinuation { done in
+            reader.onStatusChange = { [weak reader] in
+                guard let reader, reader.active == nil else { return }
+                reader.onStatusChange = nil
+                done.resume()
+            }
+            reader.lookup(for: .shortcut, pointedApp: {
+                windowsChecked += 1
+                return safari
+            }) { result }
+        }
+    }
+
+    await attempt(.unavailable)
+    await attempt(.blocked)
+    #expect(windowsChecked == 0)
+    #expect(opened == 0)
+    #expect(reader.feedback == L("empty"))
+    await attempt(.pointAccessDenied)
+    #expect(windowsChecked == 1)
+    #expect(opened == 1)
+    #expect(reader.deniedApp == safari)
+    #expect(reader.feedback == nil)
+    #expect(reader.active == nil)
+}
+
 @Test func movingToAnotherDwellPointDoesNotRestartASelection() {
     var dwell = Dwell()
     let selected = Passage(text: "selected text", isSelection: true)
@@ -74,7 +187,7 @@ import Testing
     changed.save(to: store)
     let reader = Reader(store: store)
     #expect(reader.preferences == changed)
-    reader.lookup(for: .shortcut) { nil }
+    reader.lookup(for: .shortcut) { .unavailable }
     reader.restoreDefaults()
     #expect(reader.active == nil)
     #expect(reader.preferences == Preferences())
@@ -111,7 +224,7 @@ import Testing
     _ = NSApplication.shared
     let reader = Reader()
     for event in [NSEvent.EventType.leftMouseDown, .scrollWheel] {
-        reader.lookup(for: .shortcut) { nil }
+        reader.lookup(for: .shortcut) { .unavailable }
         #expect(reader.active == .shortcut)
         reader.pointerInteraction(event)
         #expect(reader.active == nil)
@@ -125,11 +238,11 @@ import Testing
     let reader = Reader()
     var requestedAccess = false
     reader.showPermissions = { requestedAccess = true }
-    reader.lookup(for: .shortcut) { nil }
+    reader.lookup(for: .shortcut) { .unavailable }
     reader.toggle(at: .zero, local: true)
     #expect(reader.active == nil)
     #expect(reader.feedback == nil)
-    reader.lookup(for: .hover) { nil }
+    reader.lookup(for: .hover) { .unavailable }
     reader.toggle(at: .zero, local: true)
     #expect(reader.active == nil)
     #expect(reader.feedback == L("empty"))

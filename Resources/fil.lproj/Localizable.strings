@@ -50,6 +50,8 @@
 "screen" = "Pagre-record ng screen";
 "screenHelp" = "Opsyonal. Kinikilala ang teksto sa mga larawan at app na hindi nagbibigay ng access sa teksto. Mananatili ang mga larawan sa Mac na ito.";
 "accessSteps" = "I-click ang +, piliin ang parry, at piliin kung saang mga app ito puwedeng magbasa.";
+"appAccess" = "Kailangan ng pahintulot para magbasa mula sa %@.";
+"appAccessSteps" = "I-click ang ⓘ sa tabi ng parry, pagkatapos ay i-click ang + para idagdag ang %@.";
 "enableSteps" = "I-on ang parry at buksan itong muli kung hihilingin.";
 "allowed" = "Pinapayagan";
 "openSettings" = "Buksan ang System Settings";
