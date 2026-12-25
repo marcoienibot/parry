@@ -23,7 +23,9 @@ PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
 python3 scripts/check-voices.py
 ```
 
-GitHub Actions runs the first command on pull requests and pushes to `main`. It needs no model downloads. The second includes helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
+GitHub Actions runs `swift test --no-parallel` on pull requests and pushes to `main`. Running the tests serially reduces contention on the hosted Mac during the 300 ms that capture allows for measuring text. This suite needs no model downloads.
+
+Setting `PARRY_TEST_CONTENTS` adds helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
 The raster test runs Vision on an image drawn in memory and needs no Screen Recording permission. GitHub Actions sets `PARRY_TEST_PROBE_VISION=1` to first run a standalone Vision request on the same fixture. Swift Testing skips only this integration test if that request returns `TextRecognition.CRImageReaderError` code 9, the error observed on the GitHub-hosted `xcode-27` runner. Empty results, other errors and failures in Parry still fail the test. The geometry tests always run.
 

@@ -35,20 +35,21 @@ import Vision
 @Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {
     let document = "🦜 before\ngreen bird\nlast word" as NSString
     let row = document.range(of: "green bird\n")
-    let firstWords = [document.range(of: "green"), document.range(of: "bird")]
+    let firstRequests = ["green bird", "green", "bird"].map { document.range(of: $0) }
     for visible in [nil, NSRange(location: 0, length: 0)] {
         var requests = [NSRange]()
+        var requestsAtLineLookup = [[NSRange]]()
         let passage = try #require(CaptureLayout.pointed(
             at: CGPoint(x: row.location, y: 1), line: row, raw: document.substring(with: row),
             detail: .words, textFrom: document.substring(from:), visible: visible, lineAt: { _ in
-                #expect(visible == nil)
-                #expect(requests.dropFirst() == firstWords[...])
+                requestsAtLineLookup.append(requests)
                 return nil
             }
         ) { range in
             requests.append(range)
             return CGRect(x: range.location, y: 0, width: range.length, height: 15)
         })
+        #expect(requestsAtLineLookup == (visible == nil ? [firstRequests] : []))
         let expected = visible == nil ? ["green", "bird", "last", "word"] : ["green", "bird"]
         #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == expected)
         #expect(requests.count == Set(requests).count)
