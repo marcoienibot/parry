@@ -1,5 +1,16 @@
 # Release checks
 
+## 0.1.2
+
+Tested build 3 on Apple silicon with macOS 27.3.1 and Swift 6.4.4.
+
+- All 77 Swift tests passed with both integration flags enabled. The speech tests exercised offline synthesis and cancellation with both Kokoro models. The screen test recognized text in its own window and verified the highlight's position and behavior.
+- Verified the DMG and its SHA-256 checksum. Mounted the image read-only and checked the app and nested signatures, bundle metadata, speech resources and Applications shortcut. A temporary copy matched the build, launched as 0.1.2, opened Settings and quit normally.
+- In the copy from the DMG, all 49 voices produced non-silent 24 kHz audio in both **Full precision** and **Less memory**. All 53 bundled localizations contained the same 70 nonempty keys.
+- The speech source ZIP and all three archives inside it passed integrity checks. The helper source, build script and speech documentation matched the checkout.
+
+The page tests used a local Accessibility tree. This run did not test reading in a live browser, change the Mac's login items or compare speech quality by ear.
+
 ## 0.1.1
 
 Tested build 2 on Apple silicon with macOS 27.3.1 and Swift 6.4.4.
