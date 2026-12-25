@@ -218,7 +218,8 @@ private func canRunVisionRasterTest() throws -> Bool {
     } catch {
         let failure = error as NSError
         print("Standalone Vision request failed: \(type(of: error)), \(failure.domain) code \(failure.code), \(error)")
-        guard failure.domain == VNErrorDomain, failure.code == VNErrorCode.unknownError.rawValue else { throw error }
+        // GitHub-hosted xcode-27 returned this error on the standalone raster request.
+        guard failure.domain == "TextRecognition.CRImageReaderError", failure.code == 9 else { throw error }
         return false
     }
     let recognizedText = request.results?.contains { $0.topCandidates(1).first?.string.isEmpty == false }
@@ -228,7 +229,8 @@ private func canRunVisionRasterTest() throws -> Bool {
 
 /// Exercise the real Vision model with a 2× raster. No app, file, display or
 /// screen-recording permission is needed by the fixture.
-@Test(.enabled(if: try canRunVisionRasterTest(), "Vision returned unknownError on the standalone CI raster request."))
+@Test(.enabled(if: try canRunVisionRasterTest(),
+               "The standalone Vision request in CI returned TextRecognition.CRImageReaderError code 9."))
 func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     let image = try makeTextRaster()
     let crop = CGRect(x: -800, y: 200, width: 800, height: 112)
