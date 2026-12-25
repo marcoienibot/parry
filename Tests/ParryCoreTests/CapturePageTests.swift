@@ -50,6 +50,9 @@ import Testing
     let otherLink = group(in: body, role: "AXLink")
     paragraph("Docs", in: otherLink, y: 290).frame = CGRect(x: 456, y: 290, width: 80, height: 40)
     paragraph("Next paragraph.", in: body, y: 220).frame = CGRect(x: 350, y: 220, width: 180, height: 40)
+    for (index, run) in ["#swift", "#rust", "@handle", "(details)"].enumerated() {
+        paragraph(run, in: body, y: 175).frame = CGRect(x: 10 + index * 120, y: 175, width: 110, height: 40)
+    }
     // The target follows more entries than the old first-page cap.
     let earlier: [Any] = (0..<2100).map { _ in
         let item = NSAccessibilityElement()
@@ -72,6 +75,8 @@ import Testing
     let nested = group(in: page, role: "AXWebArea")
     nested.frame = CGRect(x: 0, y: 140, width: 540, height: 32)
     let nestedHit = paragraph("Another document.\nBeyond viewport.", in: nested, y: -12)
+    let deep = (0..<105).reduce(page) { parent, _ in group(in: parent, role: kAXGroupRole) }
+    paragraph("Too deep.", in: deep, y: 140)
     let heading = group(in: page, role: "AXHeading")
     paragraph("Two-line", in: heading, y: 115).frame.size.height = 24
     paragraph("heading", in: heading, y: 90).frame.size.height = 24
@@ -117,11 +122,12 @@ import Testing
                 return
             }
             let paragraphs = ["A 🦜 perches.", "More within the section.", "See also Docs", "Next paragraph.",
-                              "Task", "Details here.", "Left", "Right", "Two-line heading", "Summary", "Last word."]
+                              "#swift #rust @handle (details)", "Task", "Details here.", "Left", "Right",
+                              "Two-line heading", "Summary", "Last word."]
             #expect(passage.text == paragraphs.joined(separator: "\n\n"))
             #expect(!passage.isSelection)
             #expect(passage.lines.first?.rect.contains(point) == true)
-            #expect(passage.lines.count == (detail == .none ? 1 : 16))
+            #expect(passage.lines.count == (detail == .none ? 1 : 20))
             if detail == .words {
                 #expect(passage.words.last.map { (passage.text as NSString).substring(with: $0.range) } == "word")
                 let section = (passage.text as NSString).range(of: "section")

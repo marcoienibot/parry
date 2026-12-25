@@ -12,9 +12,8 @@ enum CapturePage {
         kAXListRole, "AXListItem", kAXTableRole, kAXRowRole, kAXCellRole, kAXScrollAreaRole
     ]
 
-    /// Links and styling can split even a single word into several AX runs.
-    /// Keep their original text within a block. For unstructured static text,
-    /// use vertical overlap to distinguish inline runs from separate paragraphs.
+    /// Infer spaces and paragraph breaks from the enclosing roles and gaps
+    /// between runs. Touching runs can be parts of a single styled word.
     private struct Flow {
         var block: AXUIElement?
         var paragraph = false
@@ -42,9 +41,8 @@ enum CapturePage {
                 guard linked || previous.linked, let old, let next,
                       max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
             }
-            if last?.isWhitespace == true || first?.isWhitespace == true || first?.isPunctuation == true {
-                return ""
-            }
+            if last?.isWhitespace == true || first?.isWhitespace == true { return "" }
+            if let first, ".,!?:;…)]}’”»›-‐‑。，！？：；、）］｝」』】》〉،؛؟।".contains(first) { return "" }
             return " "
         }
     }
