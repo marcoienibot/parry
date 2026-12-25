@@ -37,7 +37,7 @@ import Testing
     config.dynamicRange = .sdr
     let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: config)
     let image = try #require(output.sdrImage)
-    let result = CaptureOCR.read(image: image, in: own.frame, at: point)
+    let result = try CaptureOCR.read(image: image, in: own.frame, at: point)
     let passage = try #require(result)
     #expect(passage.text.contains("green parrot"))
     let range = (passage.text as NSString).range(of: "parrot")
