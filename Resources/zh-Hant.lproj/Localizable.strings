@@ -29,6 +29,9 @@
 "provider" = "提供者";
 "system" = "Mac 聲音";
 "siriHelp" = "macOS 不允許第三方 App 使用 Siri 聲音。";
+"voiceLanguage" = "語言";
+"defaultVoice" = "預設";
+"novelty" = "趣味語音";
 "basic" = "基本音質";
 "enhanced" = "增強音質";
 "premium" = "高音質";

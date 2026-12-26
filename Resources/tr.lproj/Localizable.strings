@@ -29,6 +29,9 @@
 "provider" = "Sağlayıcı";
 "system" = "Mac sesleri";
 "siriHelp" = "macOS, üçüncü taraf uygulamaların Siri seslerini kullanmasına izin vermez.";
+"voiceLanguage" = "Dil";
+"defaultVoice" = "Saptanmış";
+"novelty" = "Eğlenceli sesler";
 "basic" = "Temel";
 "enhanced" = "Geliştirilmiş";
 "premium" = "Yüksek Kaliteli";

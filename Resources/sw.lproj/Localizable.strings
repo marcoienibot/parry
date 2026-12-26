@@ -29,6 +29,9 @@
 "provider" = "Mtoa huduma";
 "system" = "Sauti za Mac";
 "siriHelp" = "macOS hairuhusu programu za wahusika wengine kutumia sauti za Siri.";
+"voiceLanguage" = "Lugha";
+"defaultVoice" = "Chaguomsingi";
+"novelty" = "Sauti za kuchekesha";
 "basic" = "Msingi";
 "enhanced" = "Iliyoboreshwa";
 "premium" = "Premium";

@@ -29,6 +29,9 @@
 "provider" = "Poskytovateľ";
 "system" = "Hlasy Macu";
 "siriHelp" = "macOS neumožňuje apkám tretích strán používať hlasy Siri.";
+"voiceLanguage" = "Jazyk";
+"defaultVoice" = "Predvolený";
+"novelty" = "Zábavné hlasy";
 "basic" = "Základný";
 "enhanced" = "Vylepšený";
 "premium" = "Prémiový";

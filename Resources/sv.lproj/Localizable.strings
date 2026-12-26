@@ -29,6 +29,9 @@
 "provider" = "Leverantör";
 "system" = "Mac-röster";
 "siriHelp" = "macOS tillåter inte att appar från tredje part använder Siri-röster.";
+"voiceLanguage" = "Språk";
+"defaultVoice" = "Förvald";
+"novelty" = "Roliga röster";
 "basic" = "Enkel";
 "enhanced" = "Förbättrad";
 "premium" = "Premium";

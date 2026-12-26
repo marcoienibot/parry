@@ -29,6 +29,9 @@
 "provider" = "Furnizor";
 "system" = "Vocile Mac-ului";
 "siriHelp" = "macOS nu permite aplicațiilor terțe să folosească vocile Siri.";
+"voiceLanguage" = "Limbă";
+"defaultVoice" = "Implicită";
+"novelty" = "Voci amuzante";
 "basic" = "De bază";
 "enhanced" = "Îmbunătățită";
 "premium" = "Premium";

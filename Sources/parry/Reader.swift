@@ -144,6 +144,7 @@ struct Dwell {
     @Published private(set) var recording = false
     @Published private(set) var shortcutError: String?
     @Published private(set) var previewRange: NSRange?
+    @Published private(set) var previewVoice: String?
     var onStatusChange: (() -> Void)?
     var showPermissions: (() -> Void)?
     weak var sampleView: SampleText?
@@ -173,8 +174,11 @@ struct Dwell {
     var registeredShortcut: Shortcut? { hotKey.isRegistered ? preferences.shortcut : nil }
 
     var voice: String {
-        let saved = preferences.voices[preferences.providerID]
-        return voices.first(where: { $0.id == saved })?.id ?? voices.first?.id ?? ""
+        get {
+            let saved = preferences.voices[preferences.providerID]
+            return voices.first(where: { $0.id == saved })?.id ?? voices.first?.id ?? ""
+        }
+        set { preferences.voices[preferences.providerID] = newValue }
     }
 
     func start() {
@@ -450,9 +454,13 @@ struct Dwell {
     }
 
     var sample: String {
-        let lang = voices.first(where: { $0.id == voice })?.language ?? "en"
+        let selection = voice
+        return sample(for: voices.first(where: { $0.id == selection })?.language ?? "en")
+    }
+
+    private func sample(for language: String) -> String {
         let available = Bundle.main.localizations
-        let preferred = Bundle.preferredLocalizations(from: available, forPreferences: [lang, "en"]).first ?? "en"
+        let preferred = Bundle.preferredLocalizations(from: available, forPreferences: [language, "en"]).first ?? "en"
         guard let url = Bundle.main.url(forResource: preferred, withExtension: "lproj"),
               let bundle = Bundle(url: url) else { return L("sample") }
         return bundle.localizedString(forKey: "sample", value: L("sample"), table: nil)
@@ -465,23 +473,33 @@ struct Dwell {
         play(passage, trigger: .preview, source: .sample, previewSelection: selection)
     }
 
+    func preview(_ option: SpeechVoice) {
+        if previewVoice == option.id { stop(); return }
+        cancelLookup()
+        play(Passage(text: sample(for: option.language)), trigger: .preview, source: .sample, previewVoice: option.id)
+    }
+
     // Both the shortcut and hover can start in Settings or another app.
     private enum PlaybackSource { case sample, external }
     private var playing: PlaybackSource?
 
-    private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource, previewSelection: NSRange? = nil) {
+    private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource,
+                      previewSelection: NSRange? = nil, previewVoice: String? = nil) {
         generation &+= 1
         pendingHover?.cancel()
         highlight.hide()
         active = trigger
         playing = source
+        self.previewVoice = previewVoice
+        previewRange = nil
         feedback = nil
         onStatusChange?()
         let current = generation
-        speech.speak(passage.text, provider: preferences.provider, voice: voice, speed: preferences.speed,
+        speech.speak(passage.text, provider: preferences.provider, voice: previewVoice ?? voice, speed: preferences.speed,
                      quality: preferences.quality) {
             [weak self] range in
-            guard let self, self.generation == current else { return }
+            // A picker preview can use a different language from the sample on screen.
+            guard let self, self.generation == current, previewVoice == nil else { return }
             if trigger == .preview {
                 self.previewRange = previewRangeInSample(range, selection: previewSelection)
             } else if self.positionValid, let rect = passage.bounds(for: range, scope: self.preferences.scope) {
@@ -492,6 +510,7 @@ struct Dwell {
             self.playing = nil
             self.highlight.hide()
             self.previewRange = nil
+            self.previewVoice = nil
             if !success { self.feedback = L("failed") }
             if self.pendingRead == nil { self.active = nil }
             self.onStatusChange?()
@@ -507,6 +526,7 @@ struct Dwell {
         playing = nil
         highlight.hide()
         previewRange = nil
+        previewVoice = nil
         active = nil
         onStatusChange?()
     }

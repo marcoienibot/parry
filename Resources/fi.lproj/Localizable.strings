@@ -29,6 +29,9 @@
 "provider" = "Tarjoaja";
 "system" = "Macin äänet";
 "siriHelp" = "macOS ei salli muiden valmistajien appien käyttää Siri-ääniä.";
+"voiceLanguage" = "Kieli";
+"defaultVoice" = "Oletus";
+"novelty" = "Hauskat äänet";
 "basic" = "Perus";
 "enhanced" = "Parannettu";
 "premium" = "Korkealaatuinen";

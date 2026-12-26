@@ -19,8 +19,14 @@ import Testing
     #expect(us.voices.first?.name == "Heart")
     #expect(us.name(for: us.voices[0]) == "Heart")
     #expect(us.upgrade(for: us.voices[0]) == nil)
+    let rows = us.sections(matching: "")
+    #expect(rows.count == 1)
+    #expect(rows.first?.id == nil)
+    #expect(rows.first?.voices.prefix(4).map(\.name) == ["Adam", "Alloy", "Aoede", "Bella"])
+    #expect(us.sections(matching: " HEart ").first?.voices == [us.voices[0]])
     let italian = try #require(groups.first { $0.id == "it" })
     #expect(italian.voices.map(\.name) == ["Sara", "Nicola"])
+    #expect(italian.sections(matching: "").first?.voices.map(\.name) == ["Nicola", "Sara"])
 }
 
 @Test func voiceGroupsSortByDisplayLanguageAndDistinguishDuplicateNames() throws {
@@ -43,7 +49,7 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     SpeechVoice(id: id, name: name, language: language, phonemizer: "", quality: quality, isNovelty: novelty)
 }
 
-@Test func macVoiceMenuRanksAndLabelsTiersAndNumbersOnlyIdenticalVariants() throws {
+@Test func macVoiceSectionsLabelTiersOnceAndNumberOnlyIdenticalVariants() throws {
     let basic = macVoice("compact", .default)
     let duplicate = macVoice("super-compact", .default)
     let novelty = macVoice("novelty", .default, name: "Bells", novelty: true)
@@ -52,13 +58,67 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     let voices = [basic, novelty, enhanced, duplicate, premium]
     let locale = Locale(identifier: "en")
     let group = try #require(VoiceGroup.grouped(voices, locale: locale).first)
-    #expect(group.voices == [premium, enhanced, basic, duplicate, novelty])
+    let sections = group.sections(matching: "")
+    #expect(sections.map(\.id) == ["premium", "enhanced", "basic", "novelty"])
+    #expect(sections.map(\.voices) == [[premium], [enhanced], [basic, duplicate], [novelty]])
+    #expect(group.rowName(for: premium) == "Alex")
+    #expect(group.rowName(for: basic) == "Alex (\(1.formatted()))")
     #expect(group.name(for: premium) == "Alex · " + L("premium"))
     #expect(group.name(for: enhanced, includeRegion: true) == "Alex · " + group.title + " · " + L("enhanced"))
     #expect(group.name(for: basic).hasSuffix(L("basic")))
     #expect(group.name(for: basic) != group.name(for: duplicate))
+    #expect(group.name(for: novelty) == "Bells · " + L("novelty"))
+    #expect(group.name(for: novelty, includeRegion: true) == "Bells · " + group.title + " · " + L("novelty"))
+    #expect(group.sections(matching: L("novelty")).map(\.voices) == [[novelty]])
+    #expect(group.sections(matching: L("basic")).map(\.voices) == [[basic, duplicate]])
     let reordered = try #require(VoiceGroup.grouped(voices.reversed(), locale: locale).first)
     #expect(reordered.name(for: basic) == group.name(for: basic))
+    #expect(reordered.sections(matching: "").map(\.voices) == sections.map(\.voices))
+    #expect(group.sections(matching: "Alex (\(2.formatted()))").first?.voices == [duplicate])
+}
+
+@Test func voiceSearchSubmissionIgnoresBlankQueries() throws {
+    let bella = try #require(SpeechVoice.kokoro.first { $0.name == "Bella" })
+    let group = try #require(VoiceGroup.grouped([bella], locale: .current).first)
+    for query in ["", "  \t\n "] {
+        let sections = group.sections(matching: query)
+        #expect(!sections.isEmpty)
+        #expect(VoiceGroup.submittedVoice(for: query, in: sections) == nil)
+    }
+    let query = " bella "
+    #expect(VoiceGroup.submittedVoice(for: query, in: group.sections(matching: query))?.name == "Bella")
+}
+
+@Test func voiceSearchMatchesTierWordPrefixesAndSubmitsOnlyUniqueResults() throws {
+    let premium = macVoice("p", .premium, name: "Ava")
+    let enhanced = macVoice("e", .enhanced, name: "Ava")
+    let fred = macVoice("f", .default, name: "Fred")
+    let reed = macVoice("r", .default, name: "Reed")
+    let group = try #require(VoiceGroup.grouped([premium, enhanced, fred, reed], locale: .current).first)
+    for query in ["Re", "Ed"] {
+        let matches = group.sections(matching: query)
+        #expect(matches.map(\.voices) == [[fred, reed]])
+        #expect(VoiceGroup.submittedVoice(for: query, in: matches) == nil)
+    }
+    #expect(VoiceGroup.submittedVoice(for: "Ava", in: group.sections(matching: "Ava")) == nil)
+    let thai = try translationTable("th")
+    let matches = group.sections(matching: "ava ENH") { thai[$0] ?? $0 }
+    #expect(VoiceGroup.submittedVoice(for: "ava ENH", in: matches) == enhanced)
+    let french = try translationTable("fr")
+    #expect(group.sections(matching: "qualite", localize: { french[$0] ?? $0 }).map(\.voices) == [[premium]])
+}
+
+@Test func voiceSearchMatchesNamesAndTiersAndOmitsEmptySections() throws {
+    let samantha = macVoice("s", .default, name: "Samantha")
+    let monica = macVoice("m", .default, name: "Mónica")
+    let downloaded = macVoice("e", .enhanced, name: "Mónica (Enhanced)")
+    let group = try #require(VoiceGroup.grouped([samantha, downloaded, monica], locale: .current).first)
+    #expect(group.sections(matching: "  MONICA ").map(\.voices) == [[downloaded], [monica]])
+    #expect(group.sections(matching: "mon " + L("enhanced")).map(\.voices) == [[downloaded]])
+    #expect(group.sections(matching: "missing").isEmpty)
+    let basic = try #require(VoiceGroup.grouped([samantha, monica], locale: .current).first)
+    #expect(basic.sections(matching: "").map(\.id) == ["basic"])
+    #expect(basic.sections(matching: "").first?.voices == [monica, samantha])
 }
 
 @Test func macVoiceNamesRemoveOnlyTheReportedQualitySuffix() {

@@ -29,6 +29,9 @@
 "provider" = "પ્રદાતા";
 "system" = "Macના અવાજો";
 "siriHelp" = "macOS તૃતીય પક્ષની ઍપને Siriના અવાજોનો ઉપયોગ કરવા દેતું નથી.";
+"voiceLanguage" = "ભાષા";
+"defaultVoice" = "ડિફૉલ્ટ";
+"novelty" = "મજેદાર અવાજો";
 "basic" = "મૂળભૂત";
 "enhanced" = "ઉન્નત";
 "premium" = "પ્રીમિયમ";

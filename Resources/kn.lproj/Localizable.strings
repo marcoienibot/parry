@@ -29,6 +29,9 @@
 "provider" = "ಪೂರೈಕೆದಾರ";
 "system" = "Mac ಧ್ವನಿಗಳು";
 "siriHelp" = "macOS ಮೂರನೇ ವ್ಯಕ್ತಿಯ ಆ್ಯಪ್‌ಗಳಿಗೆ Siri ಧ್ವನಿಗಳನ್ನು ಬಳಸಲು ಅನುಮತಿಸುವುದಿಲ್ಲ.";
+"voiceLanguage" = "ಭಾಷೆ";
+"defaultVoice" = "ಡೀಫಾಲ್ಟ್";
+"novelty" = "ತಮಾಷೆಯ ಧ್ವನಿಗಳು";
 "basic" = "ಮೂಲ";
 "enhanced" = "ಸುಧಾರಿತ";
 "premium" = "ಪ್ರೀಮಿಯಂ";

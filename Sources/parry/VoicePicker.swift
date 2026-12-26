@@ -2,8 +2,13 @@ import AVFoundation
 import ParryCore
 import SwiftUI
 
+// Use the property wrapper. The Command Line Tools don't ship the SwiftUI @State macro.
+private typealias ViewState<Value> = State<Value>
+
 extension SpeechVoice {
-    fileprivate var qualityKey: String? {
+    fileprivate var sectionKey: String? { isNovelty ? "novelty" : qualityKey }
+
+    private var qualityKey: String? {
         guard let quality else { return nil }
         switch quality {
         case .premium: return "premium"
@@ -40,17 +45,47 @@ struct VoiceGroup: Identifiable {
 
     static func grouped(_ voices: [SpeechVoice], locale: Locale) -> [Self] {
         Dictionary(grouping: voices, by: \.language).map { language, voices in
-            // Sort only the menu. The provider's first voice remains the default.
-            let sorted = voices.sorted {
-                if $0.isNovelty != $1.isNovelty { return !$0.isNovelty }
-                return ($0.quality?.rawValue ?? 0) > ($1.quality?.rawValue ?? 0)
-            }
-            return Self(id: language, title: locale.localizedString(forIdentifier: language) ?? language, voices: sorted)
+            Self(id: language, title: locale.localizedString(forIdentifier: language) ?? language, voices: voices)
         }.sorted { $0.title.compare($1.title, locale: locale) == .orderedAscending }
     }
 
+    struct Section: Identifiable {
+        let id: String?
+        let voices: [SpeechVoice]
+    }
+
+    // Keep provider order for defaults and upgrade suggestions. Only sort the visible rows.
+    func sections(matching query: String, localize: (String) -> String = L) -> [Section] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        let tiers = Dictionary(grouping: voices, by: \.sectionKey)
+        return [nil, "premium", "enhanced", "basic", "novelty"].compactMap { key in
+            guard let options = tiers[key] else { return nil }
+            // "Re" can match Reed or Fred, but shouldn't include every Premium voice.
+            let title = key.map(localize) ?? ""
+            let tierWords = title.split { $0.isWhitespace || $0.isPunctuation }
+            let nameWords = words.filter { word in
+                let term = word.trimmingCharacters(in: .punctuationCharacters)
+                return !tierWords.contains { $0.localizedStandardRange(of: term)?.lowerBound == $0.startIndex }
+            }
+            let matches = options.filter { voice in
+                nameWords.allSatisfy { rowName(for: voice).localizedStandardContains($0) }
+            }
+            guard !matches.isEmpty else { return nil }
+            return Section(id: key, voices: matches.sorted {
+                let comparison = $0.baseName().localizedStandardCompare($1.baseName())
+                return comparison == .orderedSame ? $0.id < $1.id : comparison == .orderedAscending
+            })
+        }
+    }
+
+    static func submittedVoice(for query: String, in sections: [Section]) -> SpeechVoice? {
+        guard !query.allSatisfy(\.isWhitespace), sections.count == 1, sections.first?.voices.count == 1 else { return nil }
+        return sections.first?.voices.first
+    }
+
     func upgrade(for voice: SpeechVoice) -> SpeechVoice? {
-        guard voice.language == id, let current = voice.quality, let best = voices.first, !best.isNovelty,
+        let best = voices.filter { !$0.isNovelty }.max { ($0.quality?.rawValue ?? 0) < ($1.quality?.rawValue ?? 0) }
+        guard voice.language == id, let current = voice.quality, let best,
               let quality = best.quality, quality.rawValue > current.rawValue else { return nil }
         let name = voice.baseName()
         return voices.first { !$0.isNovelty && $0.quality == quality && $0.baseName() == name } ?? best
@@ -58,14 +93,19 @@ struct VoiceGroup: Identifiable {
 
     // macOS can supply multiple variants with the same name and language.
     // Number them by ID so changing the Mac's preferred voice won't renumber them.
-    func name(for voice: SpeechVoice, includeRegion: Bool = false) -> String {
+    func rowName(for voice: SpeechVoice) -> String {
         var name = voice.baseName()
-        let variants = voices.filter { $0.quality == voice.quality && $0.baseName() == name }.map(\.id).sorted()
+        let variants = voices.filter { $0.sectionKey == voice.sectionKey && $0.baseName() == name }.map(\.id).sorted()
         if variants.count > 1, let index = variants.firstIndex(of: voice.id) {
             name += " (\((index + 1).formatted()))"
         }
+        return name
+    }
+
+    func name(for voice: SpeechVoice, includeRegion: Bool = false) -> String {
+        var name = rowName(for: voice)
         if includeRegion { name += " · " + title }
-        if let key = voice.qualityKey { name += " · " + L(key) }
+        if let key = voice.sectionKey { name += " · " + L(key) }
         return name
     }
 }
@@ -73,18 +113,18 @@ struct VoiceGroup: Identifiable {
 struct VoicePicker: View {
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?TextToSpeech")!
 
-    let provider: SpeechProvider
-    let voices: [SpeechVoice]
-    @Binding var selection: String
+    @ObservedObject var reader: Reader
+    @ViewState private var choosing = false
 
     var body: some View {
         let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
-        let groups = VoiceGroup.grouped(voices, locale: locale)
-        let voice = voices.first(where: { $0.id == selection })
+        let groups = VoiceGroup.grouped(reader.voices, locale: locale)
+        let selection = reader.voice
+        let voice = reader.voices.first(where: { $0.id == selection })
         let current = groups.first(where: { $0.id == voice?.language })
+        let showSiriHelp = reader.preferences.provider == .system
         if let voice, let current {
             let value = current.name(for: voice, includeRegion: true)
-            let showSiriHelp = provider == .system
             HStack {
                 Text(L("voice")).accessibilityHidden(true)
                 if showSiriHelp {
@@ -94,26 +134,19 @@ struct VoicePicker: View {
                         .accessibilityHidden(true)
                 }
                 Spacer()
-                Menu {
-                    ForEach(groups) { group in
-                        Menu(group.title) {
-                            ForEach(group.voices) { option in
-                                Toggle(group.name(for: option), isOn: Binding(
-                                    get: { selection == option.id },
-                                    set: { _ in selection = option.id }
-                                ))
-                            }
-                        }
-                    }
-                } label: {
+                Button { choosing = true } label: {
                     Text(value).lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                }
+                .popover(isPresented: $choosing) {
+                    VoicePopover(reader: reader, groups: groups, current: current)
                 }
                 .accessibilityLabel(L("voice"))
                 .accessibilityValue(value)
                 .accessibilityHint(L("siriHelp"), isEnabled: showSiriHelp)
             }.accessibilityElement(children: .contain)
         }
-        if provider == .system {
+        if showSiriHelp {
             guidance(for: voice, in: current)
         }
     }
@@ -131,7 +164,7 @@ struct VoicePicker: View {
                     if !hasPremium { steps }
                     if let group, let upgrade {
                         let useVoice = Button(String(format: L("useVoice"), group.name(for: upgrade))) {
-                            selection = upgrade.id
+                            reader.voice = upgrade.id
                         }
                         if hasPremium {
                             useVoice.buttonStyle(.borderedProminent)
@@ -164,5 +197,94 @@ struct VoicePicker: View {
         Button(L("openSettings")) { NSWorkspace.shared.open(Self.settingsURL) }
             .buttonStyle(.borderedProminent)
             .accessibilityHint(L("voiceSteps"))
+    }
+}
+
+private struct VoicePopover: View {
+    @ObservedObject var reader: Reader
+    let groups: [VoiceGroup]
+    let current: VoiceGroup
+    @Environment(\.dismiss) private var dismiss
+    @ViewState private var language: String?
+    @ViewState private var query = ""
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        let group = groups.first { $0.id == language } ?? current
+        let sections = group.sections(matching: query)
+        VStack(spacing: 0) {
+            HStack {
+                SearchField(query: $query, focus: $searching)
+                    .onSubmit {
+                        if let match = VoiceGroup.submittedVoice(for: query, in: sections) { select(match) }
+                    }
+                Picker(L("voiceLanguage"), selection: Binding(get: { group.id }, set: { language = $0 })) {
+                    ForEach(groups) { Text($0.title).tag($0.id) }
+                }
+                .labelsHidden().pickerStyle(.menu).frame(maxWidth: 200)
+            }
+            .padding(12)
+            Divider()
+            List {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.voices) { option in
+                            row(option, group: group)
+                        }
+                    } header: {
+                        if let key = section.id { Text(L(key)) }
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .overlay {
+                if sections.isEmpty { Text(L("noResults")).foregroundStyle(.secondary) }
+            }
+        }
+        .frame(width: 400, height: 380)
+        .onAppear { searching = true }
+        .onChange(of: group.id) { query = ""; stopPreview() }
+        .onChange(of: query) { stopPreview() }
+        .onExitCommand { dismiss() }
+        .onDisappear { stopPreview() }
+    }
+
+    private func row(_ voice: SpeechVoice, group: VoiceGroup) -> some View {
+        let selected = voice.id == reader.voice
+        let playing = voice.id == reader.previewVoice
+        let isDefault = reader.preferences.provider == .kokoro && voice.id == reader.voices.first?.id
+        let name = group.name(for: voice) + (isDefault ? " · " + L("defaultVoice") : "")
+        return HStack {
+            Button { select(voice) } label: {
+                HStack {
+                    Image(systemName: "checkmark").foregroundStyle(.tint).opacity(selected ? 1 : 0)
+                    Text(group.rowName(for: voice))
+                    Spacer()
+                    if isDefault {
+                        Text(L("defaultVoice")).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(minHeight: 28).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            Button { reader.preview(voice) } label: {
+                Image(systemName: playing ? "stop.fill" : "play.fill").frame(width: 26, height: 26)
+            }
+            .buttonStyle(.borderless)
+            .help(L(playing ? "stop" : "preview"))
+            .accessibilityLabel(L(playing ? "stop" : "preview") + " " + name)
+        }
+    }
+
+    private func select(_ voice: SpeechVoice) {
+        reader.voice = voice.id
+        dismiss()
+    }
+
+    private func stopPreview() {
+        if reader.previewVoice != nil { reader.stop() }
     }
 }

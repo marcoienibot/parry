@@ -29,6 +29,9 @@
 "provider" = "Leverandør";
 "system" = "Mac-stemmer";
 "siriHelp" = "macOS lar ikke tredjepartsapper bruke Siri-stemmer.";
+"voiceLanguage" = "Språk";
+"defaultVoice" = "Standard";
+"novelty" = "Morsomme stemmer";
 "basic" = "Enkel";
 "enhanced" = "Forbedret";
 "premium" = "Premium";

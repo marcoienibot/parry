@@ -32,7 +32,7 @@ enum Page: String, CaseIterable {
              "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
         case .voice:
             ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri",
-             "basic", "enhanced", "premium", "downloadVoices"]
+             "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
@@ -62,6 +62,24 @@ enum Page: String, CaseIterable {
     }
 }
 
+struct SearchField: View {
+    @Binding var query: String
+    let focus: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(L("search"), text: $query).textFieldStyle(.plain).focused(focus)
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("reset"))
+            }
+        }
+        .padding(.horizontal, 9).frame(height: 29)
+        .background(.quaternary.opacity(0.65), in: Capsule())
+    }
+}
+
 struct Settings: View {
     @ObservedObject var reader: Reader
     @ObservedObject var navigation: Navigation
@@ -71,22 +89,11 @@ struct Settings: View {
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             VStack(spacing: 8) {
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField(L("search"), text: $navigation.query)
-                        .textFieldStyle(.plain)
-                        .focused($searching)
-                        .onSubmit {
-                            if !navigation.query.isEmpty, let page = navigation.results.first { navigation.page = page }
-                        }
-                    if !navigation.query.isEmpty {
-                        Button { navigation.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("reset"))
+                SearchField(query: $navigation.query, focus: $searching)
+                    .onSubmit {
+                        if !navigation.query.isEmpty, let page = navigation.results.first { navigation.page = page }
                     }
-                }
-                .padding(.horizontal, 9).frame(height: 29)
-                .background(.quaternary.opacity(0.65), in: Capsule())
-                .padding(.horizontal, 12)
+                    .padding(.horizontal, 12)
                 List(selection: $navigation.page) {
                     ForEach(navigation.results, id: \.self) { page in
                         Label {
@@ -222,9 +229,7 @@ struct Settings: View {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
             }
-            VoicePicker(provider: reader.preferences.provider, voices: reader.voices,
-                        selection: Binding(get: { reader.voice },
-                                           set: { reader.preferences.voices[reader.preferences.providerID] = $0 }))
+            VoicePicker(reader: reader)
             if reader.preferences.provider == .kokoro {
                 Picker(L("quality"), selection: $reader.preferences.quality) {
                     Text(L("fullPrecision")).tag(KokoroQuality.full)

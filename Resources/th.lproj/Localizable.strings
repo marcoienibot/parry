@@ -29,6 +29,9 @@
 "provider" = "ผู้ให้บริการ";
 "system" = "เสียงของ Mac";
 "siriHelp" = "macOS ไม่อนุญาตให้แอปของบริษัทอื่นใช้เสียง Siri";
+"voiceLanguage" = "ภาษา";
+"defaultVoice" = "ค่าเริ่มต้น";
+"novelty" = "เสียงสนุก ๆ";
 "basic" = "พื้นฐาน";
 "enhanced" = "คุณภาพสูง (Enhanced)";
 "premium" = "คุณภาพสูง (Premium)";

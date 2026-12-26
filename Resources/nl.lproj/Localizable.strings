@@ -29,6 +29,9 @@
 "provider" = "Aanbieder";
 "system" = "Mac-stemmen";
 "siriHelp" = "macOS staat niet toe dat apps van derden Siri-stemmen gebruiken.";
+"voiceLanguage" = "Taal";
+"defaultVoice" = "Standaard";
+"novelty" = "Grappige stemmen";
 "basic" = "Basis";
 "enhanced" = "Verbeterd";
 "premium" = "Premium";
