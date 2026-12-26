@@ -54,9 +54,13 @@ struct VoiceGroup: Identifiable {
         let voices: [SpeechVoice]
     }
 
+    private static func searchTerms(_ query: String) -> [Substring] {
+        query.split(whereSeparator: \.isWhitespace).filter { !["·", "-", "–", "—"].contains($0) }
+    }
+
     // Keep provider order for defaults and upgrade suggestions. Only sort the visible rows.
     func sections(matching query: String, localize: (String) -> String = L) -> [Section] {
-        let words = query.split(whereSeparator: \.isWhitespace)
+        let words = Self.searchTerms(query)
         let tiers = Dictionary(grouping: voices, by: \.sectionKey)
         return [nil, "premium", "enhanced", "basic", "novelty"].compactMap { key in
             guard let options = tiers[key] else { return nil }
@@ -78,8 +82,11 @@ struct VoiceGroup: Identifiable {
         }
     }
 
-    static func submittedVoice(for query: String, in sections: [Section]) -> SpeechVoice? {
-        guard !query.allSatisfy(\.isWhitespace), sections.count == 1, sections.first?.voices.count == 1 else { return nil }
+    static func submittedVoice(for query: String, in sections: [Section], highlightedID: String? = nil) -> SpeechVoice? {
+        if let highlightedID {
+            return sections.lazy.flatMap(\.voices).first { $0.id == highlightedID }
+        }
+        guard !searchTerms(query).isEmpty, sections.count == 1, sections.first?.voices.count == 1 else { return nil }
         return sections.first?.voices.first
     }
 
@@ -207,7 +214,9 @@ private struct VoicePopover: View {
     @Environment(\.dismiss) private var dismiss
     @ViewState private var language: String?
     @ViewState private var query = ""
+    @ViewState private var highlightedID: String?
     @FocusState private var searching: Bool
+    @FocusState private var browsing: Bool
 
     var body: some View {
         let group = groups.first { $0.id == language } ?? current
@@ -215,6 +224,13 @@ private struct VoicePopover: View {
         VStack(spacing: 0) {
             HStack {
                 SearchField(query: $query, focus: $searching)
+                    .onKeyPress(.downArrow) {
+                        // Input methods use Down to choose a candidate.
+                        let composing = (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true
+                        guard !composing, !sections.isEmpty else { return .ignored }
+                        browsing = true
+                        return .handled
+                    }
                     .onSubmit {
                         if let match = VoiceGroup.submittedVoice(for: query, in: sections) { select(match) }
                     }
@@ -225,16 +241,32 @@ private struct VoicePopover: View {
             }
             .padding(12)
             Divider()
-            List {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.voices) { option in
-                            row(option, group: group)
+            ScrollViewReader { list in
+                List(selection: $highlightedID) {
+                    ForEach(sections) { section in
+                        Section {
+                            ForEach(section.voices) { option in
+                                row(option, group: group).tag(option.id)
+                            }
+                        } header: {
+                            if let key = section.id { Text(L(key)) }
                         }
-                    } header: {
-                        if let key = section.id { Text(L(key)) }
                     }
                 }
+                .focused($browsing)
+                .onChange(of: browsing) {
+                    let options = sections.flatMap(\.voices)
+                    let current = query.isEmpty ? options.first { $0.id == reader.voice } : nil
+                    highlightedID = browsing ? (current ?? options.first)?.id : nil
+                    if let highlightedID { list.scrollTo(highlightedID) }
+                }
+                .onChange(of: reader.voices) { highlightedID = reader.availableVoice(highlightedID) }
+            }
+            .onKeyPress(keys: [.return, .space], phases: .down) { press in
+                guard let voice = VoiceGroup.submittedVoice(for: query, in: sections, highlightedID: highlightedID)
+                    else { return .ignored }
+                if press.key == .space { reader.preview(voice) } else { select(voice) }
+                return .handled
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -258,7 +290,7 @@ private struct VoicePopover: View {
         return HStack {
             Button { select(voice) } label: {
                 HStack {
-                    Image(systemName: "checkmark").foregroundStyle(.tint).opacity(selected ? 1 : 0)
+                    Image(systemName: "checkmark").opacity(selected ? 1 : 0)
                     Text(group.rowName(for: voice))
                     Spacer()
                     if isDefault {

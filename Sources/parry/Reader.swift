@@ -188,7 +188,7 @@ struct Dwell {
     }
 
     /// macOS can replace a Basic voice after its first use, which only changes the size in its ID.
-    private func availableVoice(_ id: String?) -> String? {
+    func availableVoice(_ id: String?) -> String? {
         func key(_ id: String) -> String { id.replacingOccurrences(of: ".super-compact.", with: ".compact.") }
         guard let id else { return nil }
         return (voices.first { $0.id == id } ?? voices.first { key($0.id) == key(id) })?.id
