@@ -30,9 +30,13 @@ struct SpeechPhrase {
 /// Split on demand, so a long Select All doesn't block the main thread or
 /// allocate an array of every phrase. Indices always advance by a whole character.
 struct SpeechPhrases: Sequence, IteratorProtocol {
+    private static let delimiters = CharacterSet(charactersIn: "\"'“”‘’«»()[]")
     private var remaining: Substring
     private var offset = 0
-    private var budget = 36
+    // Keep ordinary sentences intact. Only use the shorter, adaptive word
+    // target when a long run has no sentence or clause break.
+    private let sentenceLimit = 120
+    private var wordTarget = 80
 
     init(_ text: String = "") { remaining = text[...] }
 
@@ -50,9 +54,9 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             while let last = piece.last, isSpace(last) { piece.removeLast() }
             let text = String(piece)
             if text.rangeOfCharacter(from: .alphanumerics) != nil {
-                // Inference for the next phrase overlaps this one's playback. Avoid
-                // following a short phrase with a disproportionately expensive one.
-                budget = Swift.min(40, Swift.max(24, text.reduce(0) { $0 + cost($1) } + 6))
+                // Shorter playback leaves less time to prepare the next phrase.
+                let length = text.reduce(0) { $0 + measure($1).weight }
+                wordTarget = Swift.min(96, Swift.max(48, length + 24))
                 return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count))
             }
         }
@@ -64,44 +68,64 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     }
 
     // Digits and Han characters can expand to several phonemes each.
-    private func cost(_ character: Character) -> Int {
-        character.isNumber || character.unicodeScalars.first?.properties.isIdeographic == true ? 3 : 1
+    private func measure(_ character: Character) -> (weight: Int, isIdeographic: Bool) {
+        let isIdeographic = character.unicodeScalars.first?.properties.isIdeographic == true
+        let weight = character.isNumber || isIdeographic ? 3 : 1
+        return (Swift.max(weight, character.unicodeScalars.count), isIdeographic)
+    }
+
+    private func sentenceToken(endingAt end: String.Index) -> String? {
+        let token = remaining[..<end].split(whereSeparator: isSpace).last?
+            .trimmingCharacters(in: Self.delimiters).lowercased() ?? ""
+        guard let mark = token.last, ".!?".contains(mark) else { return nil }
+        return token
     }
 
     private func boundary() -> String.Index {
         var end = remaining.startIndex
+        var sentence: String.Index?
         var clause: String.Index?
         var word: String.Index?
         var length = 0
+        var tokenLength = 0
         var lineBreak = false
         var afterTitle = false
         while end < remaining.endIndex {
             let current = remaining[end]
             end = remaining.index(after: end)
-            length += cost(current)
+            let (weight, isIdeographic) = measure(current)
+            length += weight
             if isSpace(current) {
                 if current.isNewline && lineBreak { return end }
                 lineBreak = lineBreak || current.isNewline
-                if !afterTitle && (word == nil || length <= budget) { word = end }
+                tokenLength = 0
+                if !afterTitle && (word == nil || length <= wordTarget) { word = end }
             } else {
                 lineBreak = false
                 afterTitle = false
+                // Mandarin uses no spaces between words. Bound it by sentence length.
+                tokenLength = isIdeographic ? 0 : tokenLength + weight
                 if "。！？।".contains(current) { return end }
                 let atSpace = end == remaining.endIndex || isSpace(remaining[end])
-                if atSpace && ".!?".contains(current) {
-                    let token = remaining[..<end].split(whereSeparator: isSpace).last?.lowercased() ?? ""
-                    afterTitle = ["dr.", "mr.", "mrs.", "ms.", "prof.", "e.g.", "i.e."].contains(token)
-                    if !afterTitle && (length >= 10 || end == remaining.endIndex || remaining[end].isNewline) { return end }
+                if atSpace, current.isPunctuation, let token = sentenceToken(endingAt: end) {
+                    afterTitle = ["dr.", "mr.", "mrs.", "ms.", "prof.", "st.", "e.g.", "i.e."].contains(token)
+                    if !afterTitle {
+                        if end == remaining.endIndex { return end }
+                        if ".!?".contains(current) && (length >= 10 || remaining[end].isNewline) { return end }
+                        // Keep short openings and quoted dialogue together when they fit.
+                        // A lowercase continuation can be a dialogue tag or follow an initialism.
+                        let next = remaining[end...].prefix(8).first { !isSpace($0) }
+                        let initials = token.wholeMatch(of: #/(?:\p{L}\.)+/#) != nil
+                        if next?.isLowercase == false && !initials { sentence = end }
+                    }
                 }
-                if length >= budget / 3 && ("，；—".contains(current) || (atSpace && ",;:".contains(current))) {
+                if "，；—".contains(current) || (atSpace && ",;:".contains(current)) {
                     clause = end
                 }
             }
-            // Look a few characters past the target for a natural ending.
-            if length >= budget + 8 && end != remaining.endIndex {
-                if let pause = clause ?? word { return pause }
-                // Allow a long token to finish, but bound unbroken input.
-                if length >= 52 { return end }
+            // Keep the tighter bound on unbroken input, including long numbers.
+            if (length >= sentenceLimit || tokenLength >= 52) && end != remaining.endIndex {
+                return sentence ?? clause ?? word ?? end
             }
         }
         return end
