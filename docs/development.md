@@ -47,10 +47,18 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
+### Opening Settings
+
+1. With Settings closed and TextEdit in front, click **Settings…** in the parrot menu. Type `voice` immediately. Check that Search filters the sidebar and TextEdit receives no text. Press ⌘W and check that typing returns to TextEdit.
+2. Reopen **Settings…** using the arrow keys and Return. Check that Voice opens with Search focused. Press Return with Search empty and confirm Voice stays selected. Check that ⌘W returns focus to TextEdit.
+3. Open Voice, select text in the sample, switch to another Space and choose **Settings…** again. The same window should come forward on that Space with Voice selected. Check that ⌘C still copies the sample selection and ⌘F focuses Search.
+4. With a search that hides the destination, choose the menu’s Accessibility warning. Check that Settings comes forward with Search cleared and **Permissions** selected. Repeat with the **Shortcut unavailable** warning (start parry while another app holds its shortcut) and check for **General**.
+5. Close Settings and open the running app again from Finder. Check that Settings reopens on the last page. With permissions granted and the shortcut available, check that launching at login leaves the foreground app alone.
+
 ### Per-app access on macOS 27.3 or later
 
 1. Use **Choose Apps** to allow only TextEdit. Confirm that parry reads selected text in TextEdit.
-2. With Safari in front, try the shortcut and **Read now** separately. Both should open **Permissions**, name Safari and show **Open System Settings** without an **Allowed** badge for Accessibility.
+2. With Safari in front, try the shortcut and **Read now** separately. Both should bring **Permissions** to the front, name Safari and show **Open System Settings** without an **Allowed** badge for Accessibility.
 3. Try **Read on hover** in Safari. Confirm that Safari keeps focus and the warning in the parrot menu opens **Permissions**.
 4. With TextEdit in front and no text selected, point to text in a visible Safari window and press the shortcut. Check that the warning names Safari. Select text in TextEdit and repeat. The selection should take priority.
 5. Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click ⓘ next to parry, add Safari with **+**, choose **Ask First** and click **Done**. Try reading in Safari again. If parry shows the warning, click **Open System Settings** to request access. Accept the temporary permission prompt when it appears.

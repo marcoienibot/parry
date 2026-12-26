@@ -123,9 +123,9 @@ struct MenuStatus {
     }
     @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }
-    @objc private func showShortcutSettings() { openSettings(.general) }
-    @objc private func showPermissions() { openSettings(.permissions) }
-    @objc private func showSettings() { openSettings(navigation.page) }
+    @objc private func showShortcutSettings() { openSettings(.general, userInitiated: true) }
+    @objc private func showPermissions() { openSettings(.permissions, userInitiated: true) }
+    @objc private func showSettings() { openSettings(navigation.page, userInitiated: true) }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func findSettings() {
         NotificationCenter.default.post(name: .findSettings, object: self)
@@ -136,16 +136,20 @@ struct MenuStatus {
         return false
     }
 
-    private func openSettings(_ page: Page) {
-        if !NSApp.isActive { previousApp = NSWorkspace.shared.frontmostApplication }
+    private func openSettings(_ page: Page, userInitiated: Bool = false) {
+        if let app = NSWorkspace.shared.frontmostApplication, app != .current { previousApp = app }
+        // Waiting until the window is ready can leave the keyboard with the previous app.
+        if userInitiated { NSApp.activate(ignoringOtherApps: true) }
         reader.refreshPermissions()
         navigation.query = ""
         navigation.page = page
-        if settings == nil {
+        let opening = settings == nil
+        if opening {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 510),
                                   styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: true)
             window.isReleasedWhenClosed = false
+            window.collectionBehavior.insert(.moveToActiveSpace)
             window.delegate = self
             let host = NSHostingController(rootView: Settings(reader: reader, navigation: navigation))
             host.sceneBridgingOptions = [.title, .toolbars]
@@ -155,8 +159,11 @@ struct MenuStatus {
             window.setFrameAutosaveName("parrySettings")
             settings = window
         }
-        NSApp.activate()
         settings?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        // Show the chosen window even if macOS declined activation.
+        if userInitiated { settings?.orderFrontRegardless() }
+        if opening { findSettings() }
     }
 
     func windowDidBecomeKey(_ notification: Notification) { reader.refreshPermissions() }
