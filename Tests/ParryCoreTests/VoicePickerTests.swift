@@ -184,3 +184,37 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     let multiple = try group([enhanced, premium, matching])
     #expect(multiple.upgrade(for: basic) == matching)
 }
+
+@Test @MainActor func macVoiceSurvivesCompactIdentifierChangesAndRelaunch() throws {
+    let store = TestDefaults()
+    let fallback = macVoice("other", .default)
+    let original = macVoice("com.apple.voice.super-compact.nl-NL.Xander", .default, name: "Xander", language: "nl-NL")
+    let replacement = macVoice("com.apple.voice.compact.nl-NL.Xander", .default, name: "Xander", language: "nl-NL")
+    let reader = Reader(store: store, checkAccess: { _ in true })
+    reader.preferences.provider = .system
+    reader.voice = original.id
+    reader.refreshVoices([fallback, replacement, original])
+    #expect(reader.voice == original.id)
+    reader.refreshVoices([fallback, replacement])
+    #expect(reader.voice == replacement.id)
+
+    let reopened = Reader(store: store, checkAccess: { _ in true })
+    reopened.refreshVoices([fallback, replacement])
+    #expect(reopened.voice == replacement.id)
+    reopened.voice = replacement.id
+    reopened.refreshVoices([fallback, original])
+    #expect(reopened.voice == original.id)
+    reopened.refreshVoices([fallback, macVoice("com.apple.voice.super-compact.nl-BE.Xander", .default),
+                            macVoice("com.apple.voice.super-compact.nl-NL.Ellen", .default),
+                            macVoice("com.apple.voice.premium.nl-NL.Xander", .premium)])
+    #expect(reopened.voice == fallback.id)
+    #expect(Preferences.load(from: store).voices["system"] == replacement.id)
+
+    // A silent provider is enough to check that Stop stays on the voice being previewed.
+    reopened.preferences.provider = .kokoro
+    reopened.refreshVoices([fallback, original])
+    reopened.preview(original)
+    reopened.refreshVoices([fallback, replacement])
+    #expect(reopened.previewVoice == replacement.id)
+    reopened.stop()
+}

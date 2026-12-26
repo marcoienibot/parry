@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import SwiftUI
 import ParryCore
 
@@ -149,10 +148,6 @@ struct Settings: View {
         }
         .onExitCommand { navigation.query = ""; searching = false }
         .onReceive(NotificationCenter.default.publisher(for: .findSettings)) { _ in searching = true }
-        .onReceive(NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
-            .receive(on: RunLoop.main)) { _ in
-            if reader.preferences.provider == .system { reader.refreshVoices() }
-        }
     }
 
     @ViewBuilder private var general: some View {
