@@ -352,20 +352,38 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
             ["Green", "parrots", "fly", "high", "Next", "paragraph"])
 }
 
-@Test func speechPrefetchDeliversSuccessOrFailureOnlyAfterPlaybackEnds() {
+@Test func speechPrefetchDeliversTwoPhrasesInOrderOnlyAfterPlaybackEnds() {
     let phrase = SpeechPhrase(text: "Ready", range: NSRange(location: 0, length: 5))
-    var next = SpeechPrefetch<Int>.ready(1, phrase)
-    guard case .waiting = next.take(playing: true),
+    var next = SpeechPrefetch<Int>()
+    #expect(next.take(playing: false) == nil)
+    next.add(.ready(1, phrase))
+    #expect(!next.isFull)
+    next.add(.ready(2, phrase))
+    #expect(next.isFull)
+    guard next.take(playing: true) == nil,
           case .ready(1, _) = next.take(playing: false),
-          case .waiting = next.take(playing: false) else {
-        Issue.record("Prefetched audio must be delivered once, after the current phrase.")
+          !next.isFull,
+          case .ready(2, _) = next.take(playing: false),
+          next.take(playing: false) == nil else {
+        Issue.record("Prefetched audio must be delivered once and in order, after the current phrase.")
         return
     }
-    next = .finished(.failed)
-    guard case .waiting = next.take(playing: true),
-          case .finished(.failed) = next.take(playing: false),
-          case .waiting = next.take(playing: false) else {
-        Issue.record("A failed prefetch must not interrupt the current phrase.")
-        return
+}
+
+@Test func speechPrefetchDeliversTheEndOrAFailureAfterEarlierAudio() {
+    let phrase = SpeechPhrase(text: "Ready", range: NSRange(location: 0, length: 5))
+    for result in [SpeechResult.completed, .failed] {
+        var next = SpeechPrefetch<Int>()
+        next.add(.ready(1, phrase))
+        next.add(.finished(result))
+        #expect(next.isFull)
+        guard next.take(playing: true) == nil,
+              case .ready(1, _) = next.take(playing: false),
+              next.isFull,
+              next.take(playing: true) == nil,
+              case .finished(result) = next.take(playing: false) else {
+            Issue.record("An ending must not interrupt or replace audio that is ready.")
+            return
+        }
     }
 }

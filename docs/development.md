@@ -11,7 +11,7 @@ open .build/parry.app
 
 The first build needs internet access to download the model, native speech runtime, header and license notices. Pinned checksums are verified on each build. Downloads are cached under `.work/speech/`. The built app contains the model, all selectable Kokoro voices, language data and licenses. You can use it offline. A bare `swift run` does not assemble these resources.
 
-The AppKit menu bar app owns the shortcut, pointer monitors and floating panel. SwiftUI presents the settings. ParryCore maps Accessibility and Vision results to screen rectangles, then maps speech callbacks to the same UTF-16 offsets. The native speech helper accepts length-delimited input on a private pipe. Phrase generation runs on a serial queue with one phrase of lookahead.
+The AppKit menu bar app owns the shortcut, pointer monitors and floating panel. SwiftUI presents the settings. ParryCore maps Accessibility and Vision results to screen rectangles, then maps speech callbacks to the same UTF-16 offsets. The native speech helper accepts length-delimited input on a private pipe. Phrase generation runs on a serial queue with up to two phrases of lookahead.
 
 For pages that expose paragraphs separately, capture starts at the pointed text element and follows subsequent siblings up to the nearest document. The reader checks roles and protection before requesting text. It limits traversal to 750 ms or 16,384 elements, then measures visible text for highlighting. It can walk up 256 ancestors and descend 96 levels into a later subtree. If a branch is too deep, capture skips the rest of that branch and continues with its siblings. The page tests use the test process’s own Accessibility tree and require no permission to read other apps.
 
