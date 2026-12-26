@@ -69,7 +69,9 @@ struct Settings: View {
                     TextField(L("search"), text: $navigation.query)
                         .textFieldStyle(.plain)
                         .focused($searching)
-                        .onSubmit { if let page = navigation.results.first { navigation.page = page } }
+                        .onSubmit {
+                            if !navigation.query.isEmpty, let page = navigation.results.first { navigation.page = page }
+                        }
                     if !navigation.query.isEmpty {
                         Button { navigation.query = "" } label: { Image(systemName: "xmark.circle.fill") }
                             .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("reset"))
