@@ -1,12 +1,16 @@
 import AVFoundation
 import Foundation
 
+public enum SpeechResult: Sendable {
+    case completed, empty, failed
+}
+
 /// Rendering a later phrase may finish, or fail, before the current audio ends.
 /// Hold either outcome until the playback delegate asks for it.
 enum SpeechPrefetch<Audio> {
     case waiting
     case ready(Audio, SpeechPhrase)
-    case finished(Bool)
+    case finished(SpeechResult)
 
     mutating func take(playing: Bool) -> Self {
         guard !playing else { return .waiting }
@@ -24,7 +28,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }()
     private var utterance: AVSpeechUtterance?
     private var onRange: ((NSRange) -> Void)?
-    private var completion: ((Bool) -> Void)?
+    private var completion: ((SpeechResult) -> Void)?
 
     private let worker = SpeechWorker()
     private var session = UUID()
@@ -67,10 +71,10 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     public func speak(_ text: String, provider: SpeechProvider, voice: String, speed: Double,
                       quality: KokoroQuality = .full,
-                      onRange: @escaping (NSRange) -> Void, completion: @escaping (Bool) -> Void) {
+                      onRange: @escaping (NSRange) -> Void, completion: @escaping (SpeechResult) -> Void) {
         stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            completion(false)
+            completion(.empty)
             return
         }
         self.onRange = onRange
@@ -91,16 +95,16 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
     }
 
-    private func finish(_ success: Bool) {
+    private func finish(_ result: SpeechResult) {
         let callback = completion
         stop()
-        callback?(success)
+        callback?(result)
     }
 
     // Prepare at most one phrase ahead while the current one plays.
     private func prefetch() {
         guard let phrase = phrases.next() else {
-            next = .finished(player != nil)
+            next = .finished(player == nil ? .empty : .completed)
             playNext()
             return
         }
@@ -110,7 +114,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             if let data, let audio = try? AVAudioPlayer(data: data), audio.prepareToPlay() {
                 self.next = .ready(audio, phrase)
             } else {
-                self.next = .finished(false)
+                self.next = .finished(.failed)
             }
             self.playNext()
         }
@@ -119,7 +123,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private func playNext() {
         switch next.take(playing: player != nil) {
         case .waiting: return
-        case .finished(let success): finish(success)
+        case .finished(let result): finish(result)
         case .ready(let audio, let phrase): play(audio, phrase: phrase)
         }
     }
@@ -127,7 +131,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private func play(_ audio: AVAudioPlayer, phrase: SpeechPhrase) {
         player = audio
         audio.delegate = self
-        guard audio.play() else { finish(false); return }
+        guard audio.play() else { finish(.failed); return }
         highlight = Task { [weak self] in
             for mark in phrase.onsets {
                 let delay = audio.duration * mark.fraction - audio.currentTime
@@ -144,12 +148,12 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             guard player === audio else { return }
             highlight?.cancel()
             player = nil
-            if flag { playNext() } else { finish(false) }
+            if flag { playNext() } else { finish(.failed) }
         }
     }
 
     nonisolated public func audioPlayerDecodeErrorDidOccur(_ audio: AVAudioPlayer, error: Error?) {
-        Task { @MainActor in if player === audio { finish(false) } }
+        Task { @MainActor in if player === audio { finish(.failed) } }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
@@ -159,10 +163,10 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish current: AVSpeechUtterance) {
-        Task { @MainActor in if utterance === current { utterance = nil; finish(true) } }
+        Task { @MainActor in if utterance === current { utterance = nil; finish(.completed) } }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel current: AVSpeechUtterance) {
-        Task { @MainActor in if utterance === current { utterance = nil; finish(false) } }
+        Task { @MainActor in if utterance === current { utterance = nil; finish(.failed) } }
     }
 }

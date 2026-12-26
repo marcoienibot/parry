@@ -125,6 +125,7 @@ struct Dwell {
             if oldValue.hover != preferences.hover || oldValue.delay != preferences.delay { configureHover() }
             if oldValue.providerID != preferences.providerID || oldValue.voices != preferences.voices ||
                 oldValue.quality != preferences.quality {
+                feedback = nil
                 stop()
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
@@ -364,10 +365,13 @@ struct Dwell {
         finishRecording()
         resetHover()
         if playing == .sample { stop() }
-        if feedback == L("empty") || feedback == L("failed") {
-            feedback = nil
-            onStatusChange?()
-        }
+        clearPlaybackFeedback()
+    }
+
+    func clearPlaybackFeedback() {
+        guard feedback != nil else { return }
+        feedback = nil
+        onStatusChange?()
     }
 
     /// The pointer or document moved. Discard outstanding work without
@@ -525,13 +529,17 @@ struct Dwell {
             } else if self.positionValid, let rect = passage.bounds(for: range, scope: self.preferences.scope) {
                 self.highlight.show(rect, with: self.preferences)
             } else { self.highlight.hide() }
-        } completion: { [weak self] success in
+        } completion: { [weak self] result in
             guard let self, self.generation == current else { return }
             self.playing = nil
             self.highlight.hide()
             self.previewRange = nil
             self.previewVoice = nil
-            if !success { self.feedback = L("failed") }
+            switch result {
+            case .completed: break
+            case .empty: self.feedback = L("empty")
+            case .failed: self.feedback = L("failed")
+            }
             if self.pendingRead == nil { self.active = nil }
             self.onStatusChange?()
         }

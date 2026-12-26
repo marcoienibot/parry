@@ -49,6 +49,12 @@ final class SampleText: NSTextView {
            bounds.contains(convert(up.locationInWindow, from: nil)) { track(up) }
     }
 
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        // Loading the sample also moves the selection, but doesn't outdate a message.
+        if window?.firstResponder === self { reader?.clearPlaybackFeedback() }
+    }
+
     func update(_ text: String, preferences: Preferences, range: NSRange?, externalMarker: Bool) {
         guard let storage = textStorage else { return }
         if storage.string != text {
