@@ -29,6 +29,13 @@
 "provider" = "Szolgáltató";
 "system" = "A Mac hangjai";
 "siriHelp" = "A macOS nem engedi, hogy külső fejlesztők appjai a Siri hangjait használják.";
+"basic" = "Alap";
+"enhanced" = "Továbbfejlesztett";
+"premium" = "Prémium";
+"tryPremium" = "A természetesebb beszédhez próbáljon ki egy prémium hangot";
+"downloadVoices" = "További hangok letöltése";
+"voiceSteps" = "A Kisegítő lehetőségek → Felolvasás és kimondás részen kattintson a Rendszer beszédhangja melletti ⓘ gombra. Töltsön le egy prémium hangot, vagy ha nincs ilyen, egy továbbfejlesztettet. Ezután válassza ki itt.";
+"useVoice" = "%@ használata";
 "local" = "A beszéd ezen a Macen jön létre.";
 "quality" = "Minőség";
 "fullPrecision" = "Teljes pontosság";

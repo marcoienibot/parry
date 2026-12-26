@@ -29,6 +29,13 @@
 "provider" = "Pakkuja";
 "system" = "Maci hääled";
 "siriHelp" = "macOS ei luba kolmandate osapoolte rakendustel Siri hääli kasutada.";
+"basic" = "Tavaline";
+"enhanced" = "Täiustatud";
+"premium" = "Premium";
+"tryPremium" = "Loomulikuma kõne jaoks proovi Premium-häält";
+"downloadVoices" = "Hangi rohkem hääli";
+"voiceSteps" = "Klõpsa jaotises Ligipääsetavus → Read & Speak valiku „System voice“ kõrval nuppu ⓘ. Laadi alla Premium-hääl või selle puudumisel täiustatud hääl. Seejärel vali see siin.";
+"useVoice" = "Kasuta häält %@";
 "local" = "Kõne luuakse selles Macis.";
 "quality" = "Kvaliteet";
 "fullPrecision" = "Täistäpsus";

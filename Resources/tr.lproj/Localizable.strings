@@ -29,6 +29,13 @@
 "provider" = "Sağlayıcı";
 "system" = "Mac sesleri";
 "siriHelp" = "macOS, üçüncü taraf uygulamaların Siri seslerini kullanmasına izin vermez.";
+"basic" = "Temel";
+"enhanced" = "Geliştirilmiş";
+"premium" = "Yüksek Kaliteli";
+"tryPremium" = "Daha doğal bir konuşma için yüksek kaliteli bir ses deneyin";
+"downloadVoices" = "Daha fazla ses indir";
+"voiceSteps" = "Erişilebilirlik → Oku ve Seslendir bölümünde Sistem sesi’nin yanındaki ⓘ simgesine tıklayın. Yüksek kaliteli bir ses veya bu seçenek yoksa geliştirilmiş bir ses indirin. Ardından sesi buradan seçin.";
+"useVoice" = "%@ sesini kullan";
 "local" = "Konuşma bu Mac’te oluşturulur.";
 "quality" = "Kalite";
 "fullPrecision" = "Tam hassasiyet";

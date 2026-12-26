@@ -29,6 +29,13 @@
 "provider" = "Fornecedor";
 "system" = "Vozes do Mac";
 "siriHelp" = "O macOS não permite que as aplicações de terceiros usem as vozes da Siri.";
+"basic" = "Básica";
+"enhanced" = "Melhorada";
+"premium" = "Premium";
+"tryPremium" = "Experimente uma voz premium para uma leitura mais natural";
+"downloadVoices" = "Descarregar mais vozes";
+"voiceSteps" = "Em Acessibilidade → Ler e falar, clique em ⓘ junto a «Voz do sistema». Descarregue uma voz premium ou, se não estiver disponível, uma voz melhorada. Depois, selecione-a aqui.";
+"useVoice" = "Usar %@";
 "local" = "A fala é gerada neste Mac.";
 "quality" = "Qualidade";
 "fullPrecision" = "Precisão total";

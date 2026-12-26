@@ -29,6 +29,13 @@
 "provider" = "Pružatelj";
 "system" = "Glasovi na Macu";
 "siriHelp" = "macOS ne dopušta aplikacijama drugih proizvođača upotrebu glasova Siri.";
+"basic" = "Osnovni";
+"enhanced" = "Poboljšani";
+"premium" = "Vrhunski";
+"tryPremium" = "Isprobajte vrhunski glas za prirodniji govor";
+"downloadVoices" = "Preuzmite još glasova";
+"voiceSteps" = "U odjeljku Pristupačnost → Čitanje i govorenje kliknite ⓘ uz Glas sustava. Preuzmite vrhunski glas ili, ako nije dostupan, poboljšani glas. Zatim ga odaberite ovdje.";
+"useVoice" = "Koristi %@";
 "local" = "Govor se generira na ovom Macu.";
 "quality" = "Kvaliteta";
 "fullPrecision" = "Puna preciznost";

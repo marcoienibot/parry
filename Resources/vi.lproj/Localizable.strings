@@ -29,6 +29,13 @@
 "provider" = "Nhà cung cấp";
 "system" = "Giọng đọc của Mac";
 "siriHelp" = "macOS không cho phép ứng dụng của bên thứ ba sử dụng giọng đọc của Siri.";
+"basic" = "Cơ bản";
+"enhanced" = "Nâng cao";
+"premium" = "Cao cấp";
+"tryPremium" = "Thử giọng nói cao cấp để nghe tự nhiên hơn";
+"downloadVoices" = "Tải thêm giọng nói";
+"voiceSteps" = "Trong Trợ năng → Đọc & Nói, bấm vào ⓘ bên cạnh Giọng nói của hệ thống. Tải về giọng nói cao cấp hoặc giọng nói nâng cao nếu không có giọng cao cấp. Sau đó chọn giọng đó tại đây.";
+"useVoice" = "Dùng %@";
 "local" = "Giọng nói được tạo trên máy Mac này.";
 "quality" = "Chất lượng";
 "fullPrecision" = "Độ chính xác đầy đủ";

@@ -29,6 +29,13 @@
 "provider" = "제공자";
 "system" = "Mac 음성";
 "siriHelp" = "macOS에서는 타사 앱이 Siri 음성을 사용할 수 없습니다.";
+"basic" = "기본";
+"enhanced" = "고품질";
+"premium" = "프리미엄";
+"tryPremium" = "더 자연스러운 읽기를 위해 프리미엄 음성을 사용해 보세요";
+"downloadVoices" = "음성 더 다운로드하기";
+"voiceSteps" = "손쉬운 사용 → 읽기 및 말하기에서 시스템 음성 옆의 ⓘ를 클릭하세요. 프리미엄 음성이 있으면 다운로드하고, 없으면 고품질 음성을 다운로드하세요. 그런 다음 여기에서 선택하세요.";
+"useVoice" = "%@ 사용";
 "local" = "이 Mac에서 음성을 생성합니다.";
 "quality" = "음질";
 "fullPrecision" = "전체 정밀도";

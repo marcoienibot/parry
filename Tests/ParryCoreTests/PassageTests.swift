@@ -87,22 +87,24 @@ import Testing
     #expect(try shortcut([.option, .command]) == .standard)
 }
 
+private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().appendingPathComponent("Resources")
+
+func translationTable(_ language: String) throws -> [String: String] {
+    let data = try Data(contentsOf: resources.appendingPathComponent("\(language).lproj/Localizable.strings"))
+    return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
+}
+
 @Test func translationTablesCoverEverySetting() throws {
-    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().appendingPathComponent("Resources")
-    let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+    let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "lproj" }
-    func table(_ folder: URL) throws -> [String: String] {
-        let data = try Data(contentsOf: folder.appendingPathComponent("Localizable.strings"))
-        return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
-    }
-    let base = try table(root.appendingPathComponent("en.lproj"))
+    let base = try translationTable("en")
     #expect(Set(folders.map { $0.lastPathComponent.split(separator: "-").first! }).count >= 50)
     for folder in folders {
-        let translation = try table(folder)
+        let translation = try translationTable(folder.deletingPathExtension().lastPathComponent)
         #expect(Set(translation.keys) == Set(base.keys))
         #expect(translation.values.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        for key in ["updateAvailable", "appAccess", "appAccessSteps"] {
+        for key in ["updateAvailable", "appAccess", "appAccessSteps", "useVoice"] {
             let format = try #require(translation[key])
             #expect(format.components(separatedBy: "%@").count == 2)
             #expect(!format.replacingOccurrences(of: "%@", with: "").contains("%"))

@@ -29,6 +29,13 @@
 "provider" = "Tagapagbigay";
 "system" = "Mga boses ng Mac";
 "siriHelp" = "Hindi pinapayagan ng macOS ang mga third-party na app na gumamit ng mga boses ng Siri.";
+"basic" = "Pangunahin";
+"enhanced" = "Pinahusay";
+"premium" = "Premium";
+"tryPremium" = "Subukan ang boses na Premium para sa mas natural na pagsasalita";
+"downloadVoices" = "Mag-download ng higit pang boses";
+"voiceSteps" = "Sa Accessibility → Read & Speak, i-click ang ⓘ sa tabi ng System voice. Mag-download ng boses na Premium o, kung walang Premium, ng Pinahusay na boses. Pagkatapos, piliin ito rito.";
+"useVoice" = "Gamitin ang %@";
 "local" = "Sa Mac na ito ginagawa ang boses.";
 "quality" = "Kalidad";
 "fullPrecision" = "Buong katumpakan";

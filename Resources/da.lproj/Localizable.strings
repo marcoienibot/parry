@@ -29,6 +29,13 @@
 "provider" = "Udbyder";
 "system" = "Mac-stemmer";
 "siriHelp" = "macOS tillader ikke, at apps fra tredjeparter bruger Siri-stemmer.";
+"basic" = "Basis";
+"enhanced" = "Forbedret";
+"premium" = "Høj kvalitet";
+"tryPremium" = "Prøv en stemme i høj kvalitet for mere naturlig tale";
+"downloadVoices" = "Hent flere stemmer";
+"voiceSteps" = "Klik på ⓘ ud for Systemstemme i Tilgængelighed → Læs og tal. Hent en stemme i høj kvalitet eller en forbedret stemme, hvis høj kvalitet ikke er tilgængelig. Vælg den derefter her.";
+"useVoice" = "Brug %@";
 "local" = "Talen genereres på denne Mac.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Fuld præcision";

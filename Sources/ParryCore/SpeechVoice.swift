@@ -14,6 +14,8 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
     public let name: String
     public let language: String
     let phonemizer: String
+    public internal(set) var quality: AVSpeechSynthesisVoiceQuality?
+    public internal(set) var isNovelty = false
 
     // IDs match the pinned ONNX model's id2speaker metadata. The eSpeak voice
     // names aren't always BCP 47 tags. Mandarin uses a separate dictionary.
@@ -43,7 +45,8 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
     static func installed() -> [SpeechVoice] {
         let preferred = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())?.identifier
         return AVSpeechSynthesisVoice.speechVoices().map {
-            SpeechVoice(id: $0.identifier, name: $0.name, language: $0.language, phonemizer: "")
+            SpeechVoice(id: $0.identifier, name: $0.name, language: $0.language, phonemizer: "",
+                        quality: $0.quality, isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
         }.sorted {
             if ($0.id == preferred) != ($1.id == preferred) { return $0.id == preferred }
             return ($0.language, $0.name) < ($1.language, $1.name)

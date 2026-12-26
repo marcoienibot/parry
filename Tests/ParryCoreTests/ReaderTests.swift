@@ -178,6 +178,27 @@ import Testing
     #expect(preferences.opacity == Preferences().opacity)
 }
 
+@Test @MainActor func macVoiceRefreshPreservesSavedIDsEvenWhenAVoiceIsMissing() throws {
+    _ = NSApplication.shared
+    let suite = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    var preferences = Preferences()
+    preferences.provider = .system
+    preferences.voices = ["system": "unavailable", "kokoro": "35"]
+    preferences.save(to: store)
+    let reader = Reader(store: store, checkAccess: { _ in true })
+    reader.refreshVoices()
+    #expect(reader.voice == (reader.voices.first?.id ?? ""))
+    #expect(Preferences.load(from: store).voices == preferences.voices)
+    if let installed = reader.voices.last {
+        reader.preferences.voices["system"] = installed.id
+        reader.refreshVoices()
+        #expect(reader.voice == installed.id)
+        #expect(Preferences.load(from: store).voices == ["system": installed.id, "kokoro": "35"])
+    }
+}
+
 @Test @MainActor func settingsResetCancelsReadingAndSavesDefaults() throws {
     _ = NSApplication.shared
     let suite = UUID().uuidString
