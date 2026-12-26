@@ -327,3 +327,36 @@ import Testing
     #expect(reader.feedback == L("empty"))
     #expect(!requestedAccess)
 }
+
+@Test @MainActor func onlyAShortcutExplainsNearThePointerThatNothingWasFound() async throws {
+    _ = NSApplication.shared
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
+    func attempt(_ trigger: Trigger) async {
+        await withCheckedContinuation { done in
+            reader.onStatusChange = { [weak reader] in
+                guard reader?.active == nil else { return }
+                reader?.onStatusChange = nil
+                done.resume()
+            }
+            reader.lookup(for: trigger) { .unavailable }
+        }
+    }
+    await attempt(.hover)
+    #expect(reader.notice.text == nil)
+    await attempt(.shortcut)
+    #expect(reader.notice.text == L("empty"))
+    // Hovering over the notice must not read it.
+    await attempt(.hover)
+    #expect(reader.notice.text == nil)
+    await attempt(.shortcut)
+    reader.stop()
+    #expect(reader.notice.text == nil)
+}
+
+@Test @MainActor func noticeStaysOnTheScreenAndOffThePointer() {
+    let screen = CGRect(x: -500, y: 100, width: 500, height: 400), size = CGSize(width: 160, height: 50)
+    for x in [-500.0, -250, 0] { for y in [60.0, 100, 300, 500, 540] {
+        let pointer = CGPoint(x: x, y: y), frame = Notice.frame(size, at: pointer, in: screen)
+        #expect(screen.contains(frame) && !frame.contains(pointer))
+    } }
+}

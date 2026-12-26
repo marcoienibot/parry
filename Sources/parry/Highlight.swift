@@ -49,20 +49,23 @@ struct Marker: View {
     }
 }
 
+/// Draws over other apps without taking clicks or keyboard focus.
+private final class OverlayPanel: NSPanel {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+        animationBehavior = .none
+    }
+}
+
 @MainActor final class Highlight {
-    private lazy var panel: NSPanel = {
-        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered, defer: true)
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.ignoresMouseEvents = true
-        p.hidesOnDeactivate = false
-        p.level = .floating
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
-        p.animationBehavior = .none
-        return p
-    }()
+    private lazy var panel = OverlayPanel()
     private var current: CGRect?
     private var drawn: Preferences?
 
@@ -83,5 +86,56 @@ struct Marker: View {
     func hide() {
         if current != nil { panel.orderOut(nil) }
         current = nil
+    }
+}
+
+/// A short message beside the pointer. Without it, a shortcut that finds nothing looks broken.
+@MainActor final class Notice {
+    private lazy var panel = OverlayPanel()
+    private var hiding: Task<Void, Never>?
+    private(set) var text: String?
+
+    func show(_ message: String, at pointer: CGPoint = NSEvent.mouseLocation) {
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? .main else { return }
+        let view = NSHostingView(rootView: NoticeLabel(text: message))
+        panel.contentView = view
+        panel.setFrame(Self.frame(view.fittingSize, at: pointer, in: screen.visibleFrame), display: true)
+        panel.orderFrontRegardless()
+        text = message
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
+        hiding?.cancel()
+        hiding = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(2, Double(message.count) / 15)))
+            if !Task.isCancelled { self?.hide() }
+        }
+    }
+
+    func hide() {
+        hiding?.cancel()
+        if text != nil { panel.orderOut(nil) }
+        text = nil
+    }
+
+    /// Below the pointer, or above it at the bottom of the screen.
+    static func frame(_ size: CGSize, at pointer: CGPoint, in screen: CGRect) -> CGRect {
+        let x = max(screen.minX, min(pointer.x - size.width / 2, screen.maxX - size.width))
+        let below = min(pointer.y - 14, screen.maxY) - size.height
+        return CGRect(origin: CGPoint(x: x, y: below < screen.minY ? max(pointer.y + 4, screen.minY) : below), size: size)
+    }
+}
+
+private struct NoticeLabel: View {
+    let text: String
+    var body: some View {
+        Label(text, systemImage: "speaker.slash.fill")
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Color(nsColor: .windowBackgroundColor), in: .capsule)
+            .overlay { Capsule().strokeBorder(.separator) }
+            .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
+            .padding(10)
+            .fixedSize()
     }
 }
