@@ -15,17 +15,18 @@ enum CaptureAccessibility {
     }
 
     static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool,
-                     previous: ChromeCapture? = nil) -> Attempt {
+                     previous: ChromeCapture? = nil, ignoringSelection: Int? = nil) -> Attempt {
         guard trusted else { return .complete(.blocked) }
         do {
-            return try checkedRead(at: point, detail: detail, previous: previous)
+            return try checkedRead(at: point, detail: detail, previous: previous, ignoringSelection: ignoringSelection)
         } catch {
             // A timeout or stale element leaves selection/protection unknown.
             return .complete(.blocked)
         }
     }
 
-    private static func checkedRead(at point: CGPoint, detail: CaptureDetail, previous: ChromeCapture?) throws -> Attempt {
+    private static func checkedRead(at point: CGPoint, detail: CaptureDetail, previous: ChromeCapture?,
+                                    ignoringSelection: Int?) throws -> Attempt {
         let system = AXUIElementCreateSystemWide()
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
@@ -45,7 +46,9 @@ enum CaptureAccessibility {
         guard try !focusPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
         for element in focusPath {
             guard !Task.isCancelled else { return .complete(.blocked) }
-            if let result = try selection(in: element, detail: detail) { return .complete(result) }
+            if let result = try selection(in: element, detail: detail, ignoringSelection: ignoringSelection) {
+                return .complete(result)
+            }
         }
 
         var hit: AXUIElement?
@@ -109,7 +112,7 @@ enum CaptureAccessibility {
         }
     }
 
-    private static func selection(in element: AXUIElement, detail: CaptureDetail) throws -> CaptureResult? {
+    static func selection(in element: AXUIElement, detail: CaptureDetail, ignoringSelection: Int?) throws -> CaptureResult? {
         let range = axRange(try element.checkedValue(kAXSelectedTextRangeAttribute))
         var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String
         if let range, range.length > 0, selected?.isEmpty != false {
@@ -129,6 +132,8 @@ enum CaptureAccessibility {
             return (range?.length ?? 0) > 0 ? .blocked : nil
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blocked }
+        // The selection still takes precedence over pointed text and OCR.
+        if let ignoringSelection, text.hashValue == ignoringSelection { return .blocked }
         let visible = detail == .none ? nil : axRange(element.value(kAXVisibleCharacterRangeAttribute))
         let passage = CaptureLayout.selection(text: text, range: range, visible: visible, detail: detail,
                                               lineAt: element.line, bounds: element.bounds)

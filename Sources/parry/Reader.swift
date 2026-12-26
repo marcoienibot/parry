@@ -105,6 +105,10 @@ struct Dwell {
         lastLine = nil
     }
 
+    func selectionToSkip(for trigger: Trigger) -> Int? {
+        trigger == .hover ? lastSelection : nil
+    }
+
     /// Selections have priority regardless of the pointer's position. Keep a
     /// fingerprint only, so a long selection isn't held after reading ends.
     @discardableResult
@@ -451,8 +455,9 @@ struct Dwell {
             return
         }
         guard canRead(.frontmost, trigger: trigger) else { return }
+        let previous = dwell.selectionToSkip(for: trigger)
         lookup(for: trigger, pointedApp: { ReadingTarget.at(point) }) { [capture, screen] in
-            await capture.readResult(at: point, allowOCR: screen, detail: detail)
+            await capture.readResult(at: point, allowOCR: screen, detail: detail, ignoringSelection: previous)
         }
     }
 

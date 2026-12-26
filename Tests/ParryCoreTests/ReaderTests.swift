@@ -1,5 +1,5 @@
 import AppKit
-import ParryCore
+@testable import ParryCore
 import Testing
 @testable import parry
 
@@ -161,6 +161,80 @@ import Testing
     #expect(reader.deniedApp == safari)
     #expect(reader.feedback == nil)
     #expect(reader.active == nil)
+}
+
+@Test @MainActor func repeatedHoverSkipsSelectionGeometryWithoutFallingThrough() async throws {
+    final class Editor: NSView {
+        let row = "alpha beta gamma delta epsilon zeta eta theta iota kappa\n"
+        var length: Int { row.utf16.count }
+        var lines = 0
+        var boundsRequests = 0
+        override func accessibilityLine(for index: Int) -> Int {
+            lines += 1
+            return index / length
+        }
+        override func accessibilityRange(forLine line: Int) -> NSRange {
+            NSRange(location: line * length, length: length)
+        }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            boundsRequests += 1
+            return CGRect(x: range.location % length * 8, y: range.location / length * 20,
+                          width: range.length * 8, height: 19)
+        }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let frame = CGRect(x: 120, y: 120, width: 540, height: 440)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    let editor = Editor(frame: frame)
+    editor.setAccessibilityElement(true)
+    editor.setAccessibilityRole(.textArea)
+    let text = String(repeating: editor.row, count: 40)
+    let range = NSRange(location: 0, length: text.utf16.count)
+    editor.setAccessibilitySelectedText(text)
+    editor.setAccessibilitySelectedTextRange(range)
+    editor.setAccessibilityVisibleCharacterRange(range)
+    window.contentView = editor
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    let title = window.title
+    func read(_ trigger: Trigger, dwell: Dwell) async throws -> CaptureResult? {
+        editor.lines = 0
+        editor.boundsRequests = 0
+        return try await Task.detached {
+            let app = AXUIElementCreateApplication(getpid())
+            let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+            let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+            let hit = try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first)
+            return try CaptureAccessibility.selection(in: hit, detail: .words,
+                                                      ignoringSelection: dwell.selectionToSkip(for: trigger))
+        }.value
+    }
+
+    var dwell = Dwell()
+    guard case .found(let first) = try await read(.hover, dwell: dwell) else {
+        Issue.record("Missing selection")
+        return
+    }
+    #expect(first.isSelection && first.text == text)
+    #expect(editor.lines > 0 && editor.boundsRequests > 0)
+    dwell.remember(first)
+    dwell.resetPosition()
+    let duplicate = try await read(.hover, dwell: dwell)
+    #expect(editor.lines == 0)
+    #expect(editor.boundsRequests == 0)
+    guard case .blocked = duplicate else { Issue.record("A duplicate must stop capture"); return }
+    for (trigger, state) in [(Trigger.shortcut, dwell), (.hover, Dwell())] {
+        guard case .found = try await read(trigger, dwell: state) else { Issue.record("Lost a fresh read"); return }
+        #expect(editor.boundsRequests > 0)
+    }
+    editor.setAccessibilitySelectedText(text.replacingOccurrences(of: "alpha", with: "bravo"))
+    guard case .found = try await read(.hover, dwell: dwell) else { Issue.record("Lost changed selection"); return }
+    #expect(editor.boundsRequests > 0)
 }
 
 @Test func movingToAnotherDwellPointDoesNotRestartASelection() {
