@@ -31,19 +31,21 @@ public final class TextCapture: Sendable {
         return nil
     }
 
-    package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
+    package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail,
+                            ignoringSelection: Int? = nil) async -> CaptureResult {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
-        return await worker.read(at: point, allowOCR: allowOCR, detail: detail)
+        return await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
     }
 }
 
 actor CaptureWorker {
     var positionRequests = [pid_t: ContinuousClock.Instant]()
 
-    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
+    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail, ignoringSelection: Int?) async -> CaptureResult {
         guard !Task.isCancelled else { return .blocked }
         let result = await accessibility { previous in
-            CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous)
+            CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous,
+                                      ignoringSelection: ignoringSelection)
         }
         guard !Task.isCancelled else { return .blocked }
         guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
