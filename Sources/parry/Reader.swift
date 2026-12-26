@@ -156,7 +156,7 @@ struct Dwell {
     var showPermissions: (() -> Void)?
     weak var sampleView: SampleText?
     private let hotKey = HotKey()
-    private let speech = SpeechEngine()
+    private let speech: SpeechEngine
     private var voiceChanges: AnyCancellable?
     private let capture = TextCapture()
     private let highlight = Highlight()
@@ -172,9 +172,11 @@ struct Dwell {
     private var generation = 0
 
     init(store: UserDefaults = .standard,
-         checkAccess: @escaping (String?) -> Bool = { ReadingPermission.checkAccess(to: $0) }) {
+         checkAccess: @escaping (String?) -> Bool = { ReadingPermission.checkAccess(to: $0) },
+         speech: SpeechEngine? = nil) {
         self.store = store
         self.checkAccess = checkAccess
+        self.speech = speech ?? SpeechEngine()
         hasAnyAccess = checkAccess(nil)
         preferences = Preferences.load(from: store)
         refreshAccessScope()
@@ -482,6 +484,8 @@ struct Dwell {
         // Otherwise text recognition could read it aloud.
         notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
+        // Hovering looks for text too often to load the model each time.
+        if trigger == .shortcut { speech.prepare(provider: preferences.provider, quality: preferences.quality) }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
             let result = await fetch()

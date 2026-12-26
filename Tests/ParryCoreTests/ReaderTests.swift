@@ -373,6 +373,27 @@ import Testing
     #expect((dwell.remember(selection, trigger: .hover)) == false)
 }
 
+@Test @MainActor func shortcutLoadsKokoroWhileLookingForTextButHoverDoesNot() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let speech = SpeechEngine(contents: helper.contents)
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    reader.lookup(for: .hover) { .unavailable }
+    speech.prepare(provider: .system, quality: .full)
+    // Neither should start a helper. Leave time for a wrong launch to appear.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(helper.launches.isEmpty)
+
+    let loading = await withCheckedContinuation { result in
+        reader.lookup(for: .shortcut) {
+            result.resume(returning: (try? await eventually { !helper.launches.isEmpty }) == true)
+            return .unavailable
+        }
+    }
+    #expect(loading)
+}
+
 @Test @MainActor func pointerChangesCancelPendingShortcutReads() async {
     _ = NSApplication.shared
     let reader = Reader(store: TestDefaults())

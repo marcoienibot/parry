@@ -30,7 +30,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var onRange: ((NSRange) -> Void)?
     private var completion: ((SpeechResult) -> Void)?
 
-    private let worker = SpeechWorker()
+    private let worker: SpeechWorker
     private var session = UUID()
     private var job: SpeechJob?
     private var phrases = SpeechPhrases()
@@ -41,13 +41,21 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var rate = 1.0
     private var quality = KokoroQuality.full
 
-    public override init() { super.init() }
+    public init(contents: URL = Bundle.main.bundleURL.appendingPathComponent("Contents")) {
+        worker = SpeechWorker(contents: contents)
+        super.init()
+    }
 
     public func voices(for provider: SpeechProvider) -> [SpeechVoice] {
         switch provider {
         case .kokoro: SpeechVoice.kokoro
         case .system: SpeechVoice.installed()
         }
+    }
+
+    /// Load Kokoro while the text is still being found. The helper exits when idle, even if nothing is spoken.
+    public func prepare(provider: SpeechProvider, quality: KokoroQuality) {
+        if provider == .kokoro { worker.prepare(quality: quality) }
     }
 
     /// Replacing or stopping a request invalidates all its pending callbacks.
