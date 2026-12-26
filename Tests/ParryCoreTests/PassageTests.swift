@@ -53,10 +53,8 @@ import Testing
     #expect((dwell.moved(to: CGPoint(x: -110, y: 36))) == true)
 }
 
-@Test func preferencesSurviveSwitchesAndRejectDamagedSettings() throws {
-    let id = "parry-tests-" + UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: id))
-    defer { store.removePersistentDomain(forName: id) }
+@Test func preferencesSurviveSwitchesAndRejectDamagedSettings() {
+    let store = TestDefaults()
     var p = Preferences()
     p.hover = true
     p.voices["kokoro"] = "35"

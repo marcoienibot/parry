@@ -62,9 +62,8 @@ import Testing
 @Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let reader = Reader()
-    let original = reader.preferences
-    defer { reader.stop(); reader.preferences = original }
+    let reader = Reader(store: TestDefaults())
+    defer { reader.stop() }
     reader.sampleView = sample
     reader.preferences.delay = 0.3
     reader.preferences.hover = true
@@ -98,7 +97,7 @@ import Testing
 @Test @MainActor func shortcutAwayFromSamplePreviewsOnlyVisibleTextAndRespectsSelection() {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let reader = Reader()
+    let reader = Reader(store: TestDefaults())
     reader.sampleView = sample
     defer { reader.stop() }
 
