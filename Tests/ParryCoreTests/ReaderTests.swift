@@ -9,6 +9,33 @@ import Testing
     #expect(Scope.off.captureDetail == .none)
 }
 
+@available(macOS 27.3, *)
+@Test @MainActor func accessibilityStepsTrackChangesBetweenSelectedAppsAndFullAccess() {
+    _ = NSApplication.shared
+    var trusted = false
+    var full = false
+    let reader = Reader(checkAccess: { id in
+        guard let id else { return trusted }
+        #expect(id == kAXTrustedCheckTargetAllApplications as String)
+        return full
+    })
+    #expect(reader.permissionSteps(.access) == L("accessSteps"))
+
+    trusted = true
+    reader.refreshPermissions()
+    #expect(reader.allowed(.access))
+    #expect(reader.permissionSteps(.access) == L("addAppsSteps"))
+
+    full = true
+    reader.refreshPermissions()
+    #expect(reader.allowed(.access))
+    #expect(reader.permissionSteps(.access) == nil)
+
+    full = false
+    reader.refreshPermissions()
+    #expect(reader.permissionSteps(.access) == L("addAppsSteps"))
+}
+
 @Test @MainActor func shortcutIdentifiesDeniedAppAndRechecksItWhenReturningFromSettings() {
     _ = NSApplication.shared
     let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")
@@ -25,6 +52,9 @@ import Testing
     #expect(shown == [safari])
     #expect(!reader.allowed(.access))
     #expect(reader.accessWarning == safari.warning)
+    if #available(macOS 27.3, *) {
+        #expect(reader.permissionSteps(.access) == String(format: L("appAccessSteps"), safari.name))
+    }
     reader.refreshPermissions()
     #expect(reader.deniedApp == safari)
 

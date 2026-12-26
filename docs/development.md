@@ -44,7 +44,7 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 5. On a web page with several paragraphs, links and form fields, start halfway through a wrapped paragraph. Confirm that speech continues into later paragraphs in reading order and skips form controls. Select a few words and verify that the selection still takes priority. Check the last paragraph separately.
 6. With Screen Recording enabled, point to a rasterized paragraph. Verify the correct line on each display. Disable screen access again and check that accessible selections still work.
 7. In Activity Monitor, look for a single parry-speech process during Kokoro playback. After 20 seconds without a synthesis request the helper should exit. With hover off, parry should remain idle between interactions.
-8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
+8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed under Screen recording. Accessibility should show Allowed only when parry has access to all apps. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
 ### Choosing a voice
@@ -63,7 +63,9 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 
 ### Per-app access on macOS 27.3 or later
 
-1. Use **Choose Apps** to allow only TextEdit. Confirm that parry reads selected text in TextEdit.
+If parry already has access to all apps, check that **Accessibility** shows **Allowed** without instructions to add apps.
+
+1. Use **Choose Apps** to allow only TextEdit. Confirm that parry reads selected text in TextEdit. In **Permissions**, check that **Accessibility** explains how to add more apps with ⓘ and +, keeps **Open System Settings** available and shows no **Allowed** badge.
 2. With Safari in front, try the shortcut and **Read now** separately. Both should bring **Permissions** to the front, name Safari and show **Open System Settings** without an **Allowed** badge for Accessibility.
 3. Try **Read on hover** in Safari. Confirm that Safari keeps focus and the warning in the parrot menu opens **Permissions**.
 4. With TextEdit in front and no text selected, point to text in a visible Safari window and press the shortcut. Check that the warning names Safari. Select text in TextEdit and repeat. The selection should take priority.

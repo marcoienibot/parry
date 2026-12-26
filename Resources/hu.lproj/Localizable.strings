@@ -61,6 +61,7 @@
 "screen" = "Képernyőfelvétel";
 "screenHelp" = "Nem kötelező. Felismeri a szöveget képeken és olyan appokban, amelyek nem adnak hozzáférést a szöveghez. A képek ezen a Macen maradnak.";
 "accessSteps" = "Kattintson a + jelre, válassza ki a parryt, majd adja meg, mely appokból olvashat fel.";
+"addAppsSteps" = "Ha több appból szeretne felolvastatni, kattintson a parry melletti ⓘ gombra, majd adja hozzá az appokat a + gombbal.";
 "appAccess" = "Engedély szükséges a(z) %@ alkalmazásból való felolvasáshoz.";
 "appAccessSteps" = "Kattintson a parry melletti ⓘ gombra, és ellenőrizze a(z) %@ alkalmazás elérési engedélyét. Ha az app nincs a listán, adja hozzá a + gombbal.";
 "enableSteps" = "Kapcsolja be a parryt, és ha a rendszer kéri, nyissa meg újra.";

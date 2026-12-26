@@ -310,7 +310,7 @@ struct Settings: View {
     }
 
     private func permission(_ permission: ReadingPermission) -> some View {
-        let allowed = reader.allowed(permission)
+        let steps = reader.permissionSteps(permission)
         let key = permission.rawValue
         let deniedApp = permission == .access ? reader.deniedApp : nil
         let symbol = permission == .access ? "accessibility" : "text.viewfinder"
@@ -324,19 +324,18 @@ struct Settings: View {
                 if let app = deniedApp {
                     Text(L(key))
                     Text(app.warning).font(.headline).fixedSize(horizontal: false, vertical: true)
-                    Text(reader.hasAnyAccess ? String(format: L("appAccessSteps"), app.name) : L("accessSteps"))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    openSettings.buttonStyle(.borderedProminent)
                 } else {
                     Explanation(key, key + "Help")
-                    if permission == .access, #available(macOS 27.3, *) {
-                        Text(L("accessSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    } else if !allowed {
-                        Text(L("enableSteps")).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    }
+                }
+                if let steps {
+                    Text(steps).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                if deniedApp != nil {
+                    openSettings.buttonStyle(.borderedProminent)
+                } else {
                     HStack {
                         openSettings
-                        if allowed {
+                        if steps == nil {
                             Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         }
                     }

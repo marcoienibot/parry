@@ -61,6 +61,7 @@
 "screen" = "Ghi màn hình";
 "screenHelp" = "Không bắt buộc. Nhận dạng văn bản trong hình ảnh và ứng dụng không cho phép truy cập văn bản. Hình ảnh không rời khỏi máy Mac này.";
 "accessSteps" = "Bấm vào +, chọn parry, rồi chọn các ứng dụng mà parry được phép đọc văn bản.";
+"addAppsSteps" = "Để đọc văn bản từ các ứng dụng khác, hãy bấm vào ⓘ bên cạnh parry, rồi bấm vào + để thêm ứng dụng.";
 "appAccess" = "Cần có quyền để đọc văn bản từ %@.";
 "appAccessSteps" = "Bấm vào ⓘ bên cạnh parry và kiểm tra quyền truy cập vào %@. Nếu ứng dụng không có trong danh sách, hãy bấm vào + để thêm.";
 "enableSteps" = "Bật parry rồi mở lại ứng dụng nếu được yêu cầu.";
