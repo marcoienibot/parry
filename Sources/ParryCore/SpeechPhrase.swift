@@ -28,6 +28,7 @@ struct SpeechPhrase {
             // It would also read “100，200” as one number, so keep quoted numbers and ranges apart.
             spoken = spoken.replacing(#/”([，,]?)(?=“?[0-9])|”(?=“)/#) { ($0.1 ?? "") + " " }.filter { !"“”".contains($0) }
             spoken = spoken.replacing(#/([0-9]\s?[…—]++(?=\s?(?:US\$|[$€£¥￥])?\s?[0-9]))|[…—]++(?=[^。！？])/#) { $0.1 ?? "，" }
+            spoken = SpeechMandarin.spoken(spoken, isCut: isCut)
         } else {
             // Without a space, as in “1...5” or a URL, the dots aren't a pause.
             spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
