@@ -29,6 +29,13 @@
 "provider" = "Proveïdor";
 "system" = "Veus del Mac";
 "siriHelp" = "macOS no permet que les apps de tercers facin servir les veus de Siri.";
+"basic" = "Bàsica";
+"enhanced" = "Millorada";
+"premium" = "Prèmium";
+"tryPremium" = "Prova una veu prèmium per aconseguir una parla més natural";
+"downloadVoices" = "Descarrega més veus";
+"voiceSteps" = "A Accessibilitat → Lectura i veu, fes clic a ⓘ al costat de «Veu del sistema». Descarrega una veu prèmium o, si no n’hi ha cap, una de millorada. Després selecciona-la aquí.";
+"useVoice" = "Utilitza %@";
 "local" = "La veu es genera en aquest Mac.";
 "quality" = "Qualitat";
 "fullPrecision" = "Precisió completa";

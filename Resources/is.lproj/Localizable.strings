@@ -29,6 +29,13 @@
 "provider" = "Þjónustuveita";
 "system" = "Raddir á Mac";
 "siriHelp" = "macOS leyfir forritum þriðju aðila ekki að nota raddir Siri.";
+"basic" = "Grunnrödd";
+"enhanced" = "Endurbætt";
+"premium" = "Premium";
+"tryPremium" = "Prófaðu Premium-rödd til að fá eðlilegri upplestur";
+"downloadVoices" = "Sækja fleiri raddir";
+"voiceSteps" = "Í Aðgengi → Read & Speak skaltu smella á ⓘ við hliðina á „System voice“. Sæktu Premium-rödd eða endurbætta rödd ef Premium er ekki í boði. Veldu hana síðan hér.";
+"useVoice" = "Nota %@";
 "local" = "Talið er myndað á þessari Mac-tölvu.";
 "quality" = "Gæði";
 "fullPrecision" = "Full nákvæmni";

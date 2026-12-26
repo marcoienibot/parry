@@ -29,6 +29,13 @@
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
 "siriHelp" = "„macOS“ neleidžia trečiųjų šalių programoms naudoti „Siri“ balsų.";
+"basic" = "Paprastas";
+"enhanced" = "Patobulintas";
+"premium" = "Premium";
+"tryPremium" = "Išbandykite „Premium“ balsą, kad kalba skambėtų natūraliau";
+"downloadVoices" = "Atsisiųsti daugiau balsų";
+"voiceSteps" = "Dalyje „Prieinamumas“ → „Read & Speak“ spustelėkite ⓘ šalia „System voice“. Atsisiųskite „Premium“ balsą arba, jei jo nėra, patobulintą balsą. Tada pasirinkite jį čia.";
+"useVoice" = "Naudoti %@";
 "local" = "Kalba generuojama šiame „Mac“ kompiuteryje.";
 "quality" = "Kokybė";
 "fullPrecision" = "Visas tikslumas";

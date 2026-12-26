@@ -29,6 +29,13 @@
 "provider" = "Penyedia";
 "system" = "Suara Mac";
 "siriHelp" = "macOS tidak mengizinkan aplikasi pihak ketiga menggunakan suara Siri.";
+"basic" = "Dasar";
+"enhanced" = "Ditingkatkan";
+"premium" = "Premium";
+"tryPremium" = "Coba suara Premium agar ucapan terdengar lebih alami";
+"downloadVoices" = "Unduh suara lainnya";
+"voiceSteps" = "Di Aksesibilitas → Baca & Ucapkan, klik ⓘ di samping Suara Sistem. Unduh suara Premium atau, jika tidak tersedia, suara yang Ditingkatkan. Lalu pilih suara tersebut di sini.";
+"useVoice" = "Gunakan %@";
 "local" = "Suara dihasilkan di Mac ini.";
 "quality" = "Kualitas";
 "fullPrecision" = "Presisi penuh";

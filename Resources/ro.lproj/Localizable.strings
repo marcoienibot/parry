@@ -29,6 +29,13 @@
 "provider" = "Furnizor";
 "system" = "Vocile Mac-ului";
 "siriHelp" = "macOS nu permite aplicațiilor terțe să folosească vocile Siri.";
+"basic" = "De bază";
+"enhanced" = "Îmbunătățită";
+"premium" = "Premium";
+"tryPremium" = "Încercați o voce premium pentru o vorbire mai naturală";
+"downloadVoices" = "Descărcați mai multe voci";
+"voiceSteps" = "În Accesibilitate → Citire și enunțare, faceți clic pe ⓘ lângă „Voce sistem”. Descărcați o voce premium sau, dacă nu este disponibilă, o voce îmbunătățită. Apoi selectați-o aici.";
+"useVoice" = "Utilizați %@";
 "local" = "Vorbirea este generată pe acest Mac.";
 "quality" = "Calitate";
 "fullPrecision" = "Precizie completă";

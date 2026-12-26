@@ -29,6 +29,13 @@
 "provider" = "提供方";
 "system" = "Mac 声音";
 "siriHelp" = "macOS 不允许第三方 App 使用 Siri 声音。";
+"basic" = "基础音质";
+"enhanced" = "优化音质";
+"premium" = "高音质";
+"tryPremium" = "试用高音质声音，让朗读更自然";
+"downloadVoices" = "下载更多声音";
+"voiceSteps" = "在“辅助功能”→“阅读与朗读”中，点按“系统声音”旁的 ⓘ。下载高音质声音，如果没有，可下载优化音质声音。然后在这里选择下载的声音。";
+"useVoice" = "使用%@";
 "local" = "语音在这台 Mac 上生成。";
 "quality" = "音质";
 "fullPrecision" = "全精度";

@@ -166,7 +166,10 @@ struct MenuStatus {
         if opening { findSettings() }
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { reader.refreshPermissions() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        reader.refreshPermissions()
+        if navigation.page == .voice, reader.preferences.provider == .system { reader.refreshVoices() }
+    }
     func windowDidResignKey(_ notification: Notification) { reader.finishRecording() }
     func windowWillClose(_ notification: Notification) {
         reader.finishRecording()

@@ -32,6 +32,33 @@ import Testing
     }
 }
 
+@Test func settingsSearchMatchesLocalizedVoiceTiersAndDownloads() throws {
+    let labels = try translationTable("de")
+    for key in ["basic", "enhanced", "premium", "downloadVoices"] {
+        let query = try #require(labels[key])
+        #expect(Page.voice.matches(query, localize: { labels[$0] ?? "" }))
+    }
+}
+
+@Test func settingsSearchKeepsVoiceGuidanceFromShadowingOtherPages() throws {
+    let cases: [(String, String, Page)] = [
+        ("en", "access", .permissions), ("en", "openSettings", .permissions),
+        ("et", "style", .highlight), ("ur", "style", .highlight),
+        ("fil", "word", .highlight), ("vi", "word", .highlight)
+    ]
+    for (language, key, page) in cases {
+        let labels = try translationTable(language)
+        let query = try #require(labels[key])
+        #expect(page.matches(query, localize: { labels[$0] ?? "" }))
+        #expect(!Page.voice.matches(query, localize: { labels[$0] ?? "" }), "\(language) \(query)")
+    }
+}
+
+@Test @MainActor func macVoiceLinkReachesReadAndSpeak() {
+    #expect(VoicePicker.settingsURL.absoluteString ==
+            "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?TextToSpeech")
+}
+
 @Test func settingsSearchIncludesShortcutInstructions() {
     for key in ["record", "guide", "press"] {
         #expect(Page.general.matches(L(key)))

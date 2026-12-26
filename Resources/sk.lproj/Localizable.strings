@@ -29,6 +29,13 @@
 "provider" = "Poskytovateľ";
 "system" = "Hlasy Macu";
 "siriHelp" = "macOS neumožňuje apkám tretích strán používať hlasy Siri.";
+"basic" = "Základný";
+"enhanced" = "Vylepšený";
+"premium" = "Prémiový";
+"tryPremium" = "Vyskúšajte prémiový hlas s prirodzenejším prejavom";
+"downloadVoices" = "Stiahnuť ďalšie hlasy";
+"voiceSteps" = "V časti Prístupnosť → Čítanie a rozprávanie kliknite na ⓘ vedľa položky Systémový hlas. Stiahnite si prémiový hlas alebo, ak nie je k dispozícii, vylepšený hlas. Potom ho tu vyberte.";
+"useVoice" = "Použiť %@";
 "local" = "Reč sa generuje na tomto Macu.";
 "quality" = "Kvalita";
 "fullPrecision" = "Plná presnosť";

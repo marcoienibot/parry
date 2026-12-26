@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 import ParryCore
 
@@ -30,7 +31,8 @@ enum Page: String, CaseIterable {
              "shortcut", "shortcutHelp", "record", "press", "guide",
              "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
         case .voice:
-            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri"]
+            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri",
+             "basic", "enhanced", "premium", "downloadVoices"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
@@ -140,6 +142,10 @@ struct Settings: View {
         }
         .onExitCommand { navigation.query = ""; searching = false }
         .onReceive(NotificationCenter.default.publisher(for: .findSettings)) { _ in searching = true }
+        .onReceive(NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
+            .receive(on: RunLoop.main)) { _ in
+            if reader.preferences.provider == .system { reader.refreshVoices() }
+        }
     }
 
     @ViewBuilder private var general: some View {

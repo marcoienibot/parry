@@ -29,6 +29,13 @@
 "provider" = "Mtoa huduma";
 "system" = "Sauti za Mac";
 "siriHelp" = "macOS hairuhusu programu za wahusika wengine kutumia sauti za Siri.";
+"basic" = "Msingi";
+"enhanced" = "Iliyoboreshwa";
+"premium" = "Premium";
+"tryPremium" = "Jaribu sauti ya Premium ili usikie matamshi ya asili zaidi";
+"downloadVoices" = "Pakua sauti zaidi";
+"voiceSteps" = "Katika Ufikivu → Read & Speak, bofya ⓘ kando ya System voice. Pakua sauti ya Premium au sauti iliyoboreshwa ikiwa Premium haipatikani. Kisha uichague hapa.";
+"useVoice" = "Tumia %@";
 "local" = "Sauti hutengenezwa kwenye Mac hii.";
 "quality" = "Ubora";
 "fullPrecision" = "Usahihi kamili";

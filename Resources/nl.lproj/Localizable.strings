@@ -29,6 +29,13 @@
 "provider" = "Aanbieder";
 "system" = "Mac-stemmen";
 "siriHelp" = "macOS staat niet toe dat apps van derden Siri-stemmen gebruiken.";
+"basic" = "Basis";
+"enhanced" = "Verbeterd";
+"premium" = "Premium";
+"tryPremium" = "Probeer een premiumstem voor natuurlijkere spraak";
+"downloadVoices" = "Meer stemmen downloaden";
+"voiceSteps" = "Klik in Toegankelijkheid → Lezen en spreken op ⓘ naast ‘Systeemstem’. Download een premiumstem of, als die er niet is, een verbeterde stem. Selecteer de stem daarna hier.";
+"useVoice" = "Gebruik %@";
 "local" = "De spraak wordt op deze Mac gegenereerd.";
 "quality" = "Kwaliteit";
 "fullPrecision" = "Volledige precisie";

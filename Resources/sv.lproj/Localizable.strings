@@ -29,6 +29,13 @@
 "provider" = "Leverantör";
 "system" = "Mac-röster";
 "siriHelp" = "macOS tillåter inte att appar från tredje part använder Siri-röster.";
+"basic" = "Enkel";
+"enhanced" = "Förbättrad";
+"premium" = "Premium";
+"tryPremium" = "Prova en premiumröst för naturligare tal";
+"downloadVoices" = "Hämta fler röster";
+"voiceSteps" = "Klicka på ⓘ bredvid Systemröst under Hjälpmedel → Uppläsning och tal. Hämta en premiumröst eller en förbättrad röst om det inte finns någon premiumröst. Välj den sedan här.";
+"useVoice" = "Använd %@";
 "local" = "Talet skapas på den här Mac-datorn.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Full precision";
