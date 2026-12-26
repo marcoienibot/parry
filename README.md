@@ -103,7 +103,9 @@ If an update is available, quit parry and [run the curl command again](#with-cur
 
 To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences and turns off Launch at login. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
 
-**Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed system voices. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
+**Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
+
+**Why don’t I see Siri voices?** [macOS doesn't let third-party apps use Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). Choose another voice in your language and click **Listen** to try it.
 
 For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
 

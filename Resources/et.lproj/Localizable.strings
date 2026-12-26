@@ -28,6 +28,7 @@
 "resetPrompt" = "Kas lähtestada kõik parry sätted? macOS-i õigused ei muutu.";
 "provider" = "Pakkuja";
 "system" = "Maci hääled";
+"siriHelp" = "macOS ei luba kolmandate osapoolte rakendustel Siri hääli kasutada.";
 "local" = "Kõne luuakse selles Macis.";
 "quality" = "Kvaliteet";
 "fullPrecision" = "Täistäpsus";

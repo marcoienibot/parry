@@ -28,6 +28,7 @@
 "resetPrompt" = "Visszaállítja a parry összes beállítását? A macOS engedélyei nem változnak.";
 "provider" = "Szolgáltató";
 "system" = "A Mac hangjai";
+"siriHelp" = "A macOS nem engedi, hogy külső fejlesztők appjai a Siri hangjait használják.";
 "local" = "A beszéd ezen a Macen jön létre.";
 "quality" = "Minőség";
 "fullPrecision" = "Teljes pontosság";

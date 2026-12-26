@@ -29,7 +29,8 @@ enum Page: String, CaseIterable {
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide",
              "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
-        case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
+        case .voice:
+            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
@@ -38,7 +39,11 @@ enum Page: String, CaseIterable {
         // Some translations put a space before a button’s ellipsis.
         let words = query.split { $0.isWhitespace || $0 == "." || $0 == "…" }
         guard !words.isEmpty else { return true }
-        let labels = ([rawValue] + terms).map(localize)
+        var labels = ([rawValue] + terms).map(localize)
+        // Match compounds like “Siri-Stimmen” without indexing unrelated words from the tooltip.
+        if self == .voice && query.localizedStandardContains("Siri") {
+            labels.append(localize("siriHelp"))
+        }
         return words.allSatisfy { word in labels.contains { $0.localizedStandardContains(word) } }
     }
 }
@@ -211,9 +216,9 @@ struct Settings: View {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
             }
-            VoicePicker(voices: reader.voices, selection: Binding(get: { reader.voice }, set: {
-                reader.preferences.voices[reader.preferences.providerID] = $0
-            }))
+            VoicePicker(provider: reader.preferences.provider, voices: reader.voices,
+                        selection: Binding(get: { reader.voice },
+                                           set: { reader.preferences.voices[reader.preferences.providerID] = $0 }))
             if reader.preferences.provider == .kokoro {
                 Picker(L("quality"), selection: $reader.preferences.quality) {
                     Text(L("fullPrecision")).tag(KokoroQuality.full)

@@ -28,6 +28,7 @@
 "resetPrompt" = "Ungependa kuweka upya mipangilio yote ya parry? Ruhusa za macOS hazitabadilika.";
 "provider" = "Mtoa huduma";
 "system" = "Sauti za Mac";
+"siriHelp" = "macOS hairuhusu programu za wahusika wengine kutumia sauti za Siri.";
 "local" = "Sauti hutengenezwa kwenye Mac hii.";
 "quality" = "Ubora";
 "fullPrecision" = "Usahihi kamili";

@@ -28,6 +28,7 @@
 "resetPrompt" = "Nollataanko kaikki parryn asetukset? macOS:n käyttöoikeudet eivät muutu.";
 "provider" = "Tarjoaja";
 "system" = "Macin äänet";
+"siriHelp" = "macOS ei salli muiden valmistajien appien käyttää Siri-ääniä.";
 "local" = "Puhe tuotetaan tällä Macilla.";
 "quality" = "Laatu";
 "fullPrecision" = "Täysi tarkkuus";

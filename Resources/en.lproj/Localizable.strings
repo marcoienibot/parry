@@ -28,6 +28,7 @@
 "resetPrompt" = "Reset all parry settings? macOS permissions won’t change.";
 "provider" = "Provider";
 "system" = "Mac voices";
+"siriHelp" = "macOS doesn't let third-party apps use Siri voices.";
 "local" = "Speech is generated on this Mac.";
 "quality" = "Quality";
 "fullPrecision" = "Full precision";

@@ -28,6 +28,7 @@
 "resetPrompt" = "Atiestatīt visus parry iestatījumus? macOS atļaujas nemainīsies.";
 "provider" = "Pakalpojuma sniedzējs";
 "system" = "Mac balsis";
+"siriHelp" = "macOS neļauj trešo pušu lietotnēm izmantot Siri balsis.";
 "local" = "Runa tiek ģenerēta šajā Mac datorā.";
 "quality" = "Kvalitāte";
 "fullPrecision" = "Pilna precizitāte";

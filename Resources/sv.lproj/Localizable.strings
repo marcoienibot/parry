@@ -28,6 +28,7 @@
 "resetPrompt" = "Vill du återställa alla inställningar i parry? Behörigheter i macOS ändras inte.";
 "provider" = "Leverantör";
 "system" = "Mac-röster";
+"siriHelp" = "macOS tillåter inte att appar från tredje part använder Siri-röster.";
 "local" = "Talet skapas på den här Mac-datorn.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Full precision";

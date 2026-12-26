@@ -28,6 +28,7 @@
 "resetPrompt" = "هل تريد إعادة تعيين كل إعدادات parry؟ لن تتغير أذونات macOS.";
 "provider" = "المزوّد";
 "system" = "أصوات Mac";
+"siriHelp" = "لا يسمح macOS لتطبيقات الجهات الخارجية باستخدام أصوات Siri.";
 "local" = "يُولَّد الكلام على جهاز Mac هذا.";
 "quality" = "الجودة";
 "fullPrecision" = "دقة كاملة";
