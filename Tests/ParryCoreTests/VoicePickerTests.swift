@@ -80,7 +80,7 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
 @Test func voiceSearchSubmissionIgnoresBlankQueries() throws {
     let bella = try #require(SpeechVoice.kokoro.first { $0.name == "Bella" })
     let group = try #require(VoiceGroup.grouped([bella], locale: .current).first)
-    for query in ["", "  \t\n "] {
+    for query in ["", "  \t\n ", " · "] {
         let sections = group.sections(matching: query)
         #expect(!sections.isEmpty)
         #expect(VoiceGroup.submittedVoice(for: query, in: sections) == nil)
@@ -99,13 +99,28 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
         let matches = group.sections(matching: query)
         #expect(matches.map(\.voices) == [[fred, reed]])
         #expect(VoiceGroup.submittedVoice(for: query, in: matches) == nil)
+        #expect(VoiceGroup.submittedVoice(for: query, in: matches, highlightedID: reed.id) == reed)
+        #expect(VoiceGroup.submittedVoice(for: query, in: matches, highlightedID: premium.id) == nil)
     }
-    #expect(VoiceGroup.submittedVoice(for: "Ava", in: group.sections(matching: "Ava")) == nil)
+    let tiers = group.sections(matching: "Ava")
+    #expect(VoiceGroup.submittedVoice(for: "Ava", in: tiers) == nil)
+    #expect(VoiceGroup.submittedVoice(for: "Ava", in: tiers, highlightedID: enhanced.id) == enhanced)
     let thai = try translationTable("th")
     let matches = group.sections(matching: "ava ENH") { thai[$0] ?? $0 }
     #expect(VoiceGroup.submittedVoice(for: "ava ENH", in: matches) == enhanced)
     let french = try translationTable("fr")
     #expect(group.sections(matching: "qualite", localize: { french[$0] ?? $0 }).map(\.voices) == [[premium]])
+}
+
+@Test func voiceSearchIgnoresStandaloneSeparatorsInSuggestions() throws {
+    let premium = macVoice("p", .premium, name: "Ava")
+    let enhanced = macVoice("e", .enhanced, name: "Ava")
+    let group = try #require(VoiceGroup.grouped([premium, enhanced], locale: .current).first)
+    for query in [group.name(for: premium), "Ava · Premium", "Ava — Premium"] {
+        let sections = group.sections(matching: query)
+        #expect(sections.map(\.voices) == [[premium]])
+        #expect(VoiceGroup.submittedVoice(for: query, in: sections) == premium)
+    }
 }
 
 @Test func voiceSearchMatchesNamesAndTiersAndOmitsEmptySections() throws {
