@@ -5,17 +5,26 @@ public enum SpeechResult: Sendable {
     case completed, empty, failed
 }
 
-/// Rendering a later phrase may finish, or fail, before the current audio ends.
-/// Hold either outcome until the playback delegate asks for it.
-enum SpeechPrefetch<Audio> {
-    case waiting
-    case ready(Audio, SpeechPhrase)
-    case finished(SpeechResult)
+/// Rendering later phrases may finish, or fail, before the current audio ends.
+/// Hold each outcome, in order, until the playback delegate asks for it.
+struct SpeechPrefetch<Audio> {
+    enum Outcome {
+        case ready(Audio, SpeechPhrase)
+        case finished(SpeechResult)
+    }
+    private var outcomes: [Outcome] = []
 
-    mutating func take(playing: Bool) -> Self {
-        guard !playing else { return .waiting }
-        defer { self = .waiting }
-        return self
+    /// One short phrase ends before a long one is rendered, so keep two.
+    /// Nothing follows the end of the text or a failure.
+    var isFull: Bool {
+        if case .finished = outcomes.last { return true }
+        return outcomes.count == 2
+    }
+
+    mutating func add(_ outcome: Outcome) { outcomes.append(outcome) }
+
+    mutating func take(playing: Bool) -> Outcome? {
+        playing || outcomes.isEmpty ? nil : outcomes.removeFirst()
     }
 }
 
@@ -34,7 +43,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var session = UUID()
     private var job: SpeechJob?
     private var phrases = SpeechPhrases()
-    private var next: SpeechPrefetch<AVAudioPlayer> = .waiting
+    private var next = SpeechPrefetch<AVAudioPlayer>()
     private var player: AVAudioPlayer?
     private var highlight: Task<Void, Never>?
     private var speaker = SpeechVoice.kokoro[0]
@@ -73,7 +82,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         highlight = nil
         player?.stop()
         player = nil
-        next = .waiting
+        next = SpeechPrefetch()
         phrases = SpeechPhrases()
     }
 
@@ -109,10 +118,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         callback?(result)
     }
 
-    // Prepare at most one phrase ahead while the current one plays.
+    // Render one phrase at a time until two are ready to follow the current one.
     private func prefetch() {
+        guard job == nil, !next.isFull else { return }
         guard let phrase = phrases.next() else {
-            next = .finished(player == nil ? .empty : .completed)
+            next.add(.finished(player == nil ? .empty : .completed))
             playNext()
             return
         }
@@ -120,9 +130,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             guard let self, self.session == session else { return }
             self.job = nil
             if let data, let audio = try? AVAudioPlayer(data: data), audio.prepareToPlay() {
-                self.next = .ready(audio, phrase)
+                self.next.add(.ready(audio, phrase))
             } else {
-                self.next = .finished(.failed)
+                self.next.add(.finished(.failed))
             }
             self.playNext()
         }
@@ -130,7 +140,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     private func playNext() {
         switch next.take(playing: player != nil) {
-        case .waiting: return
+        case nil: prefetch()
         case .finished(let result): finish(result)
         case .ready(let audio, let phrase): play(audio, phrase: phrase)
         }
