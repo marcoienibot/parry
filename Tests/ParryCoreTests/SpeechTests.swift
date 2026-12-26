@@ -704,3 +704,25 @@ private func wav(_ runs: (Double, Int16)...) -> Data {
     // Leave room for soft consonants even at full speed.
     #expect(timing.pause(at: .word, speed: 1.6) == 0.06)
 }
+
+@Test func speechSpreadsWordsOverTheVoiceOnly() {
+    let timing = SpeechTiming(wav: wav((0.25, 0), (1, 9000), (0.5, 0)))
+    #expect(timing.time(at: 0) == 0.25)
+    #expect(timing.time(at: 0.5) == 0.75)
+    #expect(timing.time(at: 1) == 1.25)
+
+    func fractions(_ text: String) -> [Double] {
+        SpeechPhrase(text: text, range: NSRange(location: 0, length: text.utf16.count)).onsets.map(\.fraction)
+    }
+    // Nobody speaks after the last word. Punctuation counts only between words.
+    #expect(fractions("Bring water") == [0, 0.5])
+    #expect(fractions("Bring water.") == [0, 0.5])
+    #expect(fractions("Bring, water.")[1] > 0.5)
+    for hyphen in ["-", "\u{2010}", "\u{2011}"] {
+        #expect(fractions("well\(hyphen)known bird") == fractions("well known bird"))
+    }
+    #expect(fractions("In 1932 we")[2] > fractions("In rain we")[2])
+    #expect(fractions("१९३२ में")[1] > 0.8)
+    #expect(fractions("一起去公园") == fractions("大家去公园"))
+    #expect(fractions("2026年去")[1] < 0.75)
+}

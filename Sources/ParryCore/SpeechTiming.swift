@@ -19,6 +19,10 @@ struct SpeechTiming {
         voice = Double(start) / 24000 ... Double(end) / 24000
     }
 
+    func time(at fraction: Double) -> TimeInterval {
+        voice.lowerBound + fraction * (voice.upperBound - voice.lowerBound)
+    }
+
     /// The silence to leave before the next voice.
     func pause(at end: SpeechBreak, speed: Double) -> TimeInterval {
         switch end {
