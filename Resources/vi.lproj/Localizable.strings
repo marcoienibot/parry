@@ -29,6 +29,9 @@
 "provider" = "Nhà cung cấp";
 "system" = "Giọng đọc của Mac";
 "siriHelp" = "macOS không cho phép ứng dụng của bên thứ ba sử dụng giọng đọc của Siri.";
+"voiceLanguage" = "Ngôn ngữ";
+"defaultVoice" = "Mặc định";
+"novelty" = "Giọng vui nhộn";
 "basic" = "Cơ bản";
 "enhanced" = "Nâng cao";
 "premium" = "Cao cấp";

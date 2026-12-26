@@ -29,6 +29,9 @@
 "provider" = "Szolgáltató";
 "system" = "A Mac hangjai";
 "siriHelp" = "A macOS nem engedi, hogy külső fejlesztők appjai a Siri hangjait használják.";
+"voiceLanguage" = "Nyelv";
+"defaultVoice" = "Alapértelmezett";
+"novelty" = "Vicces hangok";
 "basic" = "Alap";
 "enhanced" = "Továbbfejlesztett";
 "premium" = "Prémium";

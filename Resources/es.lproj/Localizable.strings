@@ -29,6 +29,9 @@
 "provider" = "Proveedor";
 "system" = "Voces del Mac";
 "siriHelp" = "macOS no permite que las apps de terceros usen las voces de Siri.";
+"voiceLanguage" = "Idioma";
+"defaultVoice" = "Por omisión";
+"novelty" = "Voces divertidas";
 "basic" = "Básica";
 "enhanced" = "Mejorada";
 "premium" = "Premium";

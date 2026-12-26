@@ -29,6 +29,9 @@
 "provider" = "Penyedia";
 "system" = "Suara Mac";
 "siriHelp" = "macOS tidak membenarkan app pihak ketiga menggunakan suara Siri.";
+"voiceLanguage" = "Bahasa";
+"defaultVoice" = "Lalai";
+"novelty" = "Suara lucu";
 "basic" = "Asas";
 "enhanced" = "Dipertingkat";
 "premium" = "Premium";

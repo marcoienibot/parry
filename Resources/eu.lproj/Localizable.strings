@@ -29,6 +29,9 @@
 "provider" = "Hornitzailea";
 "system" = "Mac-eko ahotsak";
 "siriHelp" = "macOSek ez die hirugarrenen aplikazioei Siriren ahotsak erabiltzen uzten.";
+"voiceLanguage" = "Hizkuntza";
+"defaultVoice" = "Lehenetsia";
+"novelty" = "Ahots dibertigarriak";
 "basic" = "Oinarrizkoa";
 "enhanced" = "Hobetua";
 "premium" = "Premium";

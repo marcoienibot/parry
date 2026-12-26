@@ -34,7 +34,7 @@ import Testing
 
 @Test func settingsSearchMatchesLocalizedVoiceTiersAndDownloads() throws {
     let labels = try translationTable("de")
-    for key in ["basic", "enhanced", "premium", "downloadVoices"] {
+    for key in ["voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"] {
         let query = try #require(labels[key])
         #expect(Page.voice.matches(query, localize: { labels[$0] ?? "" }))
     }

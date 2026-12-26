@@ -29,6 +29,9 @@
 "provider" = "Pakalpojuma sniedzējs";
 "system" = "Mac balsis";
 "siriHelp" = "macOS neļauj trešo pušu lietotnēm izmantot Siri balsis.";
+"voiceLanguage" = "Valoda";
+"defaultVoice" = "Noklusējuma";
+"novelty" = "Jautras balsis";
 "basic" = "Pamata";
 "enhanced" = "Uzlabota";
 "premium" = "Premium";

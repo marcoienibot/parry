@@ -29,6 +29,9 @@
 "provider" = "Pružatelj";
 "system" = "Glasovi na Macu";
 "siriHelp" = "macOS ne dopušta aplikacijama drugih proizvođača upotrebu glasova Siri.";
+"voiceLanguage" = "Jezik";
+"defaultVoice" = "Zadano";
+"novelty" = "Zabavni glasovi";
 "basic" = "Osnovni";
 "enhanced" = "Poboljšani";
 "premium" = "Vrhunski";

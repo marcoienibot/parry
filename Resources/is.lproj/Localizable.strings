@@ -29,6 +29,9 @@
 "provider" = "Þjónustuveita";
 "system" = "Raddir á Mac";
 "siriHelp" = "macOS leyfir forritum þriðju aðila ekki að nota raddir Siri.";
+"voiceLanguage" = "Tungumál";
+"defaultVoice" = "Sjálfgefið";
+"novelty" = "Skemmtiraddir";
 "basic" = "Grunnrödd";
 "enhanced" = "Endurbætt";
 "premium" = "Premium";

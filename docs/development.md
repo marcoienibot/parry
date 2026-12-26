@@ -47,6 +47,12 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
+### Choosing a voice
+
+1. Open **Voice** with Kokoro selected. Check that the US English list starts with Adam and marks Heart as the default. Search for Bella, play the sample and close the picker. Confirm that the preview stops and the saved voice stays the same.
+2. Reopen the picker and switch to Italian in the language dropdown. Preview Nicola and Sara, select one by name and check that **Listen** reads the Italian sample. Switch providers and back to verify that the choice persists.
+3. In **Mac voices**, check the available quality headings and the separate novelty section. If a name appears in several tiers, search for the name and a tier together. Confirm that only the matching version remains and that selecting it shows the correct tier in Settings.
+
 ### Opening Settings
 
 1. With Settings closed and TextEdit in front, click **Settings…** in the parrot menu. Type `voice` immediately. Check that Search filters the sidebar and TextEdit receives no text. Press ⌘W and check that typing returns to TextEdit.

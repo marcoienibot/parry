@@ -29,6 +29,9 @@
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
 "siriHelp" = "„macOS“ neleidžia trečiųjų šalių programoms naudoti „Siri“ balsų.";
+"voiceLanguage" = "Kalba";
+"defaultVoice" = "Numatytasis";
+"novelty" = "Linksmi balsai";
 "basic" = "Paprastas";
 "enhanced" = "Patobulintas";
 "premium" = "Premium";

@@ -29,6 +29,9 @@
 "provider" = "ספק";
 "system" = "קולות ה־Mac";
 "siriHelp" = "מערכת macOS לא מאפשרת ליישומי צד שלישי להשתמש בקולות של Siri.";
+"voiceLanguage" = "שפה";
+"defaultVoice" = "ברירת מחדל";
+"novelty" = "קולות משעשעים";
 "basic" = "בסיסי";
 "enhanced" = "משופר";
 "premium" = "פרימיום";

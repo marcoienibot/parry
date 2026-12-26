@@ -29,6 +29,9 @@
 "provider" = "فراہم کنندہ";
 "system" = "Mac کی آوازیں";
 "siriHelp" = "تھرڈ پارٹی ایپس macOS میں Siri کی آوازیں استعمال نہیں کر سکتیں۔";
+"voiceLanguage" = "زبان";
+"defaultVoice" = "ڈیفالٹ";
+"novelty" = "مزاحیہ آوازیں";
 "basic" = "بنیادی";
 "enhanced" = "بہتر";
 "premium" = "پریمیم";

@@ -178,6 +178,29 @@ import Testing
     #expect(preferences.opacity == Preferences().opacity)
 }
 
+@Test @MainActor func pickerPreviewsReplaceAndStopWithoutSavingTheCandidate() throws {
+    _ = NSApplication.shared
+    let suite = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let reader = Reader(store: store, checkAccess: { _ in true })
+    reader.refreshVoices()
+    let saved = try #require(reader.voices.first { $0.name == "Bella" })
+    reader.voice = saved.id
+    let italian = try #require(reader.voices.first { $0.name == "Sara" })
+    let french = try #require(reader.voices.first { $0.name == "Siwis" })
+    reader.preview(italian)
+    #expect(reader.previewVoice == italian.id)
+    #expect(reader.voice == saved.id)
+    reader.preview(french)
+    #expect(reader.previewVoice == french.id)
+    #expect(reader.active == .preview)
+    reader.preview(french)
+    #expect(reader.previewVoice == nil)
+    #expect(reader.active == nil)
+    #expect(Preferences.load(from: store).voices == ["kokoro": saved.id])
+}
+
 @Test @MainActor func macVoiceRefreshPreservesSavedIDsEvenWhenAVoiceIsMissing() throws {
     _ = NSApplication.shared
     let suite = UUID().uuidString

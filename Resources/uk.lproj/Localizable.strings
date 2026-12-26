@@ -29,6 +29,9 @@
 "provider" = "Постачальник";
 "system" = "Голоси Mac";
 "siriHelp" = "macOS не дозволяє стороннім програмам використовувати голоси Siri.";
+"voiceLanguage" = "Мова";
+"defaultVoice" = "Типовий";
+"novelty" = "Кумедні голоси";
 "basic" = "Базовий";
 "enhanced" = "Вдосконалений";
 "premium" = "Високої якості";

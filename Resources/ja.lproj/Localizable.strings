@@ -29,6 +29,9 @@
 "provider" = "プロバイダ";
 "system" = "Macの声";
 "siriHelp" = "macOSでは他社製アプリでSiriの声を使用できません。";
+"voiceLanguage" = "言語";
+"defaultVoice" = "デフォルト";
+"novelty" = "おもしろい声";
 "basic" = "基本";
 "enhanced" = "拡張";
 "premium" = "プレミアム";

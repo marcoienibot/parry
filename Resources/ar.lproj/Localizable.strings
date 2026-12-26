@@ -29,6 +29,9 @@
 "provider" = "المزوّد";
 "system" = "أصوات Mac";
 "siriHelp" = "لا يسمح macOS لتطبيقات الجهات الخارجية باستخدام أصوات Siri.";
+"voiceLanguage" = "اللغة";
+"defaultVoice" = "الافتراضي";
+"novelty" = "أصوات طريفة";
 "basic" = "أساسي";
 "enhanced" = "محسّن";
 "premium" = "استثنائي";
