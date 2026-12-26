@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 import Testing
 @testable import ParryCore
 
@@ -181,6 +181,9 @@ func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) thr
         #expect(data[8..<12] == Data("WAVE".utf8))
         #expect(data.count > 5000)
         #expect(data.dropFirst(44).contains { $0 != 0 })
+        let timing = SpeechTiming(wav: data)
+        #expect(try abs(timing.duration - AVAudioPlayer(data: data).duration) < 0.001)
+        #expect(timing.voice.lowerBound < 0.06)
         return data.count
     }
     let slower = try render("3", "Take your time.", speed: 0.6)
@@ -605,19 +608,19 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
             ["Green", "parrots", "fly", "high", "Next", "paragraph"])
 }
 
-@Test func speechPrefetchDeliversTwoPhrasesInOrderOnlyAfterPlaybackEnds() {
+@Test func speechPrefetchDeliversTwoPhrasesInOrderOnlyAfterTheVoiceStops() {
     let phrase = SpeechPhrase(text: "Ready", range: NSRange(location: 0, length: 5))
     var next = SpeechPrefetch<Int>()
-    #expect(next.take(playing: false) == nil)
+    #expect(next.take(speaking: false, playing: false) == nil)
     next.add(.ready(1, phrase))
     #expect(!next.isFull)
     next.add(.ready(2, phrase))
     #expect(next.isFull)
-    guard next.take(playing: true) == nil,
-          case .ready(1, _) = next.take(playing: false),
+    guard next.take(speaking: true, playing: true) == nil,
+          case .ready(1, _) = next.take(speaking: false, playing: true),
           !next.isFull,
-          case .ready(2, _) = next.take(playing: false),
-          next.take(playing: false) == nil else {
+          case .ready(2, _) = next.take(speaking: false, playing: false),
+          next.take(speaking: false, playing: false) == nil else {
         Issue.record("Prefetched audio must be delivered once and in order, after the current phrase.")
         return
     }
@@ -630,11 +633,12 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
         next.add(.ready(1, phrase))
         next.add(.finished(result))
         #expect(next.isFull)
-        guard next.take(playing: true) == nil,
-              case .ready(1, _) = next.take(playing: false),
+        guard next.take(speaking: true, playing: true) == nil,
+              case .ready(1, _) = next.take(speaking: false, playing: false),
               next.isFull,
-              next.take(playing: true) == nil,
-              case .finished(result) = next.take(playing: false) else {
+              // The last voice has stopped, but its audio hasn't.
+              next.take(speaking: false, playing: true) == nil,
+              case .finished(result) = next.take(speaking: false, playing: false) else {
             Issue.record("An ending must not interrupt or replace audio that is ready.")
             return
         }
@@ -662,4 +666,41 @@ private let macVoiceReports: [(voice: String, text: String, reported: [ClosedRan
 func speechHighlightsWholeWordsWithMacVoices(voice: String, text: String, reported: [ClosedRange<Int>], expected: [String]) {
     let ranges = SpeechRanges(text, voice: voice, language: String(voice.prefix(2)))
     #expect(reported.compactMap { ranges.words(at: NSRange($0)) }.map((text as NSString).substring) == expected)
+}
+
+@Test func speechRecordsWhereEachPhraseEnds() {
+    let clause = "After the rain stopped, we crossed the river and walked into town,"
+    let words = "the children climbed the narrow stairs to the top of the hill and " + String(repeating: "wave ", count: 20)
+    #expect(SpeechPhrases(clause + " " + words + "goodbye.").map(\.end) == [.clause, .word, .sentence])
+    #expect(SpeechPhrases("Chapter one\n\nIt was late.").map(\.end) == [.sentence, .sentence])
+    #expect(SpeechPhrases("“Are you coming with us today?”\n\nNobody (it seemed) replied.").map(\.end) == [.sentence, .sentence])
+    let chinese = ["天气真好，", "我们一起去附近的超市买一些新鲜水果然后沿着河边的小路慢慢走回家给大家准备午饭吧。"]
+    #expect(SpeechPhrases(chinese.joined()).map(\.end) == [.clause, .sentence])
+}
+
+/// 24 kHz samples, given as (seconds, level) runs, after an empty header.
+private func wav(_ runs: (Double, Int16)...) -> Data {
+    let samples = runs.flatMap { run in (0..<Int(run.0 * 24000)).map { $0.isMultiple(of: 2) ? run.1 : -run.1 } }
+    return Data(count: 44) + samples.withUnsafeBytes { Data($0) }
+}
+
+@Test func speechTimingFindsTheVoiceBetweenQuietEdges() {
+    let timing = SpeechTiming(wav: wav((0.25, 0), (0.25, 9000), (0.5, 0), (0.25, 400), (0.25, 200)))
+    #expect(timing.duration == 1.5)
+    #expect(timing.voice == 0.25...1.25)
+    let silent = SpeechTiming(wav: wav((0.5, 200)))
+    #expect(silent.voice == 0...0.5)
+    #expect(SpeechTiming(wav: Data(count: 44)).voice == 0...0)
+    #expect(SpeechTiming(wav: Data()).duration == 0)
+}
+
+@Test func speechPausesByTheKindOfBreakAndTheSpeed() {
+    let timing = SpeechTiming(wav: wav((0.25, 0), (1, 9000), (0.25, 0)))
+    #expect(timing.pause(at: .word, speed: 1) == 0.08)
+    #expect(timing.pause(at: .clause, speed: 1) == 0.2)
+    #expect(abs(timing.pause(at: .sentence, speed: 1) - 0.55) < 0.001)
+    #expect(timing.pause(at: .clause, speed: 1.6) < 0.2)
+    #expect(timing.pause(at: .word, speed: 0.6) > 0.08)
+    // Leave room for soft consonants even at full speed.
+    #expect(timing.pause(at: .word, speed: 1.6) == 0.06)
 }

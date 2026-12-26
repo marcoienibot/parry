@@ -1,8 +1,14 @@
 import Foundation
 
+/// Where a phrase ends, which decides how long to pause after it.
+enum SpeechBreak {
+    case word, clause, sentence
+}
+
 struct SpeechPhrase {
     let text: String
     let range: NSRange
+    var end = SpeechBreak.sentence
     /// Whether a long sentence was cut right before or after this part.
     var isCut = (start: false, end: false)
 
@@ -86,13 +92,18 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             let start = offset
             offset += piece.utf16.count
             remaining = remaining[end...]
-            while let last = piece.last, isSpace(last) { piece.removeLast() }
+            var newlines = 0
+            while let last = piece.last, isSpace(last) {
+                if last.isNewline { newlines += 1 }
+                piece.removeLast()
+            }
             let text = String(piece)
             if text.rangeOfCharacter(from: .alphanumerics) != nil {
                 // Shorter playback leaves less time to prepare the next phrase.
                 let length = text.reduce(0) { $0 + measure($1).weight }
                 wordTarget = Swift.min(96, Swift.max(48, length + 24))
                 return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count),
+                                    end: newlines > 1 ? .sentence : punctuation(endingAt: text),
                                     isCut: (wasCut, isCut))
             }
         }
@@ -108,6 +119,11 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         let isIdeographic = character.unicodeScalars.first?.properties.isIdeographic == true
         let weight = character.isNumber || isIdeographic ? 3 : 1
         return (Swift.max(weight, character.unicodeScalars.count), isIdeographic)
+    }
+
+    private func punctuation(endingAt text: String) -> SpeechBreak {
+        guard let mark = text.trimmingCharacters(in: Self.delimiters).last else { return .word }
+        return ".!?。！？।॥".contains(mark) ? .sentence : ",;:，；：、—–…".contains(mark) ? .clause : .word
     }
 
     /// The word ending a possible sentence, and the one before it. A word on the line above

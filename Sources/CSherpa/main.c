@@ -3,6 +3,7 @@
 // Input: "speaker rate-in-hundredths language utf8-size\n" then exactly that many bytes.
 // Output: little-endian uint32 byte count followed by a mono PCM WAV, or zero on failure.
 #include "c-api.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,10 +13,15 @@ static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
     uint32_t size = 0;
     char *wave = NULL;
     if (audio && audio->n > 0 && audio->n <= 24000 * 90) {
-        size = (uint32_t)SherpaOnnxWaveFileSize(audio->n);
+        // Keep 50 ms of the silence before the voice, so speech starts sooner.
+        // SpeechTiming finds the voice with the same threshold.
+        int start = 0;
+        while (start < audio->n && fabsf(audio->samples[start]) * 32767 < 328) start++;
+        start = start > 1200 ? start - 1200 : 0;
+        size = (uint32_t)SherpaOnnxWaveFileSize(audio->n - start);
         wave = malloc(size);
         if (!wave) return 0;
-        SherpaOnnxWriteWaveToBuffer(audio->samples, audio->n, audio->sample_rate, wave);
+        SherpaOnnxWriteWaveToBuffer(audio->samples + start, audio->n - start, audio->sample_rate, wave);
     }
     int ok = fwrite(&size, sizeof(size), 1, stdout) == 1 &&
              (!size || fwrite(wave, 1, size, stdout) == size) && fflush(stdout) == 0;

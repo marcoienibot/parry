@@ -6,7 +6,7 @@ public enum SpeechResult: Sendable {
 }
 
 /// Rendering later phrases may finish, or fail, before the current audio ends.
-/// Hold each outcome, in order, until the playback delegate asks for it.
+/// Hold each outcome, in order, until playback asks for it.
 struct SpeechPrefetch<Audio> {
     enum Outcome {
         case ready(Audio, SpeechPhrase)
@@ -23,8 +23,12 @@ struct SpeechPrefetch<Audio> {
 
     mutating func add(_ outcome: Outcome) { outcomes.append(outcome) }
 
-    mutating func take(playing: Bool) -> Outcome? {
-        playing || outcomes.isEmpty ? nil : outcomes.removeFirst()
+    /// Audio can start during the silence that ends the current phrase.
+    /// The end of the text or a failure has to wait for that silence to play.
+    mutating func take(speaking: Bool, playing: Bool) -> Outcome? {
+        guard !speaking, let outcome = outcomes.first else { return nil }
+        if playing, case .finished = outcome { return nil }
+        return outcomes.removeFirst()
     }
 }
 
@@ -45,8 +49,10 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var job: SpeechJob?
     private var phrases = SpeechPhrases()
     private var next = SpeechPrefetch<AVAudioPlayer>()
-    private var player: AVAudioPlayer?
-    private var highlight: Task<Void, Never>?
+    /// The current phrase is last. The one before it may still be playing its final silence.
+    private var playing: [(audio: AVAudioPlayer, cues: Task<Void, Never>)] = []
+    /// When the next voice should start on the audio clock, or nil while it's too early to tell.
+    private var due: TimeInterval? = 0
     private var speaker = SpeechVoice.kokoro[0]
     private var rate = 1.0
     private var quality = KokoroQuality.full
@@ -79,10 +85,12 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
         job?.cancel()
         job = nil
-        highlight?.cancel()
-        highlight = nil
-        player?.stop()
-        player = nil
+        for (audio, cues) in playing {
+            cues.cancel()
+            audio.stop()
+        }
+        playing = []
+        due = 0
         next = SpeechPrefetch()
         phrases = SpeechPhrases()
     }
@@ -125,7 +133,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private func prefetch() {
         guard job == nil, !next.isFull else { return }
         guard let phrase = phrases.next() else {
-            next.add(.finished(player == nil ? .empty : .completed))
+            next.add(.finished(playing.isEmpty ? .empty : .completed))
             playNext()
             return
         }
@@ -142,7 +150,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     private func playNext() {
-        switch next.take(playing: player != nil) {
+        switch next.take(speaking: due == nil, playing: !playing.isEmpty) {
         case nil: prefetch()
         case .finished(let result): finish(result)
         case .ready(let audio, let phrase): play(audio, phrase: phrase)
@@ -150,31 +158,53 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     private func play(_ audio: AVAudioPlayer, phrase: SpeechPhrase) {
-        player = audio
+        let timing = SpeechTiming(wav: audio.data ?? Data())
+        let start = (due ?? 0) - timing.voice.lowerBound
+        due = nil
         audio.delegate = self
-        guard audio.play() else { finish(.failed); return }
-        highlight = Task { [weak self] in
-            for mark in phrase.onsets {
-                let delay = audio.duration * mark.fraction - audio.currentTime
-                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-                guard !Task.isCancelled, self?.player === audio else { return }
-                self?.onRange?(mark.range)
-            }
+        // A phrase that isn't ready in time starts as soon as it is.
+        guard start > audio.deviceCurrentTime ? audio.play(atTime: start) : audio.play() else {
+            finish(.failed)
+            return
         }
+        // Keep highlights within the voice, so those of overlapping phrases stay in order.
+        var cues: [(time: TimeInterval, range: NSRange?)] = phrase.onsets.map { mark in
+            (min(max(timing.duration * mark.fraction, timing.voice.lowerBound), timing.voice.upperBound), mark.range)
+        }
+        // Schedule the next phrase once this voice ends. Any earlier, and an interruption
+        // that only pauses this phrase could make both speak at once.
+        cues.append((timing.voice.upperBound, nil))
+        playing.append((audio, Task { [weak self, cues] in
+            for cue in cues {
+                // The time stays at zero until scheduled audio starts.
+                while !Task.isCancelled, audio.currentTime <= cue.time {
+                    try? await Task.sleep(for: .seconds(max(0.01, cue.time - audio.currentTime)))
+                }
+                guard let self, !Task.isCancelled else { return }
+                if let range = cue.range {
+                    self.onRange?(range)
+                } else {
+                    let end = audio.deviceCurrentTime - audio.currentTime + timing.voice.upperBound
+                    self.due = end + timing.pause(at: phrase.end, speed: self.rate)
+                    self.playNext()
+                }
+            }
+        }))
         prefetch()
     }
 
     nonisolated public func audioPlayerDidFinishPlaying(_ audio: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
-            guard player === audio else { return }
-            highlight?.cancel()
-            player = nil
-            if flag { playNext() } else { finish(.failed) }
+            guard let index = playing.firstIndex(where: { $0.audio === audio }) else { return }
+            playing.remove(at: index).cues.cancel()
+            guard flag else { finish(.failed); return }
+            if playing.isEmpty { due = due ?? 0 }
+            playNext()
         }
     }
 
     nonisolated public func audioPlayerDecodeErrorDidOccur(_ audio: AVAudioPlayer, error: Error?) {
-        Task { @MainActor in if player === audio { finish(.failed) } }
+        Task { @MainActor in if playing.contains(where: { $0.audio === audio }) { finish(.failed) } }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
