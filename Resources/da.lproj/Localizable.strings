@@ -28,7 +28,7 @@
 "resetPrompt" = "Vil du nulstille alle indstillinger i parry? Tilladelser i macOS ændres ikke.";
 "provider" = "Udbyder";
 "system" = "Mac-stemmer";
-"siriHelp" = "macOS tillader ikke, at parry bruger Siri-stemmer, selvom du har hentet dem.";
+"siriHelp" = "macOS tillader ikke, at apps fra tredjeparter bruger Siri-stemmer.";
 "local" = "Talen genereres på denne Mac.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Fuld præcision";

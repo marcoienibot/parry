@@ -28,7 +28,7 @@
 "resetPrompt" = "Alle instellingen van parry herstellen? De macOS-bevoegdheden blijven ongewijzigd.";
 "provider" = "Aanbieder";
 "system" = "Mac-stemmen";
-"siriHelp" = "macOS staat niet toe dat parry Siri-stemmen gebruikt, ook als je ze hebt gedownload.";
+"siriHelp" = "macOS staat niet toe dat apps van derden Siri-stemmen gebruiken.";
 "local" = "De spraak wordt op deze Mac gegenereerd.";
 "quality" = "Kwaliteit";
 "fullPrecision" = "Volledige precisie";

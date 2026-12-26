@@ -28,7 +28,7 @@
 "resetPrompt" = "Parryren ezarpen guztiak berrezarri nahi dituzu? macOSen baimenak ez dira aldatuko.";
 "provider" = "Hornitzailea";
 "system" = "Mac-eko ahotsak";
-"siriHelp" = "macOSek ez dio parryri Siriren ahotsak erabiltzen uzten, deskargatu arren.";
+"siriHelp" = "macOSek ez die hirugarrenen aplikazioei Siriren ahotsak erabiltzen uzten.";
 "local" = "Ahotsa Mac honetan bertan sortzen da.";
 "quality" = "Kalitatea";
 "fullPrecision" = "Doitasun osoa";

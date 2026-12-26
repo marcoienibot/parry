@@ -105,7 +105,7 @@ To undo your changes, choose **General → Restore Defaults** and confirm. This 
 
 **Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry. In the voice menu, choose a language and region, then a voice. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×.
 
-**Why don’t I see Siri voices?** Even if you download a Siri voice and select it in System Settings, [Apple’s speech synthesis API doesn’t offer Siri voices to apps](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). Choose another voice in your language and click **Listen** to try it.
+**Why don’t I see Siri voices?** [macOS doesn't let third-party apps use Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). Choose another voice in your language and click **Listen** to try it.
 
 For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
 

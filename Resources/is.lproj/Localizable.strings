@@ -28,7 +28,7 @@
 "resetPrompt" = "Endurstilla allar stillingar parry? Heimildir í macOS breytast ekki.";
 "provider" = "Þjónustuveita";
 "system" = "Raddir á Mac";
-"siriHelp" = "macOS leyfir parry ekki að nota raddir Siri, jafnvel þótt þú hafir sótt þær.";
+"siriHelp" = "macOS leyfir forritum þriðju aðila ekki að nota raddir Siri.";
 "local" = "Talið er myndað á þessari Mac-tölvu.";
 "quality" = "Gæði";
 "fullPrecision" = "Full nákvæmni";

@@ -28,7 +28,7 @@
 "resetPrompt" = "Atur ulang semua pengaturan parry? Izin macOS tidak akan berubah.";
 "provider" = "Penyedia";
 "system" = "Suara Mac";
-"siriHelp" = "macOS tidak mengizinkan parry menggunakan suara Siri meskipun Anda sudah mengunduhnya.";
+"siriHelp" = "macOS tidak mengizinkan aplikasi pihak ketiga menggunakan suara Siri.";
 "local" = "Suara dihasilkan di Mac ini.";
 "quality" = "Kualitas";
 "fullPrecision" = "Presisi penuh";

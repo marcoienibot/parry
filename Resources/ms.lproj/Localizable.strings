@@ -28,7 +28,7 @@
 "resetPrompt" = "Set semula semua seting parry? Kebenaran macOS tidak akan berubah.";
 "provider" = "Penyedia";
 "system" = "Suara Mac";
-"siriHelp" = "macOS tidak membenarkan parry menggunakan suara Siri walaupun anda telah memuat turunnya.";
+"siriHelp" = "macOS tidak membenarkan app pihak ketiga menggunakan suara Siri.";
 "local" = "Pertuturan dijana pada Mac ini.";
 "quality" = "Kualiti";
 "fullPrecision" = "Ketepatan penuh";

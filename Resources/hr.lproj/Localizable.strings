@@ -28,7 +28,7 @@
 "resetPrompt" = "Resetirati sve postavke aplikacije parry? Dozvole sustava macOS neće se promijeniti.";
 "provider" = "Pružatelj";
 "system" = "Glasovi na Macu";
-"siriHelp" = "macOS ne dopušta aplikaciji parry upotrebu glasova Siri čak ni nakon što ih preuzmete.";
+"siriHelp" = "macOS ne dopušta aplikacijama drugih proizvođača upotrebu glasova Siri.";
 "local" = "Govor se generira na ovom Macu.";
 "quality" = "Kvaliteta";
 "fullPrecision" = "Puna preciznost";

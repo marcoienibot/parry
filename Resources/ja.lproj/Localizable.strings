@@ -28,7 +28,7 @@
 "resetPrompt" = "parry のすべての設定をリセットしますか？ macOS のアクセス権は変更されません。";
 "provider" = "プロバイダ";
 "system" = "Macの声";
-"siriHelp" = "Siriの声をダウンロードしても、macOSの制限によりparryでは使用できません。";
+"siriHelp" = "macOSでは他社製アプリでSiriの声を使用できません。";
 "local" = "音声はこのMac上で生成されます。";
 "quality" = "音質";
 "fullPrecision" = "フル精度";

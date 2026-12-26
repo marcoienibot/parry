@@ -28,7 +28,7 @@
 "resetPrompt" = "לאפס את כל ההגדרות של parry? ההרשאות ב-macOS לא ישתנו.";
 "provider" = "ספק";
 "system" = "קולות ה־Mac";
-"siriHelp" = "גם לאחר ההורדה, מערכת macOS לא מאפשרת ליישום parry להשתמש בקולות של Siri.";
+"siriHelp" = "מערכת macOS לא מאפשרת ליישומי צד שלישי להשתמש בקולות של Siri.";
 "local" = "הדיבור נוצר ב־Mac הזה.";
 "quality" = "איכות";
 "fullPrecision" = "דיוק מלא";
