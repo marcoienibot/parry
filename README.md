@@ -2,7 +2,7 @@
 
 <img src="Resources/Parrot.svg" alt="parry" width="160" align="right">
 
-Select text or point to a line, then press **⌥⌘R**. parry reads the selection aloud or starts at the beginning of that line and continues to the end of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop.
+Select text or point to a line, then press **⌥⌘R**. parry reads the selection aloud or starts at the beginning of that line and continues to the end of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop. If there's nothing to read, a short message appears beside the pointer.
 
 parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It includes the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, so you can read offline from the first launch. There's no account, API key or separate model installation.
 

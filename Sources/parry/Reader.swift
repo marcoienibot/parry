@@ -154,6 +154,7 @@ struct Dwell {
     private let speech = SpeechEngine()
     private let capture = TextCapture()
     private let highlight = Highlight()
+    let notice = Notice()
     private var keyMonitor: Any?
     private var localShortcut: Any?
     private var movementMonitor: Any?
@@ -458,6 +459,8 @@ struct Dwell {
                 fetch: @escaping () async -> CaptureResult) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
+        // Otherwise text recognition could read it aloud.
+        notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
@@ -472,7 +475,10 @@ struct Dwell {
             if self.playing == nil { self.active = nil }
             // Confirm the window owner is actually denied before naming it.
             if sameApp, case .pointAccessDenied = result, !self.canRead(pointedApp(), trigger: trigger) { return }
-            if trigger == .shortcut { self.feedback = L("empty") }
+            if trigger == .shortcut {
+                self.feedback = L("empty")
+                if sameApp { self.notice.show(L("empty")) }
+            }
             self.onStatusChange?()
         }
     }
@@ -512,6 +518,7 @@ struct Dwell {
         generation &+= 1
         pendingHover?.cancel()
         highlight.hide()
+        notice.hide()
         active = trigger
         playing = source
         self.previewVoice = previewVoice
@@ -540,6 +547,8 @@ struct Dwell {
             case .empty: self.feedback = L("empty")
             case .failed: self.feedback = L("failed")
             }
+            // Settings shows its own message below the sample.
+            if trigger == .shortcut, source == .external, let feedback = self.feedback { self.notice.show(feedback) }
             if self.pendingRead == nil { self.active = nil }
             self.onStatusChange?()
         }
@@ -553,6 +562,7 @@ struct Dwell {
         speech.stop()
         playing = nil
         highlight.hide()
+        notice.hide()
         previewRange = nil
         previewVoice = nil
         active = nil

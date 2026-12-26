@@ -80,7 +80,7 @@ If parry already has access to all apps, check that **Accessibility** shows **Al
 3. Try **Read on hover** in Safari. Confirm that Safari keeps focus and the warning in the parrot menu opens **Permissions**.
 4. With TextEdit in front and no text selected, point to text in a visible Safari window and press the shortcut. Check that the warning names Safari. Select text in TextEdit and repeat. The selection should take priority.
 5. Click **Open System Settings** under **Accessibility**. In **System & App Protection Override**, click ⓘ next to parry, add Safari with **+**, choose **Ask First** and click **Done**. Try reading in Safari again. If parry shows the warning, click **Open System Settings** to request access. Accept the temporary permission prompt when it appears.
-6. Return to parry and check that the warning clears. Read selected text on a webpage, then try a blank area with the selection cleared. Neither should reopen **Permissions**.
+6. Return to parry and check that the warning clears. Read selected text on a webpage, then try a blank area with the selection cleared. Neither should reopen **Permissions**. Over the blank area, **No text found** should appear beside the pointer for two seconds without taking focus. Rest the pointer there with hover on and check that no message appears.
 
 ### Checking for updates
 
