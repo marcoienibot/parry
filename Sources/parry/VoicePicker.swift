@@ -22,6 +22,7 @@ struct VoiceGroup: Identifiable {
 }
 
 struct VoicePicker: View {
+    let provider: SpeechProvider
     let voices: [SpeechVoice]
     @Binding var selection: String
 
@@ -31,8 +32,15 @@ struct VoicePicker: View {
         if let voice = voices.first(where: { $0.id == selection }),
            let current = groups.first(where: { $0.id == voice.language }) {
             let value = "\(current.name(for: voice)) · \(current.title)"
+            let showSiriHelp = provider == .system
             HStack {
                 Text(L("voice")).accessibilityHidden(true)
+                if showSiriHelp {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .help(L("siriHelp"))
+                        .accessibilityHidden(true)
+                }
                 Spacer()
                 Menu {
                     ForEach(groups) { group in
@@ -50,6 +58,7 @@ struct VoicePicker: View {
                 }
                 .accessibilityLabel(L("voice"))
                 .accessibilityValue(value)
+                .accessibilityHint(L("siriHelp"), isEnabled: showSiriHelp)
             }.accessibilityElement(children: .contain)
         }
     }

@@ -40,7 +40,7 @@ enum Page: String, CaseIterable {
         let words = query.split { $0.isWhitespace || $0 == "." || $0 == "…" }
         guard !words.isEmpty else { return true }
         var labels = ([rawValue] + terms).map(localize)
-        // Match compounds like “Siri-Stimmen” without indexing unrelated words from the hidden footer.
+        // Match compounds like “Siri-Stimmen” without indexing unrelated words from the tooltip.
         if self == .voice && query.localizedStandardContains("Siri") {
             labels.append(localize("siriHelp"))
         }
@@ -214,9 +214,9 @@ struct Settings: View {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
             }
-            VoicePicker(voices: reader.voices, selection: Binding(get: { reader.voice }, set: {
-                reader.preferences.voices[reader.preferences.providerID] = $0
-            }))
+            VoicePicker(provider: reader.preferences.provider, voices: reader.voices,
+                        selection: Binding(get: { reader.voice },
+                                           set: { reader.preferences.voices[reader.preferences.providerID] = $0 }))
             if reader.preferences.provider == .kokoro {
                 Picker(L("quality"), selection: $reader.preferences.quality) {
                     Text(L("fullPrecision")).tag(KokoroQuality.full)
@@ -224,10 +224,6 @@ struct Settings: View {
                 }
             }
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
-        } footer: {
-            if reader.preferences.provider == .system || navigation.query.localizedStandardContains("Siri") {
-                Text(L("siriHelp")).fixedSize(horizontal: false, vertical: true)
-            }
         }
         sample
         Label(L("local"), systemImage: "lock.fill").font(.callout).foregroundStyle(.secondary)
