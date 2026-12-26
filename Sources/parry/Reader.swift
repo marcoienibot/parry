@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import AppKit
+import AVFoundation
 import Combine
 import ParryCore
 import SwiftUI
@@ -151,6 +152,7 @@ struct Dwell {
     weak var sampleView: SampleText?
     private let hotKey = HotKey()
     private let speech = SpeechEngine()
+    private var voiceChanges: AnyCancellable?
     private let capture = TextCapture()
     private let highlight = Highlight()
     private var keyMonitor: Any?
@@ -178,9 +180,16 @@ struct Dwell {
     var voice: String {
         get {
             let saved = preferences.voices[preferences.providerID]
-            return voices.first(where: { $0.id == saved })?.id ?? voices.first?.id ?? ""
+            return availableVoice(saved) ?? voices.first?.id ?? ""
         }
         set { preferences.voices[preferences.providerID] = newValue }
+    }
+
+    /// macOS can replace a Basic voice after its first use, which only changes the size in its ID.
+    private func availableVoice(_ id: String?) -> String? {
+        func key(_ id: String) -> String { id.replacingOccurrences(of: ".super-compact.", with: ".compact.") }
+        guard let id else { return nil }
+        return (voices.first { $0.id == id } ?? voices.first { key($0.id) == key(id) })?.id
     }
 
     func start() {
@@ -195,11 +204,17 @@ struct Dwell {
             return nil
         }
         configureHover()
+        voiceChanges = NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                if self?.preferences.provider == .system { self?.refreshVoices() }
+            }
         refreshVoices()
     }
 
-    func refreshVoices() {
-        voices = speech.voices(for: preferences.provider)
+    func refreshVoices(_ inventory: [SpeechVoice]? = nil) {
+        voices = inventory ?? speech.voices(for: preferences.provider)
+        if let match = availableVoice(previewVoice), match != previewVoice { previewVoice = match }
     }
 
     func refreshPermissions() {
