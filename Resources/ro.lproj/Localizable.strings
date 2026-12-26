@@ -28,6 +28,7 @@
 "resetPrompt" = "Resetați toate configurările parry? Permisiunile din macOS nu se vor schimba.";
 "provider" = "Furnizor";
 "system" = "Vocile Mac-ului";
+"siriHelp" = "macOS nu permite aplicației parry să folosească vocile Siri, chiar dacă le-ați descărcat.";
 "local" = "Vorbirea este generată pe acest Mac.";
 "quality" = "Calitate";
 "fullPrecision" = "Precizie completă";

@@ -28,6 +28,7 @@
 "resetPrompt" = "Atkurti visas „parry“ nuostatas? „macOS“ leidimai nepasikeis.";
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
+"siriHelp" = "Net jei atsisiuntėte „Siri“ balsus, „macOS“ neleidžia programai „parry“ jų naudoti.";
 "local" = "Kalba generuojama šiame „Mac“ kompiuteryje.";
 "quality" = "Kokybė";
 "fullPrecision" = "Visas tikslumas";

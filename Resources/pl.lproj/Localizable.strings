@@ -28,6 +28,7 @@
 "resetPrompt" = "Wyzerować wszystkie ustawienia parry? Uprawnienia w macOS nie zmienią się.";
 "provider" = "Dostawca";
 "system" = "Głosy Maca";
+"siriHelp" = "macOS nie pozwala aplikacji parry używać głosów Siri nawet po ich pobraniu.";
 "local" = "Mowa jest generowana na tym Macu.";
 "quality" = "Jakość";
 "fullPrecision" = "Pełna precyzja";

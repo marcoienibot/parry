@@ -7,6 +7,8 @@ import Testing
     #expect(navigation.results == Page.allCases)
     navigation.query = L("voice") + "  " + L("speed")
     #expect(navigation.results == [.voice])
+    navigation.query = "Siri " + L("voice")
+    #expect(navigation.results == [.voice])
     navigation.query = L("opacity") + "\t" + L("highlight")
     #expect(navigation.results == [.highlight])
     navigation.query = L("opacity") + " " + L("speed")
@@ -19,6 +21,14 @@ import Testing
         for ending in [".", "..", "...", "…", " …"] {
             #expect(Page.general.matches("reglages\(ending) GENERAL", localize: { labels[$0] ?? "" }))
         }
+    }
+}
+
+@Test func settingsSearchMatchesLocalizedSiriVoiceNames() {
+    for name in ["Siri-Stimmen", "Siriの声"] {
+        let labels = ["siriHelp": "macOS … \(name)"]
+        #expect(Page.voice.matches(name, localize: { labels[$0] ?? $0 }))
+        #expect(!Page.voice.matches("macOS", localize: { labels[$0] ?? $0 }))
     }
 }
 

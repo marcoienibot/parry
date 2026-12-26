@@ -28,6 +28,7 @@
 "resetPrompt" = "Alle Einstellungen von parry zurücksetzen? Die macOS-Berechtigungen bleiben unverändert.";
 "provider" = "Anbieter";
 "system" = "Mac-Stimmen";
+"siriHelp" = "macOS erlaubt parry nicht, Siri-Stimmen zu verwenden, auch wenn du sie heruntergeladen hast.";
 "local" = "Die Sprache wird auf diesem Mac erzeugt.";
 "quality" = "Qualität";
 "fullPrecision" = "Volle Präzision";

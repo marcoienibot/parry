@@ -28,6 +28,7 @@
 "resetPrompt" = "Repor todas as definições do parry? As permissões do macOS não serão alteradas.";
 "provider" = "Fornecedor";
 "system" = "Vozes do Mac";
+"siriHelp" = "O macOS não permite que o parry use as vozes da Siri, mesmo depois de as descarregar.";
 "local" = "A fala é gerada neste Mac.";
 "quality" = "Qualidade";
 "fullPrecision" = "Precisão total";

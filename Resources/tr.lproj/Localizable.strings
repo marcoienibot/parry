@@ -28,6 +28,7 @@
 "resetPrompt" = "Tüm parry ayarları sıfırlansın mı? macOS izinleri değişmeyecek.";
 "provider" = "Sağlayıcı";
 "system" = "Mac sesleri";
+"siriHelp" = "Siri seslerini indirseniz bile macOS, parry’nin bu sesleri kullanmasına izin vermez.";
 "local" = "Konuşma bu Mac’te oluşturulur.";
 "quality" = "Kalite";
 "fullPrecision" = "Tam hassasiyet";

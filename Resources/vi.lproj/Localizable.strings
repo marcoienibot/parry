@@ -28,6 +28,7 @@
 "resetPrompt" = "Đặt lại tất cả cài đặt của parry? Các quyền trong macOS sẽ không thay đổi.";
 "provider" = "Nhà cung cấp";
 "system" = "Giọng đọc của Mac";
+"siriHelp" = "macOS không cho phép parry sử dụng giọng nói của Siri ngay cả khi bạn đã tải các giọng này về.";
 "local" = "Giọng nói được tạo trên máy Mac này.";
 "quality" = "Chất lượng";
 "fullPrecision" = "Độ chính xác đầy đủ";

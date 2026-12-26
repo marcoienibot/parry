@@ -28,6 +28,7 @@
 "resetPrompt" = "要重置 parry 的所有設定嗎？macOS 權限不會更改。";
 "provider" = "提供者";
 "system" = "Mac 聲音";
+"siriHelp" = "即使已下載 Siri 聲音，macOS 也不允許 parry 使用這些聲音。";
 "local" = "語音會在這部 Mac 上產生。";
 "quality" = "音質";
 "fullPrecision" = "全精度";

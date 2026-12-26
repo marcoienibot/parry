@@ -28,6 +28,7 @@
 "resetPrompt" = "Resetovať všetky nastavenia apky parry? Povolenia macOS sa nezmenia.";
 "provider" = "Poskytovateľ";
 "system" = "Hlasy Macu";
+"siriHelp" = "macOS neumožňuje aplikácii parry používať hlasy Siri, ani keď si ich stiahnete.";
 "local" = "Reč sa generuje na tomto Macu.";
 "quality" = "Kvalita";
 "fullPrecision" = "Plná presnosť";

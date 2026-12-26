@@ -29,7 +29,8 @@ enum Page: String, CaseIterable {
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide",
              "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
-        case .voice: ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro"]
+        case .voice:
+            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
@@ -38,7 +39,11 @@ enum Page: String, CaseIterable {
         // Some translations put a space before a button’s ellipsis.
         let words = query.split { $0.isWhitespace || $0 == "." || $0 == "…" }
         guard !words.isEmpty else { return true }
-        let labels = ([rawValue] + terms).map(localize)
+        var labels = ([rawValue] + terms).map(localize)
+        // Match compounds like “Siri-Stimmen” without indexing unrelated words from the hidden footer.
+        if self == .voice && query.localizedStandardContains("Siri") {
+            labels.append(localize("siriHelp"))
+        }
         return words.allSatisfy { word in labels.contains { $0.localizedStandardContains(word) } }
     }
 }
@@ -219,6 +224,10 @@ struct Settings: View {
                 }
             }
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
+        } footer: {
+            if reader.preferences.provider == .system || navigation.query.localizedStandardContains("Siri") {
+                Text(L("siriHelp")).fixedSize(horizontal: false, vertical: true)
+            }
         }
         sample
         Label(L("local"), systemImage: "lock.fill").font(.callout).foregroundStyle(.secondary)

@@ -28,6 +28,7 @@
 "resetPrompt" = "I-reset ang lahat ng setting ng parry? Hindi magbabago ang mga pahintulot sa macOS.";
 "provider" = "Tagapagbigay";
 "system" = "Mga boses ng Mac";
+"siriHelp" = "Hindi pinapayagan ng macOS na gamitin ng parry ang mga boses ng Siri kahit na-download mo na ang mga ito.";
 "local" = "Sa Mac na ito ginagawa ang boses.";
 "quality" = "Kalidad";
 "fullPrecision" = "Buong katumpakan";
