@@ -49,6 +49,10 @@ tar xjf "$cache/kokoro-full.tar.bz2" -C "$temp" "$full/model.onnx"
 cp "$temp/$lib/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$frameworks/"
 cp -R "$temp/$weights/"{model.int8.onnx,tokens.txt,voices.bin,espeak-ng-data,lexicon-zh.txt,LICENSE} "$model/"
 cp "$temp/$full/model.onnx" "$model/"
+# Idle threads sleep instead of spinning. Full precision also skips repacking its
+# weights, which shortens loading and saves memory.
+echo SessionConfig.session.intra_op.allow_spinning=0 | tee "$model/model.int8.cfg" > "$model/model.cfg"
+echo SessionConfig.session.disable_prepacking=1 >> "$model/model.cfg"
 cp "$cache/licenses/"{eSpeak-GPL,piper-phonemize,ONNX-Notices,ONNX-Runtime,Sherpa}.txt docs/speech.md "$licenses/"
 
 helper="$contents/Helpers/parry-speech"

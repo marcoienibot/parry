@@ -26,15 +26,17 @@ static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
 int main(int argc, char **argv) {
     if (argc > 2 || (argc == 2 && strcmp(argv[1], "--compact") != 0)) return 1;
     alarm(30);
+    const int compact = argc == 2;
     SherpaOnnxOfflineTtsConfig config = {0};
-    config.model.kokoro.model = argc == 2 ? "model.int8.onnx" : "model.onnx";
+    config.model.kokoro.model = compact ? "model.int8.onnx" : "model.onnx";
     config.model.kokoro.voices = "voices.bin";
     config.model.kokoro.tokens = "tokens.txt";
     config.model.kokoro.data_dir = "espeak-ng-data";
     config.model.kokoro.lexicon = "lexicon-zh.txt";
     config.model.kokoro.lang = "en-us";
-    config.model.num_threads = 2;
-    config.model.provider = "cpu";
+    config.model.num_threads = compact ? 2 : 4;
+    // ONNX Runtime settings. sherpa-onnx exits if the file is missing.
+    config.model.provider = compact ? "cpu:model.int8.cfg" : "cpu:model.cfg";
     config.max_num_sentences = 1;
     const SherpaOnnxOfflineTts *tts = SherpaOnnxCreateOfflineTts(&config);
     if (!tts) return 1;
