@@ -210,9 +210,7 @@ import Testing
 
 @Test @MainActor func pickerPreviewsReplaceAndStopWithoutSavingTheCandidate() throws {
     _ = NSApplication.shared
-    let suite = UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: suite))
-    defer { store.removePersistentDomain(forName: suite) }
+    let store = TestDefaults()
     let reader = Reader(store: store, checkAccess: { _ in true })
     reader.refreshVoices()
     let saved = try #require(reader.voices.first { $0.name == "Bella" })
@@ -231,11 +229,9 @@ import Testing
     #expect(Preferences.load(from: store).voices == ["kokoro": saved.id])
 }
 
-@Test @MainActor func macVoiceRefreshPreservesSavedIDsEvenWhenAVoiceIsMissing() throws {
+@Test @MainActor func macVoiceRefreshPreservesSavedIDsEvenWhenAVoiceIsMissing() {
     _ = NSApplication.shared
-    let suite = UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: suite))
-    defer { store.removePersistentDomain(forName: suite) }
+    let store = TestDefaults()
     var preferences = Preferences()
     preferences.provider = .system
     preferences.voices = ["system": "unavailable", "kokoro": "35"]
@@ -252,11 +248,9 @@ import Testing
     }
 }
 
-@Test @MainActor func settingsResetCancelsReadingAndSavesDefaults() throws {
+@Test @MainActor func settingsResetCancelsReadingAndSavesDefaults() {
     _ = NSApplication.shared
-    let suite = UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: suite))
-    defer { store.removePersistentDomain(forName: suite) }
+    let store = TestDefaults()
     store.set(true, forKey: "introduced")
     var changed = Preferences()
     changed.hover = true
@@ -307,7 +301,7 @@ import Testing
 
 @Test @MainActor func pointerChangesCancelPendingShortcutReads() async {
     _ = NSApplication.shared
-    let reader = Reader()
+    let reader = Reader(store: TestDefaults())
     for event in [NSEvent.EventType.leftMouseDown, .scrollWheel] {
         reader.lookup(for: .shortcut) { .unavailable }
         #expect(reader.active == .shortcut)
@@ -320,7 +314,7 @@ import Testing
 
 @Test @MainActor func shortcutTakesPriorityOverHoverButCancelsItsOwnLookup() {
     _ = NSApplication.shared
-    let reader = Reader()
+    let reader = Reader(store: TestDefaults())
     var requestedAccess = false
     reader.showPermissions = { requestedAccess = true }
     reader.lookup(for: .shortcut) { .unavailable }

@@ -9,9 +9,7 @@ import Testing
     let owner = HotKey()
     try #require(owner.register(.standard))
     defer { owner.unregister() }
-    let suite = UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: suite))
-    defer { store.removePersistentDomain(forName: suite) }
+    let store = TestDefaults()
     let custom = Shortcut(code: UInt32(kVK_ANSI_8), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
     let reader = Reader(store: store)
     reader.finishRecording(custom)
@@ -103,9 +101,7 @@ import Testing
 
 @Test @MainActor func unavailableShortcutIsNotAdvertisedUntilRegistrationSucceeds() throws {
     _ = NSApplication.shared
-    let suite = UUID().uuidString
-    let store = try #require(UserDefaults(suiteName: suite))
-    defer { store.removePersistentDomain(forName: suite) }
+    let store = TestDefaults()
     let custom = Shortcut(code: UInt32(kVK_ANSI_7), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
     let owner = HotKey()
     try #require(owner.register(custom))
