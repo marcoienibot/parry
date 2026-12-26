@@ -126,6 +126,7 @@ struct Dwell {
             if oldValue.hover != preferences.hover || oldValue.delay != preferences.delay { configureHover() }
             if oldValue.providerID != preferences.providerID || oldValue.voices != preferences.voices ||
                 oldValue.quality != preferences.quality {
+                feedback = nil
                 stop()
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
@@ -155,6 +156,7 @@ struct Dwell {
     private var voiceChanges: AnyCancellable?
     private let capture = TextCapture()
     private let highlight = Highlight()
+    let notice = Notice()
     private var keyMonitor: Any?
     private var localShortcut: Any?
     private var movementMonitor: Any?
@@ -379,10 +381,13 @@ struct Dwell {
         finishRecording()
         resetHover()
         if playing == .sample { stop() }
-        if feedback == L("empty") || feedback == L("failed") {
-            feedback = nil
-            onStatusChange?()
-        }
+        clearPlaybackFeedback()
+    }
+
+    func clearPlaybackFeedback() {
+        guard feedback != nil else { return }
+        feedback = nil
+        onStatusChange?()
     }
 
     /// The pointer or document moved. Discard outstanding work without
@@ -469,6 +474,8 @@ struct Dwell {
                 fetch: @escaping () async -> CaptureResult) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
+        // Otherwise text recognition could read it aloud.
+        notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
@@ -483,7 +490,10 @@ struct Dwell {
             if self.playing == nil { self.active = nil }
             // Confirm the window owner is actually denied before naming it.
             if sameApp, case .pointAccessDenied = result, !self.canRead(pointedApp(), trigger: trigger) { return }
-            if trigger == .shortcut { self.feedback = L("empty") }
+            if trigger == .shortcut {
+                self.feedback = L("empty")
+                if sameApp { self.notice.show(L("empty")) }
+            }
             self.onStatusChange?()
         }
     }
@@ -523,6 +533,7 @@ struct Dwell {
         generation &+= 1
         pendingHover?.cancel()
         highlight.hide()
+        notice.hide()
         active = trigger
         playing = source
         self.previewVoice = previewVoice
@@ -540,13 +551,19 @@ struct Dwell {
             } else if self.positionValid, let rect = passage.bounds(for: range, scope: self.preferences.scope) {
                 self.highlight.show(rect, with: self.preferences)
             } else { self.highlight.hide() }
-        } completion: { [weak self] success in
+        } completion: { [weak self] result in
             guard let self, self.generation == current else { return }
             self.playing = nil
             self.highlight.hide()
             self.previewRange = nil
             self.previewVoice = nil
-            if !success { self.feedback = L("failed") }
+            switch result {
+            case .completed: break
+            case .empty: self.feedback = L("empty")
+            case .failed: self.feedback = L("failed")
+            }
+            // Settings shows its own message below the sample.
+            if trigger == .shortcut, source == .external, let feedback = self.feedback { self.notice.show(feedback) }
             if self.pendingRead == nil { self.active = nil }
             self.onStatusChange?()
         }
@@ -560,6 +577,7 @@ struct Dwell {
         speech.stop()
         playing = nil
         highlight.hide()
+        notice.hide()
         previewRange = nil
         previewVoice = nil
         active = nil

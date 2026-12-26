@@ -127,3 +127,39 @@ import Testing
     reader.settingsPageChanged()
     #expect(reader.active == .shortcut)
 }
+
+@Test @MainActor func punctuationFeedbackFollowsTheSelectionAndVoiceSettings() throws {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    let store = TestDefaults()
+    let reader = Reader(store: store, checkAccess: { _ in false })
+    reader.sampleView = sample
+    sample.reader = reader
+    window.makeFirstResponder(sample)
+    sample.setSelectedRange((sample.string as NSString).range(of: "."))
+    func listen() {
+        reader.preview()
+        #expect(reader.active == nil)
+        #expect(reader.feedback == L("empty"))
+    }
+
+    listen()
+    reader.voice = "2"
+    #expect(reader.feedback == nil)
+    listen()
+    reader.preferences.quality = .compact
+    #expect(reader.feedback == nil)
+    listen()
+    reader.preferences.provider = .system
+    #expect(reader.feedback == nil)
+    reader.preferences.provider = .kokoro
+    listen()
+    sample.setSelectedRange(NSRange(location: 0, length: 3))
+    #expect(reader.feedback == nil)
+    sample.setSelectedRange((sample.string as NSString).range(of: "."))
+    listen()
+    window.makeFirstResponder(nil)
+    sample.update("Another sample.", preferences: Preferences(), range: nil, externalMarker: true)
+    #expect(reader.feedback == L("empty"))
+    #expect(reader.accessWarning == L("missing"))
+}

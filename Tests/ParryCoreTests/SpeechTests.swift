@@ -39,11 +39,15 @@ import Testing
     #expect(voices.first?.id == "3")
     #expect(Set(voices.map(\.id)).count == voices.count)
     #expect(Set(voices.map(\.language)).count == 8)
-    var completed: Bool?
-    engine.speak("   ", provider: .kokoro, voice: "", speed: 1, onRange: { _ in
-        Issue.record("An empty input cannot have a word range.")
-    }, completion: { completed = $0 })
-    #expect(completed == false)
+    // Only Kokoro needs a letter or a number. Mac voices also say symbols and emoji.
+    let silent = [(SpeechProvider.system, "   ")] + ["   ", ".", " \t…！？。", "👍", " \u{301}"].map { (.kokoro, $0) }
+    for (provider, input) in silent {
+        var results = [SpeechResult]()
+        engine.speak(input, provider: provider, voice: "", speed: 1, onRange: { _ in
+            Issue.record("An empty input cannot have a word range.")
+        }, completion: { results.append($0) })
+        #expect(results == [.empty])
+    }
     engine.stop()
     engine.stop()
 }
@@ -235,9 +239,9 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
         Issue.record("Prefetched audio must be delivered once, after the current phrase.")
         return
     }
-    next = .finished(false)
+    next = .finished(.failed)
     guard case .waiting = next.take(playing: true),
-          case .finished(false) = next.take(playing: false),
+          case .finished(.failed) = next.take(playing: false),
           case .waiting = next.take(playing: false) else {
         Issue.record("A failed prefetch must not interrupt the current phrase.")
         return
