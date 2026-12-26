@@ -116,8 +116,19 @@ import Testing
         let element = try #require(all.suffix(3).first {
             $0.role == kAXStaticTextRole && $0.frame?.contains(point) == true
         })
+        // A browser can navigate or move behind another window while waiting
+        // for positions. Never continue the previous read in a different run.
+        let current = ChromeCapture(pid: getpid(), need: .positions("A 🦜 perches."))
+        #expect(try current.matches(element))
+        for stale in [ChromeCapture(pid: getpid(), need: .positions("Old text")), ChromeCapture(pid: -1, need: .document)] {
+            guard case .complete(.blocked) = try CaptureAccessibility.pointed(
+                at: point, hit: element, detail: .none, previous: stale
+            ) else { Issue.record("A changed target must suppress speech and OCR"); return }
+        }
         for detail in [CaptureDetail.words, .lines, .none] {
-            guard case let .found(passage) = try CaptureAccessibility.pointed(at: point, hit: element, detail: detail) else {
+            guard case let .complete(.found(passage)) = try CaptureAccessibility.pointed(
+                at: point, hit: element, detail: detail
+            ) else {
                 Issue.record("The pointed paragraph was not found")
                 return
             }
@@ -140,8 +151,9 @@ import Testing
         }
         let nestedPage = try child(document, "AXWebArea", at: nestedPoint)
         let only = try child(nestedPage, kAXStaticTextRole, at: nestedPoint)
-        guard case let .found(clipped) = try CaptureAccessibility.pointed(at: nestedPoint, hit: only, detail: .words)
-        else {
+        guard case let .complete(.found(clipped)) = try CaptureAccessibility.pointed(
+            at: nestedPoint, hit: only, detail: .words
+        ) else {
             Issue.record("The nested document was not found")
             return
         }

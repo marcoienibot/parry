@@ -9,57 +9,76 @@ enum CaptureAccessibility {
     private struct UnavailableElement: Error {}
     private struct AccessDenied: Error {}
 
-    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool) -> CaptureResult {
-        guard trusted else { return .blocked }
+    enum Attempt {
+        case complete(CaptureResult)
+        case pending(ChromeCapture)
+    }
+
+    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool,
+                     previous: ChromeCapture? = nil) -> Attempt {
+        guard trusted else { return .complete(.blocked) }
         do {
-            return try checkedRead(at: point, detail: detail)
+            return try checkedRead(at: point, detail: detail, previous: previous)
         } catch {
             // A timeout or stale element leaves selection/protection unknown.
-            return .blocked
+            return .complete(.blocked)
         }
     }
 
-    private static func checkedRead(at point: CGPoint, detail: CaptureDetail) throws -> CaptureResult {
+    private static func checkedRead(at point: CGPoint, detail: CaptureDetail, previous: ChromeCapture?) throws -> Attempt {
         let system = AXUIElementCreateSystemWide()
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
-        let focused = try system.element(kAXFocusedUIElementAttribute)
-            ?? system.element(kAXFocusedApplicationAttribute)?.element(kAXFocusedUIElementAttribute)
+        var focused = try system.element(kAXFocusedUIElementAttribute)
+        if focused == nil, let app = try system.element(kAXFocusedApplicationAttribute) {
+            focused = try app.element(kAXFocusedUIElementAttribute)
+            // A cold Chrome tab may already have a selection even when the
+            // pointer is over the toolbar or a different app.
+            if focused == nil, previous == nil || previous?.need == .focus,
+               let pid = ChromeCapture.browserPID(of: app) {
+                guard try !app.isProtected, previous == nil || previous?.pid == pid else { return .complete(.blocked) }
+                return .pending(ChromeCapture(pid: pid, need: .focus))
+            }
+        }
+        if let previous, previous.need == .focus, focused?.pid != previous.pid { return .complete(.blocked) }
         let focusPath = try ancestry(of: focused)
-        guard try !focusPath.contains(where: { try $0.isProtected }) else { return .blocked }
+        guard try !focusPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
         for element in focusPath {
-            guard !Task.isCancelled else { return .blocked }
-            if let result = try selection(in: element, detail: detail) { return result }
+            guard !Task.isCancelled else { return .complete(.blocked) }
+            if let result = try selection(in: element, detail: detail) { return .complete(result) }
         }
 
         var hit: AXUIElement?
         let status = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
-        return try pointed(at: point, hit: hit, detail: detail, status: status)
+        return try pointed(at: point, hit: hit, detail: detail, status: status,
+                           previous: previous?.need == .focus ? nil : previous)
     }
 
     static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail,
-                        status: AXError = .success) throws -> CaptureResult {
+                        status: AXError = .success, previous: ChromeCapture? = nil) throws -> Attempt {
         // The window under the pointer can belong to a different app from the selection.
         let hitPath: [AXUIElement]
         do {
             try check(status)
             hitPath = try ancestry(of: hit)
-            guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
+            guard try !hitPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
+            if let previous, try !previous.matches(hit) { return .complete(.blocked) }
+            if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
+                return .complete(.found(page))
+            }
+            for element in hitPath {
+                guard !Task.isCancelled else { return .complete(.blocked) }
+                if let result = pointedText(in: element, at: point, detail: detail) { return .complete(.found(result)) }
+            }
+            // Some labels provide line ranges but lack hit testing at a character position.
+            if let element = hitPath.first, let passage = label(in: element, at: point, detail: detail) {
+                return .complete(.found(passage))
+            }
+            if let chrome = try ChromeCapture.missing(in: hitPath, at: point) { return .pending(chrome) }
+            return .complete(.unavailable)
         } catch is AccessDenied {
-            return .pointAccessDenied
+            return .complete(.pointAccessDenied)
         }
-        if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
-            return .found(page)
-        }
-        for element in hitPath {
-            guard !Task.isCancelled else { return .blocked }
-            if let result = pointedText(in: element, at: point, detail: detail) { return .found(result) }
-        }
-        // Some labels provide line ranges but lack hit testing at a character position.
-        if let element = hitPath.first, let passage = label(in: element, at: point, detail: detail) {
-            return .found(passage)
-        }
-        return .unavailable
     }
 
     private static func ancestry(of element: AXUIElement?) throws -> [AXUIElement] {
@@ -269,6 +288,11 @@ private func unpack(_ raw: CFTypeRef?, type: AXValueType, into destination: Unsa
 }
 
 extension AXUIElement {
+    var pid: pid_t? {
+        var pid: pid_t = 0
+        return AXUIElementGetPid(self, &pid) == .success ? pid : nil
+    }
+
     var role: String? { value(kAXRoleAttribute) as? String }
 
     func value(_ key: String, _ parameter: CFTypeRef? = nil) -> CFTypeRef? {
@@ -354,10 +378,14 @@ extension AXUIElement {
     }
 
     func bounds(for range: NSRange) -> CGRect? {
+        try? checkedBounds(for: range)
+    }
+
+    func checkedBounds(for range: NSRange) throws -> CGRect? {
         var source = CFRange(location: range.location, length: range.length)
         var rect = CGRect.zero
         guard let valueRange = AXValueCreate(.cfRange, &source),
-              unpack(value(kAXBoundsForRangeParameterizedAttribute, valueRange), type: .cgRect, into: &rect),
+              unpack(try checkedValue(kAXBoundsForRangeParameterizedAttribute, valueRange), type: .cgRect, into: &rect),
               !rect.isEmpty, !rect.isInfinite, rect.minX.isFinite, rect.minY.isFinite,
               rect.maxX.isFinite, rect.maxY.isFinite else { return nil }
         return rect

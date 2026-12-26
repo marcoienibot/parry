@@ -37,10 +37,14 @@ public final class TextCapture: Sendable {
     }
 }
 
-private actor CaptureWorker {
+actor CaptureWorker {
+    var positionRequests = [pid_t: ContinuousClock.Instant]()
+
     func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
         guard !Task.isCancelled else { return .blocked }
-        let result = CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted())
+        let result = await accessibility { previous in
+            CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous)
+        }
         guard !Task.isCancelled else { return .blocked }
         guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
         var display = CGDirectDisplayID()
