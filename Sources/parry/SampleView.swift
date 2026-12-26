@@ -68,7 +68,7 @@ final class SampleText: NSTextView {
         }
         if marker.superview == nil { addSubview(marker) }
         follow = preferences.scope
-        target = externalMarker || storage.length == 0 ? nil : (range ?? storage.doubleClick(at: storage.length / 2))
+        target = externalMarker || storage.length == 0 ? nil : (range ?? storage.previewWord)
         marker.rootView = Marker(preferences: preferences)
         needsLayout = true
     }
@@ -84,18 +84,31 @@ final class SampleText: NSTextView {
         let glyphs = layoutManager.glyphRange(forCharacterRange: target, actualCharacterRange: nil)
         let rect = follow == .line
             ? layoutManager.lineFragmentUsedRect(forGlyphAt: glyphs.location, effectiveRange: nil)
-            : layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
-        marker.frame = rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
-            .insetBy(dx: -2, dy: -1).integral
+                .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+            : self.rect(for: target)
+        marker.frame = rect.insetBy(dx: -2, dy: -1).integral
         marker.isHidden = false
     }
 
+    /// Where the text is laid out. Accessibility frames and boundingRect also make room for
+    /// ink that sticks out, which covers the neighboring words in scripts such as Hindi or Arabic.
+    private func rect(for range: NSRange) -> CGRect {
+        var rect = CGRect.null
+        guard let layoutManager, let textContainer else { return rect }
+        layoutManager.enumerateEnclosingRects(
+            forGlyphRange: layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil),
+            withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer
+        ) { part, _ in rect = rect.union(part) }
+        return rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+    }
+
     func passage(at point: CGPoint?, detail: CaptureDetail) -> Passage? {
-        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor,
+        guard let window, window.isVisible, !isHiddenOrHasHiddenAncestor,
               let height = NSScreen.screens.first?.frame.height else { return nil }
         func frame(_ range: NSRange) -> CGRect? {
-            let rect = accessibilityFrame(for: range)
-            guard !rect.isEmpty else { return nil }
+            let area = self.rect(for: range)
+            guard !area.isEmpty else { return nil }
+            let rect = window.convertToScreen(convert(area, to: nil))
             return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
         }
         func line(_ index: Int) -> NSRange? {
@@ -118,6 +131,15 @@ final class SampleText: NSTextView {
     }
 }
 
-private final class PreviewMarker: NSHostingView<Marker> {
+private extension NSAttributedString {
+    /// The first word from the middle on. The middle itself can be a space.
+    var previewWord: NSRange {
+        let rest = NSRange(location: length / 2, length: length - length / 2)
+        let letter = (string as NSString).rangeOfCharacter(from: .alphanumerics, range: rest)
+        return letter.length > 0 ? doubleClick(at: letter.location) : letter
+    }
+}
+
+final class PreviewMarker: NSHostingView<Marker> {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

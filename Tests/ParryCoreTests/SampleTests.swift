@@ -163,3 +163,21 @@ import Testing
     #expect(reader.feedback == L("empty"))
     #expect(reader.accessWarning == L("missing"))
 }
+
+@Test @MainActor func sampleMarksExactlyOneWordInEveryLanguage() throws {
+    let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "lproj" }
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    for language in folders.map({ $0.deletingPathExtension().lastPathComponent }) {
+        let text = try #require(translationTable(language)["sample"])
+        sample.update(text, preferences: Preferences(), range: nil, externalMarker: false)
+        window.layoutIfNeeded()
+        sample.setSelectedRange(NSRange(location: 0, length: text.utf16.count))
+        let words = try #require(sample.passage(at: nil, detail: .words)).words.map(\.rect).sorted { $0.minX < $1.minX }
+        #expect(zip(words, words.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 1 }, "\(language)")
+        let marker = try #require(sample.subviews.first { $0 is PreviewMarker })
+        let marked = window.convertToScreen(sample.convert(marker.frame, to: nil)).insetBy(dx: 3, dy: 0)
+        #expect(!marker.isHidden && words.filter { $0.minX < marked.maxX && marked.minX < $0.maxX }.count == 1, "\(language)")
+    }
+}
