@@ -3,15 +3,33 @@
 // Input: "speaker rate-in-hundredths language utf8-size\n" then exactly that many bytes.
 // Output: little-endian uint32 byte count followed by a mono PCM WAV, or zero on failure.
 #include "c-api.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
+// Decibels that bring each speaker to about -19 LUFS. Their own levels range from -30 to -18.
+static const signed char gains[54] = {
+    6, 2, 5, 7, 7, 3, 6, 11, 6, 5, 8, 3, 6, 5, 4, 6, 8, 7,
+    3, 7, 5, 5, 2, 6, 6, 7, 6, 8, 8, 7, 3, 0, 1, 0, 2, -1,
+    4, 0, 0, 0, 0, 0, 8, 7, 7, 5, 3, 1, 3, 5, 6, 5, 8, 7
+};
+
+static void level(float *samples, int count, int speaker) {
+    float gain = speaker < 54 ? powf(10, gains[speaker] / 20.0f) : 1;
+    for (int i = 0; i < count; i++) {
+        float value = samples[i] * gain, size = fabsf(value);
+        // Round off the few peaks above 70% instead of clipping them.
+        samples[i] = size > 0.7f ? copysignf(1 - 0.09f / (size - 0.4f), value) : value;
+    }
+}
+
+static int write_audio(const SherpaOnnxGeneratedAudio *audio, int speaker) {
     uint32_t size = 0;
     char *wave = NULL;
     if (audio && audio->n > 0 && audio->n <= 24000 * 90) {
+        level((float *)audio->samples, audio->n, speaker);
         size = (uint32_t)SherpaOnnxWaveFileSize(audio->n);
         wave = malloc(size);
         if (!wave) return 0;
@@ -59,7 +77,7 @@ int main(int argc, char **argv) {
         request.extra = extra;
         const SherpaOnnxGeneratedAudio *audio =
             SherpaOnnxOfflineTtsGenerateWithConfig(tts, text, &request, NULL, NULL);
-        int ok = write_audio(audio);
+        int ok = write_audio(audio, speaker);
         if (audio) SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio);
         if (!ok) break;
         alarm(0);
