@@ -249,14 +249,14 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
 }
 
 @Test func pointerPermissionDenialIsDistinctFromMissingTextAndTimeouts() throws {
-    func hit(_ status: AXError) throws -> CaptureResult {
+    func hit(_ status: AXError) throws -> CaptureAccessibility.Attempt {
         try CaptureAccessibility.pointed(at: .zero, hit: nil, detail: .none, status: status)
     }
-    guard case .pointAccessDenied = try hit(.apiDisabled) else {
+    guard case .complete(.pointAccessDenied) = try hit(.apiDisabled) else {
         Issue.record("Denied pointer access must be reported before OCR")
         return
     }
-    guard case .unavailable = try hit(.noValue) else {
+    guard case .complete(.unavailable) = try hit(.noValue) else {
         Issue.record("A missing element alone is not a permission denial")
         return
     }
@@ -266,7 +266,7 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
 @Test func captureRequiresAccessibilityEvenWhenScreenCaptureIsAllowed() {
     // Only .unavailable may fall through to OCR. Missing general access
     // and failed selection/protection checks must take the .blocked path.
-    guard case .blocked = CaptureAccessibility.read(at: .zero, detail: .none, trusted: false) else {
+    guard case .complete(.blocked) = CaptureAccessibility.read(at: .zero, detail: .none, trusted: false) else {
         Issue.record("Reading without Accessibility must not proceed to OCR")
         return
     }

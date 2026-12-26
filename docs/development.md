@@ -47,6 +47,16 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 8. With permissions off, click Open System Settings under Accessibility and Screen recording in turn. Check that each opens its own privacy pane, including on a second attempt after dismissing the prompt. After granting access, return to parry and check for Allowed under Screen recording. Accessibility should show Allowed only when parry has access to all apps. Relaunch if prompted.
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 
+### Reading in Chrome
+
+Use a fresh Chrome process with normal accessibility settings. Give parry Accessibility access to Chrome and leave Screen Recording off. Inspecting the page with another accessibility tool can change the result by enabling detailed text positions before the first read.
+
+1. Open a page with a paragraph that wraps onto several lines and another paragraph below it. Point to a word on the second line without selecting text and press the shortcut once. Allow a few seconds. Check that the first spoken words come from the second line, the marker covers the correct word and speech continues into the next paragraph. Repeat with line highlighting and with highlighting off.
+2. Restart Chrome. Select part of a line, point at the toolbar and press the shortcut. Check that only the selection is read. Repeat with the pointer on another line. Clear it and read the pointed line again.
+3. Restart Chrome. Cancel the first read while waiting for positions, then try again. With hover on, move to a different line during the wait. Only the final request should speak. Check that a blank margin and a focused password field remain silent.
+
+Chrome can expose the scroll area before its web document. Accessing the application role requests the document. For static web text without usable glyph bounds, parry requests `AXEnhancedUserInterface`. [Chrome delays activation for two seconds after the last request](https://github.com/chromium/chromium/blob/159.0.8154.113/chrome/browser/chrome_browser_application_mac.mm#L399-L470), so overlapping reads share the same wait. The setting is process-wide. Clearing it could disable geometry for another assistive app.
+
 ### Choosing a voice
 
 1. Open **Voice** with Kokoro selected. Check that the US English list starts with Adam and marks Heart as the default. Search for Bella, play the sample and close the picker. Confirm that the preview stops and the saved voice stays the same.
