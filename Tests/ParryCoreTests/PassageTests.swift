@@ -85,7 +85,7 @@ import Testing
     #expect(try shortcut([.option, .command]) == .standard)
 }
 
-private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().appendingPathComponent("Resources")
 
 func translationTable(_ language: String) throws -> [String: String] {
