@@ -9,6 +9,8 @@ struct SpeechPhrase {
     let text: String
     let range: NSRange
     var end = SpeechBreak.sentence
+    /// The speed it was rendered at.
+    var speed = 1.0
     /// Whether a long sentence was cut right before or after this part.
     var isCut = (start: false, end: false)
 

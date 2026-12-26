@@ -23,14 +23,14 @@ struct SpeechTiming {
         voice.lowerBound + fraction * (voice.upperBound - voice.lowerBound)
     }
 
-    /// The silence to leave before the next voice.
-    func pause(at end: SpeechBreak, speed: Double) -> TimeInterval {
+    /// The silence to leave before the next voice, if this audio plays at `rate`.
+    func pause(at end: SpeechBreak, speed: Double, rate: Double = 1) -> TimeInterval {
         switch end {
         // A soft ending, as in “south”, fades out under the next word.
         case .word: max(0.06, 0.08 / speed)
         case .clause: 0.2 / speed
         // The model's own silence already follows the speed.
-        case .sentence: duration - voice.upperBound + 0.3
+        case .sentence: (duration - voice.upperBound) / rate + 0.3
         }
     }
 }
