@@ -133,6 +133,7 @@ struct Dwell {
         }
     }
     @Published private(set) var hasAnyAccess: Bool
+    @Published private var hasFullAccess = false
     @Published private(set) var deniedApp: ReadingTarget?
     var accessWarning: String? { deniedApp?.warning ?? (hasAnyAccess ? nil : L("missing")) }
     @Published private(set) var screen = CGPreflightScreenCaptureAccess()
@@ -167,6 +168,7 @@ struct Dwell {
         self.checkAccess = checkAccess
         hasAnyAccess = checkAccess(nil)
         preferences = Preferences.load(from: store)
+        refreshAccessScope()
     }
 
     // A failed attempt can leave an error in Settings while the previous shortcut works.
@@ -199,6 +201,15 @@ struct Dwell {
     func refreshPermissions() {
         // Opening Settings makes parry frontmost. Recheck the app that failed.
         refreshPermissions(for: deniedApp)
+        refreshAccessScope()
+    }
+
+    // Only Settings needs to distinguish full access from a list of apps.
+    // Keep this check out of the per-target read and hover path.
+    private func refreshAccessScope() {
+        guard #available(macOS 27.3, *) else { return }
+        let full = hasAnyAccess && checkAccess(kAXTrustedCheckTargetAllApplications as String)
+        if hasFullAccess != full { hasFullAccess = full }
     }
 
     private func refreshPermissions(for target: ReadingTarget?) {
@@ -217,6 +228,15 @@ struct Dwell {
 
     func allowed(_ permission: ReadingPermission) -> Bool {
         permission == .access ? hasAnyAccess && deniedApp == nil : screen
+    }
+
+    func permissionSteps(_ permission: ReadingPermission) -> String? {
+        if permission == .access, #available(macOS 27.3, *) {
+            guard hasAnyAccess else { return L("accessSteps") }
+            if let app = deniedApp { return String(format: L("appAccessSteps"), app.name) }
+            return hasFullAccess ? nil : L("addAppsSteps")
+        }
+        return allowed(permission) ? nil : L("enableSteps")
     }
 
     func openPrivacy(_ permission: ReadingPermission) {

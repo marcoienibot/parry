@@ -58,6 +58,7 @@
 "screen" = "Enregistrement de l’écran";
 "screenHelp" = "Facultatif. Reconnaît le texte des images et des apps qui ne donnent pas accès au texte. Les images restent sur ce Mac.";
 "accessSteps" = "Cliquez sur +, sélectionnez parry, puis choisissez les apps dont il peut lire le texte.";
+"addAppsSteps" = "Pour lire le texte d’autres apps, cliquez sur ⓘ à côté de parry, puis sur + pour les ajouter.";
 "appAccess" = "Une autorisation est nécessaire pour lire le texte de l’app %@.";
 "appAccessSteps" = "Cliquez sur ⓘ à côté de parry et vérifiez l’accès à l’app %@. Si elle ne figure pas dans la liste, cliquez sur + pour l’ajouter.";
 "enableSteps" = "Activez parry et rouvrez l’app si vous y êtes invité.";
