@@ -30,21 +30,53 @@ enum SpeechAbbreviation {
         "while", "after", "what", "how", "he", "il",
     ]
 
+    /// Abbreviations that eSpeak spells out or misreads, by its two-letter language.
+    /// “Eh” is the letter A. Without a period eSpeak would read the article.
+    private static let respelled = [
+        "en": ["a.": "Eh", "ms.": "Miz", "no.": "number"],
+        "es": ["no.": "número"],
+        "fr": ["m.": "monsieur", "no.": "numéro"],
+        "hi": ["डॉ.": "डॉक्टर", "प्रो.": "प्रोफ़ेसर"],
+        "it": ["mr.": "mister", "dr.": "dottor", "dott.": "dottor", "sig.": "signor", "avv.": "avvocato",
+               "ing.": "ingegner", "no.": "numero"],
+        "pt": ["sr.": "senhor", "sra.": "senhora", "srta.": "senhorita", "no.": "número"],
+    ]
+
     static func isInitials(_ word: String) -> Bool { word.wholeMatch(of: #/(?:\p{L}\.)+/#) != nil }
 
     /// Whether the sentence goes on after the period ending `word`.
     static func continues(_ word: String, after previous: String, before next: String, in language: String) -> Bool {
-        // Look past an elided article, as in “l’avv.”.
-        let word = word.split { "'’".contains($0) }.last.map(String.init) ?? "", key = word.lowercased()
+        let word = String(stem(word)), key = word.lowercased()
         let isWord = words[language]?.contains(word) == true
         if connectors.contains(key) { return true }
         if !isWord, titles.contains(key) { return next == "He" || !opensSentence(next) }
         guard let first = next.first else { return false }
         if first.isNumber { return !isWord && (numbered.contains(word) || numbered.contains(key)) }
-        if first.isLowercase { return isInitials(word) || trailing.contains(key) }
+        if first.isLowercase { return isInitials(word) || trailing.contains(key) || word.hasSuffix("...") }
         // “M.” is a French title.
         return isNameInitial(word, after: previous, before: next, orTitle: language == "fr" && word == "M.")
     }
+
+    /// What to send for `word`, or nil to leave it alone. Before a name or a number,
+    /// eSpeak pauses at the period as if the sentence had ended.
+    static func spoken(_ word: String, after previous: String, before next: String, in language: String) -> String? {
+        let stem = String(stem(word)), key = stem.lowercased()
+        guard word.last == ".", stem.filter({ $0 == "." }).count == 1, next.first?.isLowercase == false,
+              continues(word, after: previous, before: next, in: language) else { return nil }
+        // “Main St.”, “with MS.”, “20 ms.” and “mon prof.” can end a sentence. English and French titles have one capital.
+        if key == "st.", previous.first?.isLowercase == false { return nil }
+        if titles.contains(key), stem != key.capitalized,
+           stem != key || key == "ms." || ["en", "fr"].contains(language) { return nil }
+        // “Jean M. Dupont” and “M. C. Escher” have an initial, “selon M. Dupont” has a title.
+        let isForename = key == "m." && (previous.first?.isUppercase == true || isInitial(next))
+        if !isForename, let respelling = respelled[language]?[key] { return word.dropLast(stem.count) + respelling }
+        // Outside English a lone vowel can be a word, such as “e” in Italian.
+        if language != "en", stem.count == 2, "aeiouyé".contains(key.prefix(1)) { return nil }
+        return String(word.dropLast())
+    }
+
+    /// The word past an opening quote or an elided article, as in “l’avv.”.
+    private static func stem(_ word: String) -> Substring { word.split { "\"'“‘’«([".contains($0) }.last ?? "" }
 
     private static func opensSentence(_ word: String) -> Bool {
         word.first?.isUppercase == true && !isInitial(word) && openers.contains(word.prefix { $0.isLetter }.lowercased())

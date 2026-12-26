@@ -126,7 +126,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             playNext()
             return
         }
-        job = worker.render(phrase.spokenText, voice: speaker, speed: rate, quality: quality) { [weak self, session] data in
+        job = worker.render(phrase.spokenText(for: speaker), voice: speaker, speed: rate, quality: quality) { [weak self, session] data in
             guard let self, self.session == session else { return }
             self.job = nil
             if let data, let audio = try? AVAudioPlayer(data: data), audio.prepareToPlay() {
