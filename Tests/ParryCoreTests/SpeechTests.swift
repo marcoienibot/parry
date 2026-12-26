@@ -5,7 +5,7 @@ import Testing
 @Test func speechPhrasesRetainUTF16Offsets() {
     let source = " 💡 Café 👋🏾 can be a little complicated, even in English!\n Oggi è giovedì. 今天的天气很好。"
     let phrases = Array(SpeechPhrases(source))
-    #expect(phrases.count >= 4)
+    #expect(phrases.count == 3)
     for phrase in phrases {
         #expect((source as NSString).substring(with: phrase.range) == phrase.text)
         let marks = phrase.onsets
@@ -129,31 +129,87 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
     #expect(ContinuousClock.now - started < .seconds(5))
 }
 
-@Test func speechSplitsAtNaturalBreaksAndPacesPrefetch() {
-    let source = "Dr. Green arrived. She sat down, opened a book and started to read aloud to her friends."
-    let phrases = SpeechPhrases(source).map(\.text)
-    #expect(phrases.first == "Dr. Green arrived.")
-    #expect(phrases.dropFirst().first == "She sat down,")
-    #expect(phrases.dropFirst(2).first?.count ?? 0 <= 32)
-    #expect(phrases.joined(separator: " ") == source)
-    let titleAtLimit = "The final speaker this week is Dr. Green from London."
-    #expect(SpeechPhrases(titleAtLimit).contains { $0.text.contains("Dr. Green") })
+@Test func speechKeepsOrdinarySentencesIntactEvenAfterShortPlayback() {
+    let sentence = "After the rain stopped we walked across the bridge and followed the river all the way home."
+    #expect(SpeechPhrases(sentence).map(\.spokenText) == [sentence])
+    let sentences = ["Dr. Green arrived.", sentence, "She sat down, opened a book and started to read aloud to her friends."]
+    #expect(SpeechPhrases(sentences.joined(separator: " ")).map(\.spokenText) == sentences)
     #expect(SpeechPhrases("Hi. It is good to see you!").map(\.text) == ["Hi. It is good to see you!"])
+}
+
+@Test func speechPrefersShortAndQuotedSentencesToBreakingTheNextOne() {
+    let next = "After the rain stopped we walked across the bridge and followed the river all the way home before dark that night."
+    for opening in ["Hello.", "“Are you coming with us today?”",
+                    "He asked, “Did she say ‘today?’”", "(It had been raining all day.)"] {
+        #expect(SpeechPhrases(opening + " " + next).map(\.text) == [opening, next])
+    }
+}
+
+@Test func speechKeepsQuotedDialogueAndAbbreviationsWithinSentences() {
+    for sentence in ["Use “e.g.” for examples.", "Use \"i.e.\" to clarify.",
+                     "“Are you coming with us today?” she asked quietly."] {
+        #expect(SpeechPhrases(sentence).map(\.text) == [sentence])
+    }
+    let wrapped = "“Are you coming with us today?”\nshe asked quietly."
+    #expect(SpeechPhrases(wrapped).map(\.spokenText) == ["“Are you coming with us today?” she asked quietly."])
+    for opening in ["U.S. officials", "U.S. President", "J. K. Rowling", "St. Louis"] {
+        var report = SpeechPhrases(opening + " " + String(repeating: "rain ", count: 24))
+        #expect(report.next()?.text.hasPrefix(opening) == true)
+    }
+}
+
+@Test func speechKeepsMandarinSentencesIntactWithoutSpaces() {
+    let sentences = ["今天天气很好，我们打算一起去附近的公园散步。", "我们打算在今天下午一起去附近的公园散步。"]
+    #expect(SpeechPhrases(sentences.joined()).map(\.text) == sentences)
+}
+
+@Test func speechFallsBackToEarlyPunctuationBeforeSplittingWords() {
+    let first = "After the rain stopped,"
+    let second = "we walked across the wooden bridge and followed the river all the way home before the next storm arrived."
+    #expect(SpeechPhrases(first + " " + second).map(\.text) == [first, second])
+    let chinese = ["天气真好，", "我们一起去附近的超市买一些新鲜水果然后沿着河边的小路慢慢走回家给大家准备午饭吧。"]
+    #expect(SpeechPhrases(chinese.joined()).map(\.text) == chinese)
+}
+
+@Test func speechSplitsLongSentencesAtClausesThenPacesWordBreaks() throws {
+    let first = "After the rain stopped, we crossed the river and walked into town,"
+    let second = "the children climbed the narrow stairs to the top of the hill to see the sun rise."
+    #expect(SpeechPhrases(first + " " + second).map(\.text) == [first, second])
+
+    let words = Array(repeating: "wave", count: 60).joined(separator: " ")
+    let phrases = SpeechPhrases("It was late. " + words).dropFirst().map(\.text)
+    let early = try #require(phrases.first)
+    let later = try #require(phrases.dropFirst().first)
+    #expect(early.count < later.count)
+    #expect(phrases.allSatisfy { $0.count <= 120 })
+    #expect(phrases.joined(separator: " ") == words)
 }
 
 @Test func speechKeepsWordsIntactOutsideThePreferredBreakWindow() {
     #expect(SpeechPhrases("Great news. I got $1,250,000 today.").map(\.text) ==
-            ["Great news.", "I got", "$1,250,000 today."])
-    #expect(SpeechPhrases("Go to https://github.com/marcoieni/parry for details.").map(\.text) ==
-            ["Go to", "https://github.com/marcoieni/parry", "for details."])
-    for source in ["He paid up. $1,250,000 was raised today.",
-                   "See https://github.com/marcoieni/parry for details.",
-                   String(repeating: "a", count: 48) + " after the long token."] {
+            ["Great news.", "I got $1,250,000 today."])
+    let prefix = String(repeating: "word ", count: 15)
+    let suffix = String(repeating: " after", count: 12)
+    for token in ["Dr. Green", "$1,250,000", "https://github.com/marcoieni/parry", String(repeating: "a", count: 48)] {
+        let source = prefix + token + suffix
         #expect(SpeechPhrases(source).map(\.text).joined(separator: " ") == source)
+        #expect(SpeechPhrases(source).contains { $0.text.contains(token) })
     }
     let unbroken = String(repeating: "x", count: 160)
     #expect(SpeechPhrases(unbroken).allSatisfy { $0.text.count <= 52 })
     #expect(SpeechPhrases("नमस्ते। यह तोता है।").map(\.text) == ["नमस्ते।", "यह तोता है।"])
+}
+
+@Test func speechBoundsExpandedInputAndComplexCharacters() {
+    for (character, limit) in [("9", 18), ("天", 40)] {
+        let token = String(repeating: character, count: 100)
+        let parts = SpeechPhrases("Read " + token).map(\.text)
+        #expect(parts.first == "Read")
+        #expect(parts.dropFirst().allSatisfy { $0.count <= limit })
+        #expect(parts.dropFirst().joined() == token)
+    }
+    let decorated = String(repeating: "a" + String(repeating: "\u{301}", count: 40) + " ", count: 100)
+    #expect(SpeechPhrases(decorated).allSatisfy { $0.spokenText.utf8.count <= 4096 })
 }
 
 @Test func speechRetainsOffsetsAcrossHardWrapsAndZeroWidthSpaces() throws {
