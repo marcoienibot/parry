@@ -18,13 +18,17 @@ final class SpeechWorker {
         queue.async { [self] in
             guard !job.isCancelled else { return }
             release?.cancel()
-            if filter?.quality != quality {
-                // Each helper loads one model for its lifetime.
-                filter = nil
-                filter = try? SpeechFilter(contents: contents, quality: quality)
+            var data: Data?
+            // The helper can die, even while idle. Give a failed phrase one more try with a fresh one.
+            for _ in 0..<2 where data == nil && !job.isCancelled {
+                if filter?.quality != quality {
+                    // Each helper loads one model for its lifetime.
+                    filter = nil
+                    filter = try? SpeechFilter(contents: contents, quality: quality)
+                }
+                data = job.render(filter, text: text, voice: voice, speed: speed)
+                if data == nil { filter = nil }
             }
-            let data = job.render(filter, text: text, voice: voice, speed: speed)
-            if data == nil { filter = nil }
             let item = DispatchWorkItem { [weak self] in self?.filter = nil }
             release = item
             queue.asyncAfter(deadline: .now() + 20, execute: item)
