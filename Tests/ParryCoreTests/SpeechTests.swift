@@ -54,6 +54,82 @@ import Testing
     }
 }
 
+/// A stand-in for the native helper that needs no model. It logs each launch, then runs a
+/// shell script in which `$launch` counts from 1 and `reply` answers a request with audio.
+struct FakeHelper {
+    let contents = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private var log: URL { contents.appendingPathComponent("Resources/Kokoro/launches") }
+
+    init(_ script: String) throws {
+        let files = FileManager.default
+        let helper = contents.appendingPathComponent("Helpers/parry-speech")
+        for folder in [helper, log] {
+            try files.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        try Data("""
+        #!/bin/sh
+        echo "$@" >> launches
+        launch=$(($(wc -l < launches)))
+        reply() { read request && printf '\\054\\0\\0\\0' && head -c 44 /dev/zero; }
+        \(script)
+        """.utf8).write(to: helper)
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+    }
+
+    /// The arguments of each launch, oldest first.
+    var launches: [String] {
+        let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        return text.split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: contents) }
+}
+
+/// Wait for work on another queue or in the helper, without a fixed delay.
+func eventually(_ condition: () -> Bool) async throws -> Bool {
+    for _ in 0..<500 {
+        if condition() { return true }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
+}
+
+private func render(_ text: String, with worker: SpeechWorker) async -> Data? {
+    await withCheckedContinuation { result in
+        _ = worker.render(text, voice: SpeechVoice.kokoro[0], speed: 1, quality: .full) { result.resume(returning: $0) }
+    }
+}
+
+@Test(arguments: [(1, true), (2, false)])
+func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws {
+    let helper = try FakeHelper("[ $launch -gt \(failures) ] || exit 1; reply; cat > /dev/null")
+    defer { helper.remove() }
+    #expect((await render("Hello.", with: SpeechWorker(contents: helper.contents)) != nil) == succeeds)
+    #expect(helper.launches.count == 2)
+}
+
+@Test func speechReplacesAHelperThatDiedWhileIdle() async throws {
+    let helper = try FakeHelper("reply")
+    defer { helper.remove() }
+    let worker = SpeechWorker(contents: helper.contents)
+    #expect(await render("Hello.", with: worker) != nil)
+    #expect(await render("Hello again.", with: worker) != nil)
+    #expect(helper.launches.count == 2)
+}
+
+@Test func speechStartsAFreshHelperAfterACancelledPhrase() async throws {
+    let helper = try FakeHelper("[ $launch -eq 1 ] || reply; cat > /dev/null")
+    defer { helper.remove() }
+    let worker = SpeechWorker(contents: helper.contents)
+    let job = worker.render("Cancelled.", voice: SpeechVoice.kokoro[0], speed: 1, quality: .full) { _ in
+        Issue.record("A cancelled phrase must not complete.")
+    }
+    try #require(try await eventually { helper.launches.count == 1 })
+    job.cancel()
+    #expect(await render("Next.", with: worker) != nil)
+    #expect(helper.launches.count == 2)
+}
+
 /// Opt in by pointing PARRY_TEST_CONTENTS to an app built with prepare-speech.sh.
 /// This exercises the real signed binaries without playing audio on the test Mac.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
