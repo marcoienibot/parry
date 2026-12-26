@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Pushing to a pull request again cancels its older run. Every commit on main is tested.
+concurrency:
+  group: ${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: xcode-27
