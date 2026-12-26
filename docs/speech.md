@@ -2,7 +2,7 @@
 
 parry bundles [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) in [two precisions](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html). Nothing is downloaded or uploaded while reading.
 
-parry sends Kokoro whole sentences when they fit in one request. This avoids pauses in the middle of a sentence, but a longer sentence can take more time to start, especially after a short one. For long passages, parry prefers to split at punctuation, then between words. Kokoro highlights estimate word boundaries from each phrase’s duration. Installed macOS voices supply word ranges through the system speech synthesizer.
+parry sends Kokoro whole sentences when they fit in one request. This avoids pauses in the middle of a sentence, but a longer sentence can take more time to start, especially after a short one. The shortcut starts loading the model while parry is still looking for text. For long passages, parry prefers to split at punctuation, then between words. Kokoro highlights estimate word boundaries from each phrase’s duration. Installed macOS voices supply word ranges through the system speech synthesizer.
 
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 

@@ -73,6 +73,7 @@ struct FakeHelper {
         try Data("""
         #!/bin/sh
         echo "$@" >> launches
+        echo $$ > pid
         launch=$(($(wc -l < launches)))
         reply() { read request && printf '\\054\\0\\0\\0' && head -c 44 /dev/zero; }
         \(script)
@@ -84,6 +85,12 @@ struct FakeHelper {
     var launches: [String] {
         let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
         return text.split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
+    }
+
+    var isRunning: Bool {
+        let text = try? String(contentsOf: log.deletingLastPathComponent().appendingPathComponent("pid"), encoding: .utf8)
+        guard let pid = text.flatMap({ pid_t($0.trimmingCharacters(in: .newlines)) }) else { return false }
+        return kill(pid, 0) == 0
     }
 
     func remove() { try? FileManager.default.removeItem(at: contents) }
@@ -132,6 +139,30 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
     job.cancel()
     #expect(await render("Next.", with: worker) != nil)
     #expect(helper.launches.count == 2)
+}
+
+@Test func speechReadsWithThePreparedHelper() async throws {
+    let helper = try FakeHelper("reply; [ $launch -eq 1 ] || cat > /dev/null")
+    defer { helper.remove() }
+    let worker = SpeechWorker(contents: helper.contents)
+    for launch in 1...2 {
+        // The first helper exits after its reply. Preparing again has to replace it.
+        worker.prepare(quality: .full)
+        try #require(try await eventually { helper.launches.count == launch })
+        #expect(await render("Hello.", with: worker) != nil)
+        #expect(helper.launches.count == launch)
+        try #require(try await eventually { launch == 2 || !helper.isRunning })
+    }
+}
+
+@Test func speechReleasesAPreparedHelperWhenNothingIsRead() async throws {
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let worker = SpeechWorker(contents: helper.contents, idle: 2)
+    worker.prepare(quality: .full)
+    #expect(try await eventually { helper.isRunning })
+    #expect(try await eventually { !helper.isRunning })
+    withExtendedLifetime(worker) {}
 }
 
 /// Opt in by pointing PARRY_TEST_CONTENTS to an app built with prepare-speech.sh.
