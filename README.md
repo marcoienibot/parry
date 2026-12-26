@@ -6,11 +6,51 @@ Select text or point to a line, then press **⌥⌘R**. parry reads the selectio
 
 parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It includes the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, so you can read offline from the first launch. There's no account, API key or separate model installation.
 
-## Install from the disk image
+## Install
+
+### With curl
+
+Quit parry if it’s running, then paste this into Terminal. It downloads the latest release, checks the disk image’s SHA-256 checksum and verifies the app’s signature before installing it in Applications. If you already have parry there, it moves the old copy to the Trash.
+
+```sh
+(
+  set -eo pipefail
+  fail() { echo "Install failed. $*" >&2; exit 1; }
+  test -w /Applications || fail "Cannot write to /Applications."
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT
+  cd "$work"
+  releases=https://github.com/marcoienibot/parry/releases
+  latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest")
+  tag=${latest##*/}
+  file=parry-${tag#v}.dmg
+  url=$releases/download/$tag/$file
+  curl -fL --fail-early -O "$url" -O "$url.sha256"
+  shasum -a 256 "$file" | cmp -s - "$file.sha256" || fail "SHA-256 checksum mismatch for $file."
+  diskutil image attach --readOnly --nobrowse --mountPoint "$work/disk" "$file"
+  trap 'diskutil eject "$work/disk" && rm -rf "$work"' EXIT
+  ditto disk/parry.app parry.app
+  codesign --verify --deep --strict parry.app
+  test -x parry.app/Contents/MacOS/parry || fail "Missing or non-executable parry binary."
+  test -x parry.app/Contents/Helpers/parry-speech || fail "Missing or non-executable speech helper."
+  app=/Applications/parry.app
+  if [ -e "$app" ]; then
+    test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = com.marcoienibot.parry ||
+      fail "Unexpected bundle identifier at $app."
+    /usr/bin/trash -s "$app"
+  fi
+  mv parry.app /Applications/
+  echo "Installed parry $tag in /Applications."
+)
+```
+
+If you can’t write to `/Applications`, use the disk image below.
+
+### From the disk image
 
 1. Download [parry-0.1.2.dmg](https://github.com/marcoienibot/parry/releases/download/v0.1.2/parry-0.1.2.dmg) from [GitHub Releases](https://github.com/marcoienibot/parry/releases/latest).
-2. Open the disk image, drag **parry** into **Applications**, eject the image and open the copy in Applications.
-3. This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
+2. Open the disk image, drag **parry** into **Applications** and eject the image.
 
 To check a download in Terminal, save both the DMG and its [checksum](https://github.com/marcoienibot/parry/releases/download/v0.1.2/parry-0.1.2.dmg.sha256) in Downloads, then run
 
@@ -18,9 +58,13 @@ To check a download in Terminal, save both the DMG and its [checksum](https://gi
 cd ~/Downloads && shasum -a 256 -c parry-0.1.2.dmg.sha256
 ```
 
-To update, quit parry from its menu and replace the copy in Applications. To remove it, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
+### Open parry
 
-The guide below covers [builds from the current source](docs/development.md). If you installed the disk image above, follow the [v0.1.2 guide](https://github.com/marcoienibot/parry/blob/v0.1.2/README.md).
+Open **parry** from **Applications**. This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
+
+To remove parry, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
+
+The guide below covers [builds from the current source](docs/development.md). If you installed version 0.1.2, follow the [v0.1.2 guide](https://github.com/marcoienibot/parry/blob/v0.1.2/README.md).
 
 ## First reading
 
@@ -53,7 +97,7 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 
 Choose **General → Check for Updates…** to compare your version with the latest public release on GitHub. parry only checks when you ask and sends no reading content or settings. General also links to the source code.
 
-If an update is available, choose **Open Releases Page** and download the DMG and its matching `.sha256` file from that release. Verify the download using the new file names, quit parry and replace the copy in Applications. macOS may ask you to grant permissions again.
+If an update is available, quit parry and [run the curl command again](#with-curl). Or choose **Open Releases Page** before quitting, download the DMG and its matching `.sha256` file, verify the download using the new file names and replace the copy in Applications. macOS may ask you to grant permissions again.
 
 ## Make it yours
 
