@@ -107,7 +107,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         case .kokoro:
             speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
             self.quality = quality
-            phrases = SpeechPhrases(text)
+            phrases = SpeechPhrases(text, language: String(speaker.phonemizer.prefix(2)))
             prefetch()
         }
     }

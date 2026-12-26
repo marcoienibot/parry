@@ -284,6 +284,84 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
     }
 }
 
+@Test(arguments: [
+    ("en", "We followed U.S. officials to Toronto."), ("en", "We traveled to the U.K. last year."),
+    ("en", "At 10 a.m. on Friday, we met."), ("en", "The doors open at 9 a.m.\nand close at noon."),
+    ("en", "It was made by Acme Inc. in Ohio."), ("en", "Bring pens, paper, etc. for the class."),
+    ("en", "The next panel features J. K. Rowling and her coauthor."), ("en", "The author was Jane A. Smith."),
+    ("en", "We read “The Hobbit” by J. R. R. Tolkien."), ("en", "They saw Robert F. O'Brien leave."),
+    ("en", "For help, see Fig. 3 in the manual."), ("en", "She finished No. 1 in the world."),
+    ("en", "The store closed on Jan. 5 for good."), ("en", "We talked to Sen. Rivera about it."),
+    ("en", "The study was led by Dr. He Jiankui."), ("en", "The house belongs to Mr. A. Lee and Dr. Le."),
+    ("en", "You should call Dr. A, our GP."), ("en", "We saw John Smith Sr. at noon."),
+    ("en", "We invited Mr. and Mrs. de la Cruz."),
+    ("es", "Ayer llegó la Sra. García."), ("es", "Ayer llegó el Sr. García."), ("es", "Las tropas de EE. UU. llegaron ayer."),
+    ("fr", "Hier, le président a reçu M. Le Goff et M. Dupont."), ("hi", "कल शाम को डॉ. शर्मा आए।"),
+    ("it", "Italia: il dott. Rossi ha parlato ieri."), ("it", "Ordine n. 12 per il Sig. Rossi."),
+    ("it", "Ha scritto all'avv. Verdi."), ("it", "Lo dice l'art. 3 della legge."), ("pt", "Ontem chegou a Srta. Silva."),
+])
+func speechKeepsAbbreviationsWithinSentences(language: String, sentence: String) {
+    let opening = "💡 It rained all day. "
+    let phrases = Array(SpeechPhrases(opening + sentence + " Then we left.", language: language))
+    #expect(phrases.map(\.text) == ["💡 It rained all day.", sentence, "Then we left."])
+    #expect(phrases.dropFirst().first?.range == NSRange(location: opening.utf16.count, length: sentence.utf16.count))
+}
+
+@Test(arguments: [
+    ("en", ["He moved to the U.S.", "Then he retired."]), ("en", ["We met at 10 a.m.", "Then we left."]),
+    ("en", ["We bought pens, paper, etc.", "Then we left."]), ("en", ["The parcel came from Acme Inc.", "It was empty."]),
+    ("en", ["We went with Plan B.", "Then, we left."]), ("en", ["We went with Plan B.", "It's done."]),
+    ("en", ["We went with Vitamin D.", "Doctors agree."]), ("en", ["He lives on Main St.", "The house is red."]),
+    ("en", ["This happened in World War I.", "Soldiers came home."]), ("en", ["Oranges have vitamin C.", "Doctors like them."]),
+    ("en", ["The answer was no.", "20 years later it changed."]), ("en", ["Bake for 30 min.", "2 people can help."]),
+    ("en", ["Everyone was there.", "after that we left."]),
+    // Words and suffixes that are abbreviations in another language, or with a capital.
+    ("en", ["Those are works of art.", "3 are for sale."]), ("en", ["He wore a red cap.", "2 men followed him."]),
+    ("en", ["He ate a ripe fig.", "3 minutes later he left."]), ("en", ["The loan has a 5% APR.", "12 months later it rises."]),
+    ("en", ["We need one more rep.", "Rest for a minute."]), ("en", ["This is the next gen.", "Apple said so."]),
+    ("en", ["I saw John Smith Sr.", "He was late."]), ("en", ["His boss is called M.", "Bond trusts her."]),
+    ("es", ["La casa está junto al mar.", "20 personas viven allí."]), ("fr", ["C'est une œuvre d’art.", "3 personnes l'ont achetée."]),
+    ("fr", ["Il a raté son vol.", "3 heures plus tard, il est parti."]),
+    ("es", ["Los científicos aislaron el gen.", "Luego lo estudiaron."]), ("fr", ["C'est mon prof.", "Il m'a dit non."]),
+    ("en", ["I met Kevin B.", "He was kind."]), ("it", ["Ho visto Marco B.", "Il giorno dopo pioveva."]),
+    // Labels aren't initials.
+    ("en", ["The answer is Option A.", "B. Smith disagrees."]), ("en", ["The choice is Plan M.", "Everyone agrees."]),
+    ("fr", ["Nous suivons le Plan M.", "Paul est content."]),
+    ("en", ["Your flight leaves from Gate A.", "Please hurry."]), ("en", ["Correct Answer: B.", "Explanation follows below."]),
+    ("en", ["We raised a Series A.", "Investors include Ann."]), ("en", ["She drives a Model S.", "Tesla announced a recall."]),
+    ("en", ["Please go to Terminal C.", "Passengers must wait."]), ("en", ["Patients had Hepatitis B.", "Doctors treated them."]),
+    ("en", ["They sell to Generation Z.", "Brands love it."]), ("en", ["We filed Schedule C.", "Taxpayers must sign."]),
+    ("en", ["We follow Annex B.", "Countries may opt out."]),
+    ("en", ["He works in Building A.", "Visitors need a pass."]), ("en", ["Take Exit B.", "Turn left."]),
+    ("en", ["The meeting is in Room C.", "Please be on time."]), ("en", ["Results are in Panel A.", "Panel B shows controls."]),
+    ("en", ["She was sent to Ward A.", "Doctors arrived."]), ("es", ["Está en el Grupo A.", "España juega mañana."]),
+    ("es", ["Elegimos la Opción B.", "Parece la mejor."]), ("fr", ["La France est dans le Groupe C.", "Le match est demain."]),
+    ("it", ["Gioca ancora in Serie A.", "Roma resta in testa."]), ("it", ["L'Italia è nel Gruppo B.", "Domani gioca."]),
+    ("it", ["Bisogna prendere la Vitamina C.", "Bere molta acqua."]), ("it", ["Abbiamo scelto Opzione B.", "Costa meno."]),
+    ("pt", ["O Palmeiras joga na Série B.", "Santos também."]), ("pt", ["Escolhemos a Opção B.", "Custa menos."]),
+])
+func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [String]) {
+    #expect(SpeechPhrases(sentences.joined(separator: " "), language: language).map(\.text) == sentences)
+}
+
+@Test func speechLooksAheadOnlyBriefly() {
+    // Comparing all these marks takes minutes.
+    let marks = String(repeating: "\u{0345}\u{0316}", count: 100_000)
+    var phrases = SpeechPhrases("The door closed. a" + marks)
+    #expect(phrases.next()?.text == "The door closed.")
+}
+
+@Test func speechKeepsLengthLimitsAroundAbbreviations() {
+    #expect(SpeechPhrases("Choose Option A.\nOption B is shut.").map(\.text) == ["Choose Option A.", "Option B is shut."])
+    #expect(SpeechPhrases("I saw John Smith Sr.\nThe guests have arrived.").map(\.text) == ["I saw John Smith Sr.", "The guests have arrived."])
+    // A word on the line above isn't a first name.
+    #expect(SpeechPhrases("A. Paris\nB. London\nC. Rome").map(\.text) == ["A. Paris\nB.", "London\nC. Rome"])
+    let words = Array(repeating: "We saw U.S. officials with Jane A. Smith on Jan. 5 and", count: 6).joined(separator: " ")
+    let phrases = SpeechPhrases(words).map(\.text)
+    #expect(phrases.joined(separator: " ") == words)
+    #expect(phrases.allSatisfy { $0.count <= 120 && !$0.hasSuffix(".") })
+}
+
 @Test func speechKeepsMandarinSentencesIntactWithoutSpaces() {
     let sentences = ["今天天气很好，我们打算一起去附近的公园散步。", "我们打算在今天下午一起去附近的公园散步。"]
     #expect(SpeechPhrases(sentences.joined()).map(\.text) == sentences)
