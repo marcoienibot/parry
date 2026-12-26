@@ -79,26 +79,41 @@ func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) thr
     }
 }
 
-@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
-func speechChangingQualityReplacesTheWarmHelper() async throws {
+/// Link to the built app's speech files, leaving one out.
+private func speechContents(without missing: String) throws -> URL {
     let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
     let contents = URL(fileURLWithPath: path).standardizedFileURL
     let files = FileManager.default
     let fixture = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let models = fixture.appendingPathComponent("Resources/Kokoro")
     try files.createDirectory(at: models, withIntermediateDirectories: true)
-    defer { try? files.removeItem(at: fixture) }
-
-    // Expose only compact weights. A stale helper would incorrectly succeed for full.
     for folder in ["Helpers", "Frameworks"] {
         try files.createSymbolicLink(at: fixture.appendingPathComponent(folder),
                                      withDestinationURL: contents.appendingPathComponent(folder))
     }
     let source = contents.appendingPathComponent("Resources/Kokoro")
     for file in try files.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
-        where file.lastPathComponent != "model.onnx" {
+        where file.lastPathComponent != missing {
         try files.createSymbolicLink(at: models.appendingPathComponent(file.lastPathComponent), withDestinationURL: file)
     }
+    return fixture
+}
+
+/// sherpa-onnx exits if its settings file is missing. The failure shows that each model reads its own.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
+      arguments: [(KokoroQuality.full, "model.cfg"), (.compact, "model.int8.cfg")])
+func speechHelperReadsTheRuntimeSettingsForItsModel(quality: KokoroQuality, settings: String) throws {
+    let fixture = try speechContents(without: settings)
+    defer { try? FileManager.default.removeItem(at: fixture) }
+    let filter = try SpeechFilter(contents: fixture, quality: quality)
+    #expect(throws: (any Error).self) { try filter.render("Hello.", voice: SpeechVoice.kokoro[0], speed: 1) }
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
+func speechChangingQualityReplacesTheWarmHelper() async throws {
+    // Expose only compact weights. A stale helper would incorrectly succeed for full.
+    let fixture = try speechContents(without: "model.onnx")
+    defer { try? FileManager.default.removeItem(at: fixture) }
     let worker = SpeechWorker(contents: fixture)
     func render(_ quality: KokoroQuality) async -> Data? {
         await withCheckedContinuation { result in

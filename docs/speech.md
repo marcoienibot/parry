@@ -10,9 +10,22 @@ Choose the voice that matches the text. The 49 Kokoro choices cover American and
 
 In **Voice → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
 
-The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. In one run on an M1 Pro, the helper peaked at about 651 MiB with full precision and 439 MiB with 8-bit weights across four English sentences and one Italian sentence. Both generated audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
+The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. On an M1 Pro, the helper peaked at about 630 MiB with full precision and 450 MiB with 8-bit weights. Both generate audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
 
-The helper uses two CPU threads. The app prepares one phrase ahead and closes the helper after 20 seconds without a request. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
+The helper uses four CPU threads for full precision and two for 8-bit weights. Each model has an ONNX Runtime settings file beside it, `model.cfg` or `model.int8.cfg`. sherpa-onnx reads it at startup and exits if it is missing. For both models, idle threads sleep instead of spinning. Full precision also skips repacking its weights while loading.
+
+These are medians of three runs on an M1 Pro, compared with two threads and ONNX Runtime's defaults:
+
+| | Defaults | Bundled settings |
+| --- | --- | --- |
+| Full precision, cold start to first audio (91 characters) | 2.68 s | 1.79 s |
+| Full precision, time per second of audio | 0.44 s | 0.28 s |
+| Full precision, CPU time per second of audio | 0.87 s | 0.87 s |
+| Full precision, peak memory | 671 MiB | 633 MiB |
+| 8-bit, time per second of audio | 0.65 s | 0.66 s |
+| 8-bit, CPU time per second of audio | 0.95 s | 0.79 s |
+
+The app prepares one phrase ahead and closes the helper after 20 seconds without a request. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
 
 ## Other local engines considered
 
@@ -27,7 +40,7 @@ With a built app, run `PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swif
 
 ## Building the helper
 
-Run `scripts/prepare-speech.sh path/to/parry.app/Contents --sources` from the repository root on Apple silicon with the macOS 27 Command Line Tools. The script checks downloaded archives and notices against pinned SHA-256 digests, builds the helper, signs its libraries and executable, and writes `.work/speech/parry-speech-sources.zip` for redistribution alongside the DMG. Omit `--sources` for a local development build.
+Run `scripts/prepare-speech.sh path/to/parry.app/Contents --sources` from the repository root on Apple silicon with the macOS 27 Command Line Tools. The script checks downloaded archives and notices against pinned SHA-256 digests, writes the ONNX Runtime settings, builds the helper, signs its libraries and executable, and writes `.work/speech/parry-speech-sources.zip` for redistribution alongside the DMG. Omit `--sources` for a local development build.
 
 The stand-alone parry-speech helper is distributed under GPL-3.0-or-later without warranty. It reads UTF-8 input from a private pipe and writes PCM WAV output. See the [parry release](https://github.com/marcoienibot/parry/releases) for source archives, build instructions and the app source. The helper's linked libraries include the components below. The app contains licenses and notices in Contents/Resources/SpeechLicenses and the model license in Contents/Resources/Kokoro.
 
