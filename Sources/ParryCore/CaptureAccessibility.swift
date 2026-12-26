@@ -37,29 +37,39 @@ enum CaptureAccessibility {
         return try pointed(at: point, hit: hit, detail: detail, status: status)
     }
 
-    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail,
-                        status: AXError = .success) throws -> CaptureResult {
+    static func pointed(
+        at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail, status: AXError = .success,
+        requestRole: (AXUIElement) -> AXError = { app in
+            var role: CFTypeRef?
+            return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+        }
+    ) throws -> CaptureResult {
         // The window under the pointer can belong to a different app from the selection.
-        let hitPath: [AXUIElement]
         do {
             try check(status)
-            hitPath = try ancestry(of: hit)
+            let hitPath = try ancestry(of: hit)
             guard try !hitPath.contains(where: { try $0.isProtected }) else { return .blocked }
+            if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
+                return .found(page)
+            }
+            for element in hitPath {
+                guard !Task.isCancelled else { return .blocked }
+                if let result = pointedText(in: element, at: point, detail: detail) { return .found(result) }
+            }
+            // Some labels provide line ranges but lack hit testing at a character position.
+            if let element = hitPath.first, let passage = label(in: element, at: point, detail: detail) {
+                return .found(passage)
+            }
+            // Asking for the app's role can start Chrome's accessibility tree.
+            if let app = hitPath.last {
+                let roleStatus = requestRole(app)
+                if roleStatus == .cannotComplete || roleStatus == .invalidUIElement { return .retryOnly }
+                try check(roleStatus)
+            }
+            return .unavailable
         } catch is AccessDenied {
             return .pointAccessDenied
         }
-        if let page = CapturePage.read(path: hitPath, at: point, detail: detail) {
-            return .found(page)
-        }
-        for element in hitPath {
-            guard !Task.isCancelled else { return .blocked }
-            if let result = pointedText(in: element, at: point, detail: detail) { return .found(result) }
-        }
-        // Some labels provide line ranges but lack hit testing at a character position.
-        if let element = hitPath.first, let passage = label(in: element, at: point, detail: detail) {
-            return .found(passage)
-        }
-        return .unavailable
     }
 
     private static func ancestry(of element: AXUIElement?) throws -> [AXUIElement] {

@@ -261,6 +261,67 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
         return
     }
     #expect(throws: (any Error).self) { try hit(.cannotComplete) }
+    #expect(throws: (any Error).self) { try hit(.invalidUIElement) }
+}
+
+@Test func captureHonorsSelectionsProtectionAndDenialsOnEveryAttempt() async {
+    let selection = Passage(text: "Only this", isSelection: true)
+    for terminal in [CaptureResult.found(selection), .blocked, .pointAccessDenied] {
+        for expectedAttempts in 1...3 {
+            var attempts = 0
+            let result = await CaptureWorker().read(allowOCR: true) {
+                attempts += 1
+                return attempts < expectedAttempts ? .unavailable : terminal
+            } ocr: {
+                Issue.record("A selection, protection failure or denial must prevent OCR")
+                return nil
+            }
+            #expect(result == terminal)
+            #expect(attempts == expectedAttempts)
+        }
+    }
+}
+
+@Test func captureUsesOCROnlyAfterACleanFinalMissAndWhenAllowed() async {
+    let line = Passage(text: "In an image")
+    let cases: [(misses: [CaptureResult], allowed: Bool, expected: CaptureResult)] = [
+        ([.unavailable, .unavailable, .unavailable], true, .found(line)),
+        ([.unavailable, .unavailable, .unavailable], false, .unavailable),
+        ([.retryOnly, .retryOnly, .retryOnly], true, .blocked),
+        ([.unavailable, .unavailable, .retryOnly], true, .blocked),
+        ([.retryOnly, .retryOnly, .unavailable], true, .found(line)),
+    ]
+    for (misses, allowed, expected) in cases {
+        var responses = misses.makeIterator()
+        var calls = [String]()
+        let result = await CaptureWorker().read(allowOCR: allowed) {
+            calls.append("AX")
+            return responses.next() ?? .blocked
+        } ocr: {
+            calls.append("OCR")
+            return line
+        }
+        #expect(calls == (expected == .found(line) ? ["AX", "AX", "AX", "OCR"] : ["AX", "AX", "AX"]))
+        #expect(result == expected)
+    }
+}
+
+@Test(arguments: 1...3)
+func cancellingACaptureAfterAMissStopsFurtherRetriesAndOCR(cancelAt: Int) async {
+    let task = Task {
+        var attempts = 0
+        let result = await CaptureWorker().read(allowOCR: true) {
+            attempts += 1
+            if attempts == cancelAt { withUnsafeCurrentTask { $0?.cancel() } }
+            return .unavailable
+        } ocr: {
+            Issue.record("Cancelled capture attempted OCR")
+            return nil
+        }
+        #expect(attempts == cancelAt)
+        #expect(result == .blocked)
+    }
+    await task.value
 }
 
 @Test func captureRequiresAccessibilityEvenWhenScreenCaptureIsAllowed() {

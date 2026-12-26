@@ -7,11 +7,13 @@ import Vision
 /// Hover retains the line frame in every mode so dwell suppression can use it.
 public enum CaptureDetail: Sendable { case words, lines, none }
 
-package enum CaptureResult: Sendable {
+package enum CaptureResult: Equatable, Sendable {
     case found(Passage)
     /// Selection or protection checks prevent further capture, including OCR.
     case blocked
     case pointAccessDenied
+    /// A transient app role failure permits a fresh Accessibility read, never OCR.
+    case retryOnly
     /// Only this result permits an OCR fallback.
     case unavailable
 }
@@ -33,27 +35,42 @@ public final class TextCapture: Sendable {
 
     package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
-        return await worker.read(at: point, allowOCR: allowOCR, detail: detail)
+        return await worker.read(allowOCR: allowOCR) {
+            CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted())
+        } ocr: {
+            await CaptureOCR.readScreen(at: point, detail: detail)
+        }
     }
 }
 
-private actor CaptureWorker {
-    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail) async -> CaptureResult {
-        guard !Task.isCancelled else { return .blocked }
-        let result = CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted())
-        guard !Task.isCancelled else { return .blocked }
-        guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
-        var display = CGDirectDisplayID()
-        var count: UInt32 = 0
-        guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return .unavailable }
-        let crop = CaptureOCR.crop(around: point, on: CGDisplayBounds(display))
-        guard let passage = await CaptureOCR.readScreen(in: crop, at: point, detail: detail) else { return .unavailable }
+actor CaptureWorker {
+    func read(allowOCR: Bool, accessibility: () -> CaptureResult, ocr: () async -> Passage?) async -> CaptureResult {
+        // Chrome can return a container while it locates the text. Limit
+        // retries because the browser may never expose line positions.
+        // Each attempt rechecks trust, selection and protection.
+        var result = CaptureResult.blocked
+        for attempt in 0...2 {
+            if attempt > 0 {
+                do { try await Task.sleep(for: .milliseconds(80)) } catch { return .blocked }
+            }
+            guard !Task.isCancelled else { return .blocked }
+            result = accessibility()
+            guard !Task.isCancelled else { return .blocked }
+            guard result == .unavailable || result == .retryOnly else { return result }
+        }
+        guard result == .unavailable else { return .blocked }
+        guard allowOCR, let passage = await ocr() else { return .unavailable }
         return .found(passage)
     }
 }
 
 enum CaptureOCR {
-    static func readScreen(in crop: CGRect, at point: CGPoint, detail: CaptureDetail) async -> Passage? {
+    static func readScreen(at point: CGPoint, detail: CaptureDetail) async -> Passage? {
+        var display = CGDirectDisplayID()
+        var count: UInt32 = 0
+        guard !Task.isCancelled, CGPreflightScreenCaptureAccess(),
+              CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return nil }
+        let crop = crop(around: point, on: CGDisplayBounds(display))
         let config = SCScreenshotConfiguration()
         config.showsCursor = false
         config.dynamicRange = .sdr

@@ -33,6 +33,7 @@ import Testing
         parent.addSubview(view)
         return view
     }
+    _ = group(in: root, role: kAXGroupRole) // Empty browser host before the page is exposed.
     let page = group(in: root, role: "AXWebArea")
     let depth = 52
     let section = (0..<depth).reduce(page) { parent, _ in group(in: parent, role: kAXGroupRole) }
@@ -117,7 +118,11 @@ import Testing
             $0.role == kAXStaticTextRole && $0.frame?.contains(point) == true
         })
         for detail in [CaptureDetail.words, .lines, .none] {
-            guard case let .found(passage) = try CaptureAccessibility.pointed(at: point, hit: element, detail: detail) else {
+            let result = try CaptureAccessibility.pointed(at: point, hit: element, detail: detail) { _ in
+                Issue.record("A resolved hit should skip the app role request")
+                return .success
+            }
+            guard case let .found(passage) = result else {
                 Issue.record("The pointed paragraph was not found")
                 return
             }
@@ -138,13 +143,37 @@ import Testing
                 #expect(passage.words.isEmpty)
             }
         }
+        let host = try child(target, kAXGroupRole, at: nestedPoint)
+        func miss(roleStatus: AXError) throws -> CaptureResult {
+            try CaptureAccessibility.pointed(at: nestedPoint, hit: host, detail: .none) { root in
+                #expect(root == app)
+                return roleStatus
+            }
+        }
+        #expect(try miss(roleStatus: .apiDisabled) == .pointAccessDenied)
+        #expect(try miss(roleStatus: .cannotComplete) == .retryOnly)
+        #expect(try miss(roleStatus: .invalidUIElement) == .retryOnly)
+        #expect(throws: (any Error).self) { try miss(roleStatus: .failure) }
+        #expect(try miss(roleStatus: .noValue) == .unavailable)
+
         let nestedPage = try child(document, "AXWebArea", at: nestedPoint)
         let only = try child(nestedPage, kAXStaticTextRole, at: nestedPoint)
-        guard case let .found(clipped) = try CaptureAccessibility.pointed(at: nestedPoint, hit: only, detail: .words)
-        else {
+        // Chrome can expose the page before resolving the same point to text.
+        var hits = [host, nestedPage, only].makeIterator()
+        let result = await CaptureWorker().read(allowOCR: false) {
+            (try? CaptureAccessibility.pointed(at: nestedPoint, hit: hits.next(), detail: .words) { _ in
+                .cannotComplete
+            }) ?? .blocked
+        } ocr: {
+            Issue.record("Screen capture is off")
+            return nil
+        }
+        #expect(hits.next() == nil)
+        guard case let .found(clipped) = result else {
             Issue.record("The nested document was not found")
             return
         }
+        #expect(!clipped.isSelection)
         #expect(clipped.text == "Another document.\nBeyond viewport.")
         #expect(clipped.lines.count == 1)
         #expect(clipped.lines.first?.rect.contains(nestedPoint) == true)
