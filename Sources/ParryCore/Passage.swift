@@ -74,9 +74,11 @@ public struct Passage: Equatable, Sendable {
         }
         // Keep signs in “−5” and “$100”, but leave the hyphen in “well-known” behind.
         var prefix = String.Index(utf16Offset: start, in: text)
-        if text[prefix...].first?.isNumber == true,
-           let currency = ["US$", "R$"].first(where: { text[..<prefix].hasSuffix($0) }) {
-            text.formIndex(&prefix, offsetBy: -currency.count)
+        if text[prefix...].first?.isNumber == true, text[..<prefix].last?.isCurrencySymbol == true {
+            let currency = ["US$", "R$"].first { text[..<prefix].hasSuffix($0) }
+            text.formIndex(&prefix, offsetBy: -(currency?.count ?? 1))
+            // In “$10–$20” the dash separates amounts, but “$” belongs to the second one.
+            if let c = text[..<prefix].last, c.isPunctuation || c.isMathSymbol { start = prefix.utf16Offset(in: text) }
         }
         while let c = text[..<prefix].last, c.isPunctuation || c.isMathSymbol || c.isCurrencySymbol {
             text.formIndex(before: &prefix)

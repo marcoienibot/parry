@@ -121,6 +121,7 @@ import Vision
         ("🦜 costs $100 today", "100", "$100 today"), ("Low of -5 degrees", "5", "-5 degrees"),
         ("Temp −5°C", "5", "−5°C"), ("Lost -€42", "42", "-€42"), ("$12 each", "12", "$12 each"),
         ("Costs US$100 today", "100", "US$100 today"), ("Valor R$42", "42", "R$42"),
+        ("Costs $10-$20 each", "20", "$20 each"), ("€10–€20", "20", "€20"),
         ("OTHER$42", "42", "42"), ("NOTUS$100", "100", "100"),
         ("A well-known fact", "known", "known fact"), ("Find x-5", "5", "5"), ("早安，朋友", "朋友", "朋友")
     ] {
