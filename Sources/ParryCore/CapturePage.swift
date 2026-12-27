@@ -328,12 +328,12 @@ enum CapturePage {
     }
 
     /// The row that shows a character, for an element without lines of its own.
-    static func row(at index: Int, of text: NSString?, in element: AXUIElement) -> NSRange? {
+    static func row(at index: Int, of text: NSString?, bounds: (NSRange) -> CGRect?) -> NSRange? {
         guard let text, index < text.length,
-              let glyph = element.bounds(for: text.rangeOfComposedCharacterSequence(at: index)) else { return nil }
+              let glyph = bounds(text.rangeOfComposedCharacterSequence(at: index)) else { return nil }
         // The letter before a wrap can span both rows in Safari. Look just below its top.
         var start = 0
-        while let row = line(at: glyph.minY + min(3, glyph.height / 2), from: start, text: text, bounds: element.bounds) {
+        while let row = line(at: glyph.minY + min(3, glyph.height / 2), from: start, text: text, bounds: bounds) {
             if NSLocationInRange(index, row) { return row }
             start = NSMaxRange(row) // The same height in a later column.
         }

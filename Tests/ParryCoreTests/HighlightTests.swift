@@ -282,6 +282,12 @@ private extension NSString {
     #expect(await areMarked())
     view.string = "Gone"
     for word in words { #expect(await finder.position(of: word, wholeLine: false, moved: .now) == nil) }
+    // The last word of the second paragraph is gone, too far away to matter for the first one.
+    view.string = "One.\nTwo birds sing in the evening"
+    let second = try await read("Two", in: view)
+    edit(NSRange(location: 26, length: 8), "")
+    #expect(second.sources.first?.location == 5)
+    #expect(await position(of: NSRange(location: 0, length: 3), in: second) == box(NSRange(location: 5, length: 3), in: view))
 }
 
 /// A web page splits a line into several elements, and each one can change.
@@ -312,9 +318,10 @@ private extension NSString {
 /// Chrome answers a hit test at a new point with an estimate, and with the real element if it's asked there again.
 private final class EstimatingPage: NSView {
     var estimate: NSView?
+    var hits = 0
     private var last: NSPoint?
     override func hitTest(_ point: NSPoint) -> NSView? {
-        defer { last = point }
+        defer { (last, hits) = (point, hits + 1) }
         return point == last ? super.hitTest(point) : estimate ?? super.hitTest(point)
     }
 }
@@ -338,6 +345,9 @@ private final class EstimatingPage: NSView {
         page.estimate = sibling
         #expect(await position(of: word, in: line, wholeLine: true) == whole)
     }
+    // A style can end inside a word.
+    let both = left.box(two).union(right.box(NSRange(location: 0, length: 5)))
+    #expect(await position(of: NSRange(location: 4, length: 8), in: passage(separator: "")) == both)
     // Other text of the same reading covers the word, such as a sticky heading or label.
     page.estimate = nil
     right.frame = page.bounds
@@ -352,6 +362,96 @@ private final class EstimatingPage: NSView {
     right.frame = CGRect(x: 40, y: 0, width: 260, height: 100)
     #expect(await position(of: two, in: line) == nil)
     for wholeLine in [false, true] { #expect(await position(of: one, in: line, wholeLine: wholeLine) == left.box(one)) }
+    #expect(await position(of: NSRange(location: 14, length: 4), in: line, wholeLine: true) == right.box(NSRange(location: 6, length: 4)))
+}
+
+/// A wrap can hide the space at the start of an element. Chrome leaves it out of the positions, so each letter
+/// has the place of the next one.
+@Test @MainActor func highlightStartsAtTheFirstLetterAfterAWrap() async throws {
+    let page = EstimatingPage(frame: CGRect(x: 0, y: 0, width: 400, height: 140))
+    func add(_ text: String, x: CGFloat, y: CGFloat = 0, isLate: Bool = false) -> Host {
+        let host = Host(frame: CGRect(x: x, y: y, width: CGFloat(text.count * 10), height: 80))
+        (host.text, host.isLate) = (text, isLate)
+        page.addSubview(host)
+        return host
+    }
+    let hosts = [add("plumage", x: 300, y: 40), add(" et un ", x: 0, isLate: true), add("bec", x: 60), add(" sans dents", x: 90)]
+    let (and, link, rest) = (hosts[1], hosts[2], hosts[3])
+    let window = try await hittableWindow(page.frame.size, page)
+    defer { window.close() }
+    var text = "", sources = [TextSource]()
+    for host in hosts {
+        var source = try #require(try await host.passage().sources.first)
+        source.start = text.utf16.count
+        sources.append(source)
+        text += host.text
+    }
+    func range(_ word: String) -> NSRange { (text as NSString).range(of: word) }
+    let passage = Passage(text: text, sources: sources)
+    // The pointed element starts after its space.
+    let pointed = TextSource(element: sources[1].element, text: "et un ", location: 1, start: 8)
+    let whole = and.box(NSRange(location: 0, length: 1)).union(rest.box(NSRange(location: 0, length: 11)))
+    for passage in [passage, Passage(text: text, sources: [pointed] + sources[2...])] {
+        for (word, box) in [("et", and.box(NSRange(location: 0, length: 2))), ("un", and.box(NSRange(location: 3, length: 2))),
+                            ("bec", link.box(NSRange(location: 0, length: 3))), ("dents", rest.box(NSRange(location: 6, length: 5)))] {
+            #expect(await position(of: range(word), in: passage) == box, "\(word)")
+            page.hits = 0
+            #expect(await position(of: range(word), in: passage, wholeLine: true) == whole, "\(word)")
+            #expect(page.hits == 5) // The word, both ends of its part and the far end of the others
+        }
+    }
+    // Another window of the same app covers the start of the last part.
+    let cover = try await hittableWindow(CGSize(width: 20, height: 20), NSView(), at: CGPoint(x: window.frame.minX + 91, y: window.frame.minY + 50))
+    #expect(await position(of: range("et"), in: passage, wholeLine: true) == and.box(NSRange(location: 0, length: 2)))
+    cover.close()
+    // The next wrap hides the last space. The first one is in its place, or hidden too.
+    link.frame.origin.y = 40
+    and.cut = 1
+    for (isLate, start) in [(false, 1), (true, 0)] {
+        and.isLate = isLate
+        #expect(await position(of: range("et"), in: passage) == and.box(NSRange(location: start, length: 2)))
+        #expect(await position(of: range("et"), in: passage, wholeLine: true) == and.box(NSRange(location: start, length: 5)))
+    }
+    // Without an answer from the next text, the word still gets a marker.
+    link.protects = true
+    (and.isLate, and.cut) = (false, 1)
+    #expect(await position(of: range("et"), in: passage) == and.box(NSRange(location: 1, length: 2)))
+    // The next rows
+    (rest.text, rest.rowLength, rest.isLate) = (" one two six ten", 8, true)
+    let six = NSRange(location: 9, length: 3)
+    for (wholeLine, length) in [(false, 3), (true, 7)] {
+        #expect(await position(of: six, in: try rest.passage(), wholeLine: wholeLine)
+            == rest.box(NSRange(location: 0, length: length)).offsetBy(dx: 0, dy: 20))
+    }
+}
+
+@Test @MainActor func highlightOnlyMovesToTheLetterBeforeAfterAHiddenSpace() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view), one = NSRange(location: 1, length: 3)
+    defer { window.close() }
+    // The last letters can have no width of their own.
+    for end in ["", "\u{200E}", "\u{200B}", "\u{AD}", "🦜", "e\u{301}", "\u{200E} "] {
+        for isLate in [false, true] {
+            (view.text, view.isLate) = (" one" + end, isLate)
+            #expect(await position(of: one, in: try view.passage()) == view.box(NSRange(location: isLate ? 0 : 1, length: 3)), "\(end.unicodeScalars)")
+        }
+    }
+    view.isLate = false
+    view.text = " one\u{200E} "
+    view.cut = 1
+    #expect(await position(of: one, in: try view.passage()) == view.box(one))
+    // Other apps count their letters.
+    view.text = " one two"
+    view.counts = true
+    #expect(await position(of: one, in: try view.passage()) == view.box(one))
+    (view.counts, view.cut) = (false, 0)
+    // The last word is gone, too far away to matter for this one.
+    view.text = " one two three four"
+    let passage = try await view.passage()
+    view.text = " one two three"
+    #expect(await position(of: one, in: passage) == view.box(one))
+    // Nothing to see
+    view.text = " \u{200B}"
+    #expect(await position(of: NSRange(location: 1, length: 1), in: try view.passage()) == nil)
 }
 
 @Test @MainActor func highlightFindsARangeThatStartsBeforeItsParagraph() async throws {
@@ -430,6 +530,10 @@ private final class Host: WebText {
     var protects = false
     var selected = NSRange()
     var rowLength: Int?
+    /// Whether a wrap hides the first space, and how many of the last letters have no place
+    var isLate = false, cut = 0
+    /// Whether the app counts its letters, unlike Chrome
+    var counts = false
     var scrolled: CGFloat = 0
     /// Whether the app returns more than the line that it's asked for
     var isBroken = false
@@ -446,12 +550,13 @@ private final class Host: WebText {
     override func accessibilityTitle() -> String? { shares == .title ? text : nil }
     override func accessibilityValue() -> Any? { [.ranges, .value, .label].contains(shares) ? log("value", text) : nil }
     override func isAccessibilityProtectedContent() -> Bool { log("protected", protects) }
+    override func accessibilityNumberOfCharacters() -> Int { counts ? text.utf16.count : super.accessibilityNumberOfCharacters() }
     override func accessibilityLine(for index: Int) -> Int { isLabel ? 0 : super.accessibilityLine(for: index) }
     override func accessibilityRange(forLine line: Int) -> NSRange {
         isLabel ? NSRange(location: 0, length: text.utf16.count) : super.accessibilityRange(forLine: line)
     }
     override func accessibilityString(for range: NSRange) -> String? {
-        guard shares == .ranges else { return nil }
+        guard shares == .ranges, NSMaxRange(range) <= text.utf16.count else { return nil }
         let answer = (text as NSString).substring(with: range)
         return log("string", isBroken && requests.contains("bounds") ? answer + " and more" : answer)
     }
@@ -461,8 +566,14 @@ private final class Host: WebText {
     override func accessibilitySelectedTextRange() -> NSRange { selected }
     override func accessibilityFrame(for range: NSRange) -> NSRect {
         guard !isLabel else { return .zero }
-        let row = rowLength ?? .max, first = range.location / row, last = (NSMaxRange(range) - 1) / row, origin = window!.convertPoint(toScreen: frame.origin)
-        let x = first == last ? range.location % row : 0, length = first == last ? range.length : row
+        let letters = Array(text.utf16.dropFirst(isLate ? 1 : 0).dropLast(cut)), end = min(NSMaxRange(range), letters.count)
+        guard range.location < end else { return log("bounds", .zero) }
+        // Chrome gives an emoji's width to its first half, and none to the second or to a control character.
+        func width(_ part: Range<Int>) -> Int {
+            letters[part].count { !(0xDC00...0xDFFF ~= $0 || Unicode.Scalar($0).map(CharacterSet.controlCharacters.union(.nonBaseCharacters).contains) == true) }
+        }
+        let row = rowLength ?? .max, first = range.location / row, last = (end - 1) / row, origin = window!.convertPoint(toScreen: frame.origin)
+        let x = first == last ? width(first * row..<range.location) : 0, length = first == last ? width(range.location..<end) : row
         return log("bounds", CGRect(x: origin.x + CGFloat(x * 10), y: origin.y + 50 + scrolled - CGFloat(last * 20),
                                     width: CGFloat(length * 10), height: CGFloat((last - first) * 20 + 20)))
     }
@@ -473,7 +584,7 @@ private final class Host: WebText {
         return Passage(text: text, sources: [TextSource(element: element, text: text, location: 0, start: 0)])
     }
     func box(_ range: NSRange) -> CGRect {
-        let rect = CGRect(x: window!.frame.minX + frame.minX + CGFloat(range.location * 10), y: window!.frame.minY + 50, width: CGFloat(range.length * 10), height: 20)
+        let rect = CGRect(x: window!.frame.minX + frame.minX + CGFloat(range.location * 10), y: window!.frame.minY + frame.minY + 50, width: CGFloat(range.length * 10), height: 20)
         return CGRect(x: rect.minX, y: NSScreen.screens[0].frame.height - rect.maxY, width: rect.width, height: rect.height)
     }
 }
