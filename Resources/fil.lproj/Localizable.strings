@@ -83,3 +83,6 @@
 "updateAvailable" = "May bagong bersyon ng parry: %@";
 "openReleases" = "Buksan ang pahina ng mga release";
 "updateFailed" = "Hindi makapaghanap ng mga update.";
+"installUpdate" = "I-install at Buksan Muli";
+"installingUpdate" = "Ini-install ang update…";
+"installFailed" = "Hindi ma-install ang update.";

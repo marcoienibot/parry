@@ -83,3 +83,6 @@
 "updateAvailable" = "يتوفر parry %@";
 "openReleases" = "فتح صفحة الإصدارات";
 "updateFailed" = "تعذر التحقق من وجود تحديثات.";
+"installUpdate" = "تثبيت وإعادة التشغيل";
+"installingUpdate" = "جارٍ تثبيت التحديث…";
+"installFailed" = "تعذّر تثبيت التحديث.";

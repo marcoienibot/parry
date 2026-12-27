@@ -54,7 +54,173 @@ func updateCheckRejectsMalformedTags(_ tag: String) async {
 }
 
 @Test func settingsSearchIncludesUpdatesAndSourceCode() {
-    for key in ["version", "checkUpdates", "sourceCode", "GitHub"] {
+    for key in ["version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"] {
         #expect(Page.general.matches(L(key)))
     }
+}
+
+@Test func updateInstallerPinsTheReleaseAndChecksTheExactImage() throws {
+    let app = URL(filePath: "/Applications/parry.app")
+    for version in ["1.2.9", "1.2.8", "../1.2.10", "1.2.10?other", "2.0.0-beta"] {
+        #expect(UpdateInstaller(version: version, installed: "1.2.9", app: app) == nil)
+    }
+
+    let installer = try #require(UpdateInstaller(version: "1.2.10", installed: "1.2.9", app: app))
+    #expect(installer.imageURL.absoluteString ==
+            "https://github.com/marcoienibot/parry/releases/download/v1.2.10/parry-1.2.10.dmg")
+    let image = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: image) }
+    try Data("abc".utf8).write(to: image)
+    let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    let checksum = Data("\(digest)  parry-1.2.10.dmg\n".utf8)
+    try installer.verify(image: image, checksum: checksum)
+    #expect(throws: (any Error).self) {
+        try installer.verify(image: image, checksum: Data("\(digest)  parry-1.2.9.dmg\n".utf8))
+    }
+    try Data("changed".utf8).write(to: image)
+    #expect(throws: (any Error).self) { try installer.verify(image: image, checksum: checksum) }
+}
+
+private func makeUpdateApp(_ app: URL, version: String, id: String = "com.marcoienibot.parry") throws {
+    let contents = app.appending(path: "Contents")
+    for tool in ["MacOS/parry", "Helpers/parry-speech"] {
+        let file = contents.appending(path: tool)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: file)
+    }
+    let info = ["CFBundleIdentifier": id, "CFBundleShortVersionString": version,
+                "CFBundleExecutable": "parry", "CFBundlePackageType": "APPL"]
+    try PropertyListEncoder().encode(info).write(to: contents.appending(path: "Info.plist"))
+    let sign = Process()
+    sign.executableURL = URL(filePath: "/usr/bin/codesign")
+    sign.arguments = ["--force", "--sign", "-", app.path]
+    try sign.run()
+    sign.waitUntilExit()
+    try #require(sign.terminationStatus == 0)
+}
+
+@Test func updateInstallerRequiresAWritableAppBeforeDownloading() async throws {
+    let files = FileManager.default
+    let app = files.temporaryDirectory.appending(path: UUID().uuidString + ".app")
+    try makeUpdateApp(app, version: "1.0.0")
+    defer {
+        try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: app.path)
+        try? files.removeItem(at: app)
+    }
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: app.path)
+    #expect(!installer.canReplace)
+    await #expect(throws: (any Error).self) {
+        try await installer.install(download: { _, _ in
+            Issue.record("Unexpected download")
+            throw URLError(.badURL)
+        }, relaunch: { _ in Issue.record("Unexpected relaunch") })
+    }
+}
+
+@Test(arguments: [false, true])
+func updateInstallerCleansUpAfterBadChecksumOrCancellation(cancel: Bool) async throws {
+    let files = FileManager.default
+    let app = files.temporaryDirectory.appending(path: UUID().uuidString + ".app")
+    defer { try? files.removeItem(at: app) }
+    try makeUpdateApp(app, version: "1.0.0")
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    try await Task {
+        var staging: URL?
+        do {
+            try await installer.install(download: { source, image in
+                #expect(source == installer.imageURL)
+                staging = image.deletingLastPathComponent()
+                try Data("invalid".utf8).write(to: image)
+                if cancel { withUnsafeCurrentTask { $0?.cancel() } }
+                return Data()
+            }, relaunch: { _ in Issue.record("Unexpected relaunch") })
+            Issue.record("Unexpected installation")
+        } catch {
+            #expect((error is CancellationError) == cancel)
+        }
+        let directory = try #require(staging)
+        #expect(!files.fileExists(atPath: directory.path))
+        #expect(files.fileExists(atPath: app.path))
+    }.value
+}
+
+@Test func updateInstallerRestoresThePreviousAppIfRelaunchFails() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let app = directory.appending(path: "Current.app")
+    let staged = directory.appending(path: "parry.app")
+    try makeUpdateApp(app, version: "1.0.0")
+    try makeUpdateApp(staged, version: "2.0.0")
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    #expect(installer.canReplace)
+    let previous = try installer.validateInstalledApp()
+    let info = app.appending(path: "Contents/Info.plist")
+    let before = try Data(contentsOf: info)
+    let after = try Data(contentsOf: staged.appending(path: "Contents/Info.plist"))
+    enum Failure: Error { case launch }
+    await #expect(throws: Failure.launch) {
+        try await installer.replace(previous, with: staged) { url in
+            #expect(url == app)
+            #expect(try Data(contentsOf: info) == after)
+            throw Failure.launch
+        }
+    }
+    #expect(try Data(contentsOf: info) == before)
+    try await installer.replace(previous, with: staged) { url in #expect(url == app) }
+    #expect(try Data(contentsOf: info) == after)
+}
+
+@Test func updateInstallerKeepsConcurrentReplacementAndBackupIfRelaunchFails() async throws {
+    let files = FileManager.default
+    let directory = files.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? files.removeItem(at: directory) }
+    let app = directory.appending(path: "Current.app")
+    let staged = directory.appending(path: "parry.app")
+    let other = directory.appending(path: "Other.app")
+    try makeUpdateApp(app, version: "1.0.0")
+    try makeUpdateApp(staged, version: "2.0.0")
+    // Even another copy of the same version must be left alone.
+    try makeUpdateApp(other, version: "2.0.0")
+    let before = try Data(contentsOf: app.appending(path: "Contents/Info.plist"))
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    let previous = try installer.validateInstalledApp()
+    await #expect(throws: (any Error).self) {
+        try await installer.replace(previous, with: staged) { url in
+            try files.moveItem(at: url, to: directory.appending(path: "Moved.app"))
+            try files.moveItem(at: other, to: url)
+            throw CocoaError(.fileReadUnknown)
+        }
+    }
+    #expect(!files.fileExists(atPath: other.path))
+    #expect(try Data(contentsOf: staged.appending(path: "Contents/Info.plist")) == before)
+    #expect(try Data(contentsOf: app.appending(path: "Contents/Info.plist")) != before)
+}
+
+@Test(arguments: ["identifier", "version", "signature", "helper", "changedInstallation", "sameVersionReplacement"])
+func updateInstallerRejectsInvalidBundlesBeforeReplacingTheApp(_ problem: String) async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let app = directory.appending(path: "Current.app")
+    let staged = directory.appending(path: "parry.app")
+    try makeUpdateApp(app, version: "1.0.0")
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    let previous = try installer.validateInstalledApp()
+    try makeUpdateApp(staged, version: problem == "version" ? "1.5.0" : "2.0.0",
+                      id: problem == "identifier" ? "other.app" : "com.marcoienibot.parry")
+    if problem == "signature" {
+        try Data("invalid".utf8).write(to: staged.appending(path: "Contents/_CodeSignature/CodeResources"))
+    } else if problem == "helper" {
+        try FileManager.default.setAttributes([.posixPermissions: 0o644],
+            ofItemAtPath: staged.appending(path: "Contents/Helpers/parry-speech").path)
+    } else if problem == "sameVersionReplacement" || problem == "changedInstallation" {
+        try FileManager.default.moveItem(at: app, to: directory.appending(path: "Original.app"))
+        try makeUpdateApp(app, version: problem == "sameVersionReplacement" ? "1.0.0" : "3.0.0")
+    }
+    let info = app.appending(path: "Contents/Info.plist")
+    let before = try Data(contentsOf: info)
+    await #expect(throws: (any Error).self) {
+        try await installer.replace(previous, with: staged) { _ in Issue.record("Unexpected relaunch") }
+    }
+    #expect(try Data(contentsOf: info) == before)
 }

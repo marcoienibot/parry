@@ -83,3 +83,6 @@
 "updateAvailable" = "Elérhető a parry %@ verziója";
 "openReleases" = "Kiadások oldalának megnyitása";
 "updateFailed" = "Nem sikerült frissítéseket keresni.";
+"installUpdate" = "Telepítés és újraindítás";
+"installingUpdate" = "Frissítés telepítése…";
+"installFailed" = "Nem sikerült telepíteni a frissítést.";

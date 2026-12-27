@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ kini tersedia";
 "openReleases" = "Buka halaman keluaran";
 "updateFailed" = "Tidak dapat menyemak kemas kini.";
+"installUpdate" = "Pasang dan Buka Semula";
+"installingUpdate" = "Memasang kemas kini…";
+"installFailed" = "Tidak dapat memasang kemas kini.";

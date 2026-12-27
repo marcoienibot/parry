@@ -83,3 +83,6 @@
 "updateAvailable" = "Je k dispozici parry %@";
 "openReleases" = "Otevřít stránku s vydáními";
 "updateFailed" = "Aktualizace se nepodařilo vyhledat.";
+"installUpdate" = "Nainstalovat a znovu spustit";
+"installingUpdate" = "Instaluje se aktualizace…";
+"installFailed" = "Aktualizaci se nepodařilo nainstalovat.";

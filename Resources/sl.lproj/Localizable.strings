@@ -83,3 +83,6 @@
 "updateAvailable" = "Na voljo je parry %@";
 "openReleases" = "Odpri stran z izdajami";
 "updateFailed" = "Posodobitev ni bilo mogoče preveriti.";
+"installUpdate" = "Namesti in znova zaženi";
+"installingUpdate" = "Nameščanje posodobitve…";
+"installFailed" = "Posodobitve ni bilo mogoče namestiti.";

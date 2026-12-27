@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@を利用できます";
 "openReleases" = "リリースページを開く";
 "updateFailed" = "アップデートを確認できませんでした。";
+"installUpdate" = "インストールして再起動";
+"installingUpdate" = "アップデートをインストール中…";
+"installFailed" = "アップデートをインストールできませんでした。";

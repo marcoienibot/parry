@@ -83,3 +83,6 @@
 "updateAvailable" = "نسخهٔ %@ از parry در دسترس است";
 "openReleases" = "باز کردن صفحهٔ انتشارها";
 "updateFailed" = "بررسی به‌روزرسانی‌ها ممکن نبود.";
+"installUpdate" = "نصب و اجرای مجدد";
+"installingUpdate" = "در حال نصب به‌روزرسانی…";
+"installFailed" = "نصب به‌روزرسانی ممکن نشد.";

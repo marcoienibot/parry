@@ -98,7 +98,11 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 
 Choose **General → Check for Updates…** to compare your version with the latest public release on GitHub. parry only checks when you ask and sends no reading content or settings. General also links to the source code.
 
-If an update is available, quit parry and [run the curl command again](#with-curl). Or choose **Open Releases Page** before quitting, download the DMG and its matching `.sha256` file, verify the download using the new file names and replace the copy in Applications. macOS may ask you to grant permissions again.
+If an update is available, choose **Install and Relaunch**. parry downloads the version shown, checks the disk image’s SHA-256 checksum and the app’s ad-hoc signature, then replaces the running copy and reopens it. You can close Settings while it downloads. Relaunching stops any reading in progress. macOS may ask you to grant permissions again.
+
+These checks detect corruption. The checksum and download come from the same GitHub release, so parry trusts whoever has access to publish releases and doesn’t independently verify the publisher.
+
+If parry can’t replace the running copy, choose **Open Releases Page** to [install from the disk image](#from-the-disk-image) or quit parry and [run the curl command again](#with-curl).
 
 ## Make it yours
 

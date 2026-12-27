@@ -83,3 +83,6 @@
 "updateAvailable" = "Dostupan je parry %@";
 "openReleases" = "Otvori stranicu s izdanjima";
 "updateFailed" = "Provjera ažuriranja nije uspjela.";
+"installUpdate" = "Instaliraj i ponovno pokreni";
+"installingUpdate" = "Instaliranje ažuriranja…";
+"installFailed" = "Nije moguće instalirati ažuriranje.";

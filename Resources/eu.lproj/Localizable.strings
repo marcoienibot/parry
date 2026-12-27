@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ erabilgarri dago";
 "openReleases" = "Ireki bertsioen orria";
 "updateFailed" = "Ezin izan dira eguneratzeak bilatu.";
+"installUpdate" = "Instalatu eta berrabiarazi";
+"installingUpdate" = "Eguneratzea instalatzen…";
+"installFailed" = "Ezin izan da eguneratzea instalatu.";

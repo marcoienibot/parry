@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ kullanılabilir";
 "openReleases" = "Sürümler sayfasını aç";
 "updateFailed" = "Güncellemeler denetlenemedi.";
+"installUpdate" = "Yükle ve Yeniden Başlat";
+"installingUpdate" = "Güncelleme yükleniyor…";
+"installFailed" = "Güncelleme yüklenemedi.";

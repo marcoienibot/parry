@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ 已推出";
 "openReleases" = "開啟版本發布頁面";
 "updateFailed" = "無法檢查更新。";
+"installUpdate" = "安裝並重新啟動";
+"installingUpdate" = "正在安裝更新…";
+"installFailed" = "無法安裝更新。";

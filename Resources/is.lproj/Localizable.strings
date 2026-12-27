@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ er í boði";
 "openReleases" = "Opna útgáfusíðu";
 "updateFailed" = "Ekki tókst að leita að uppfærslum.";
+"installUpdate" = "Setja upp og endurræsa";
+"installingUpdate" = "Set upp uppfærslu…";
+"installFailed" = "Ekki tókst að setja upp uppfærsluna.";

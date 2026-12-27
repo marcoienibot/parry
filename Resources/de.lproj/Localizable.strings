@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ ist verfügbar";
 "openReleases" = "Release-Seite öffnen";
 "updateFailed" = "Die Suche nach Updates ist fehlgeschlagen.";
+"installUpdate" = "Installieren und neu starten";
+"installingUpdate" = "Update wird installiert…";
+"installFailed" = "Das Update konnte nicht installiert werden.";

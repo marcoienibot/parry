@@ -1,9 +1,10 @@
 import Accessibility
 import Combine
+import OSLog
 import SwiftUI
 
 enum UpdateResult: Equatable {
-    case current, available(String), failed
+    case current, available(String), failed, installFailed
 
     private struct Release: Decodable {
         let tag_name: String
@@ -12,7 +13,7 @@ enum UpdateResult: Equatable {
     }
 
     // Both the bundle and the release tag use three unsigned decimal components.
-    private static func version(_ text: String) -> [UInt]? {
+    static func version(_ text: String) -> [UInt]? {
         var numbers: [UInt] = []
         for part in text.split(separator: ".", omittingEmptySubsequences: false) {
             guard let number = UInt(part), String(number) == part else { return nil }
@@ -47,37 +48,79 @@ enum UpdateResult: Equatable {
         case .current: L("upToDate")
         case .available(let version): String(format: L("updateAvailable"), version)
         case .failed: L("updateFailed")
+        case .installFailed: L("installFailed")
         }
     }
 }
 
-@MainActor private final class UpdateChecker: ObservableObject {
-    @Published private var task: Task<Void, Never>?
+@MainActor final class UpdateChecker: ObservableObject {
+    @Published private var checkTask: Task<Void, Never>?
+    @Published private(set) var installation: Task<Void, Never>?
     @Published private(set) var result: UpdateResult?
-    var checking: Bool { task != nil }
+    private(set) var installer: UpdateInstaller?
+    var checking: Bool { checkTask != nil }
+    var installing: Bool { installation != nil }
 
     func check(installed: String) {
-        guard !checking else { return }
+        guard !checking, !installing else { return }
+        installer = nil
         result = nil
-        task = Task {
+        checkTask = Task {
             let outcome = await UpdateResult.check(installed: installed)
             guard !Task.isCancelled else { return }
-            task = nil
+            checkTask = nil
+            if case .available(let version) = outcome,
+               let update = UpdateInstaller(version: version, installed: installed, app: Bundle.main.bundleURL),
+               update.canReplace {
+                installer = update
+            }
             result = outcome
             AccessibilityNotification.Announcement(outcome.message).post()
         }
     }
 
-    func cancel() {
-        task?.cancel()
-        task = nil
+    func install(reader: Reader) {
+        guard !installing, let installer else { return }
+        AccessibilityNotification.Announcement(L("installingUpdate")).post()
+        installation = Task {
+            do {
+                try await installer.install(relaunch: reader.relaunch)
+                installation = nil
+                guard !Task.isCancelled else { return }
+                // A sheet opened during the download must not keep the old copy running.
+                for window in NSApp.windows { window.preventsApplicationTerminationWhenModal = false }
+                NSApp.terminate(nil)
+            } catch {
+                installation = nil
+                guard !Task.isCancelled else { return }
+                Logger().error("Update installation failed: \(String(describing: error), privacy: .private)")
+                self.installer = nil
+                result = .installFailed
+                AccessibilityNotification.Announcement(UpdateResult.installFailed.message).post()
+            }
+        }
+    }
+
+    func cancelCheck() {
+        guard !installing else { return }
+        checkTask?.cancel()
+        checkTask = nil
+        installer = nil
+        result = nil
     }
 }
 
 struct UpdateRow: View {
     static let installed = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     private let project = URL(string: "https://github.com/marcoienibot/parry")!
-    @StateObject private var checker = UpdateChecker()
+    @ObservedObject var checker: UpdateChecker
+    let reader: Reader
+
+    private var status: String {
+        if checker.installing { return L("installingUpdate") }
+        if checker.checking { return L("checkingUpdates") }
+        return checker.result?.message ?? L("updateHelp")
+    }
 
     var body: some View {
         HStack {
@@ -86,16 +129,22 @@ struct UpdateRow: View {
                     Text(L("version") + " " + Self.installed)
                     Link(L("sourceCode"), destination: project)
                 }
-                Text(checker.checking ? L("checkingUpdates") : checker.result?.message ?? L("updateHelp"))
+                Text(status)
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if let result = checker.result, result != .current {
                     Link(L("openReleases"), destination: project.appending(path: "releases/latest"))
                 }
             }
             Spacer(minLength: 12)
-            Button(L("checkUpdates")) { checker.check(installed: Self.installed) }
-                .disabled(checker.checking)
+            if checker.installer != nil {
+                if checker.installing { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                Button(L("installUpdate")) { checker.install(reader: reader) }
+                    .disabled(checker.installing)
+            } else {
+                Button(L("checkUpdates")) { checker.check(installed: Self.installed) }
+                    .disabled(checker.checking)
+            }
         }
-        .onDisappear { checker.cancel() }
+        .onDisappear { checker.cancelCheck() }
     }
 }

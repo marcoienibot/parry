@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ inapatikana";
 "openReleases" = "Fungua ukurasa wa matoleo";
 "updateFailed" = "Imeshindikana kutafuta masasisho.";
+"installUpdate" = "Sakinisha na Ufungue Tena";
+"installingUpdate" = "Inasakinisha sasisho…";
+"installFailed" = "Imeshindwa kusakinisha sasisho.";
