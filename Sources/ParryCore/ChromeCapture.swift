@@ -6,6 +6,7 @@ import ApplicationServices
 struct ChromeCapture: Equatable {
     enum Need: Equatable {
         case focus
+        case answer
         case document
         case element
         case positions
@@ -13,6 +14,9 @@ struct ChromeCapture: Equatable {
 
     let pid: pid_t
     let need: Need
+    /// The app and the page under the pointer, once known. Others can take their place during a wait.
+    var pointed: pid_t?
+    var page: URL?
 
     static func supports(_ bundle: String?) -> Bool {
         switch bundle {
@@ -22,14 +26,18 @@ struct ChromeCapture: Equatable {
         }
     }
 
-    static func browserPID(of element: AXUIElement) -> pid_t? {
-        guard let pid = element.pid, supports(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
-        else { return nil }
-        return pid
+    static func isBrowser(_ pid: pid_t) -> Bool {
+        supports(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
     }
 
-    static func missing(in path: [AXUIElement], at point: CGPoint) throws -> ChromeCapture? {
-        guard let hit = path.first, let role = hit.role, let pid = browserPID(of: hit) else { return nil }
+    /// The address of the outermost document. Chrome can replace its elements during a wait.
+    static func page(in path: [AXUIElement]) throws -> URL? {
+        try path.last { try $0.checkedValue(kAXRoleAttribute) as? String == "AXWebArea" }?
+            .checkedValue(kAXURLAttribute) as? URL
+    }
+
+    static func missing(in path: [AXUIElement], at point: CGPoint, isBrowser: (pid_t) -> Bool) throws -> ChromeCapture? {
+        guard let hit = path.first, let role = hit.role, let pid = hit.pid, isBrowser(pid) else { return nil }
         if role == kAXScrollAreaRole { return ChromeCapture(pid: pid, need: .document) }
 
         guard path.contains(where: { $0.role == "AXWebArea" }) else { return nil }
@@ -46,7 +54,7 @@ struct ChromeCapture: Equatable {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.2)
         switch need {
-        case .focus, .document, .element:
+        case .focus, .answer, .document, .element:
             var role: CFTypeRef?
             return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
         case .positions:
@@ -59,17 +67,26 @@ extension CaptureWorker {
     /// Each attempt starts from scratch, including trust, selection and protection.
     /// No AX element survives a suspension.
     func accessibility(read: (ChromeCapture?) -> CaptureAccessibility.Attempt,
+                       browser: () async -> pid_t? = { nil },
                        request: (ChromeCapture) -> AXError = { $0.request() },
                        now: () -> ContinuousClock.Instant = { .now },
                        wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async -> CaptureResult {
         var previous: ChromeCapture?
         var documentDelays: [Duration] = [80, 150, 300, 600, 900, 1000].map { .milliseconds($0) }
         var checkpoints: [Duration] = [.milliseconds(150), .milliseconds(2100), .milliseconds(2350), .milliseconds(2800), .milliseconds(4000)]
+        // After three seconds, Chrome had its time. Text without positions then needs a wait of its own,
+        // but not for every hover over a page that never gets them.
+        positionRequests = positionRequests.filter { now() - $0.value < .seconds(3) }
+        if let last = unanswered?.time, now() - last >= .seconds(10) { unanswered = nil }
         while !Task.isCancelled {
             let attempt = read(previous)
             guard !Task.isCancelled else { return .blocked }
             let chrome: ChromeCapture
             switch attempt {
+            case .complete(.pointAccessDenied):
+                // Chrome can refuse for a moment while it prepares a page.
+                guard !documentDelays.isEmpty, let pid = await browser() else { return .pointAccessDenied }
+                chrome = ChromeCapture(pid: pid, need: .answer, pointed: previous?.pointed ?? pid, page: previous?.page)
             case .complete(let result): return result
             case .pending(let target): chrome = target
             }
@@ -81,20 +98,20 @@ extension CaptureWorker {
                 // the next part of a wrapped paragraph. Then it looks up the right one.
                 guard previous?.need != .element else { return .unavailable }
                 delay = .milliseconds(80)
-            case .focus, .document:
-                guard !documentDelays.isEmpty else { return chrome.need == .focus ? .blocked : .unavailable }
-                if previous?.pid != chrome.pid {
+            case .focus, .answer, .document:
+                guard !documentDelays.isEmpty else { return chrome.need == .document ? .unavailable : .blocked }
+                if previous?.pid != chrome.pid || previous?.need == .answer {
                     let status = request(chrome)
-                    if status == .apiDisabled { return .pointAccessDenied }
-                    guard status == .success else { return .blocked }
+                    if status == .apiDisabled, chrome.need != .answer { return .pointAccessDenied }
+                    guard [.success, .cannotComplete, .apiDisabled].contains(status) else { return .blocked }
                 }
                 delay = documentDelays.removeFirst()
             case .positions:
                 // Chrome enables inline text boxes two seconds after the last request.
                 // Keep the start time across cancelled hovers. Let a later read recover
                 // if another accessibility client has since disabled the mode.
+                guard unanswered?.chrome != chrome else { return .unavailable }
                 let time = now()
-                positionRequests = positionRequests.filter { time - $0.value < .seconds(10) }
                 let started = positionRequests[chrome.pid] ?? time
                 if positionRequests[chrome.pid] == nil {
                     let status = request(chrome)
@@ -107,7 +124,10 @@ extension CaptureWorker {
                 }
                 let elapsed = time - started
                 checkpoints.removeAll { $0 <= elapsed }
-                guard !checkpoints.isEmpty else { return .unavailable }
+                guard !checkpoints.isEmpty else {
+                    unanswered = (chrome, time)
+                    return .unavailable
+                }
                 delay = checkpoints.removeFirst() - elapsed
             }
             previous = chrome

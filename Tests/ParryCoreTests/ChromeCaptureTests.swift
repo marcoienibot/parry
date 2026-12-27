@@ -82,6 +82,62 @@ private let element = ChromeCapture(pid: 17, need: .element)
     }
 }
 
+@Test func chromeCanBeTooBusyForTheRequest() async {
+    let row = Passage(text: "First row.")
+    for target in [focus, document] {
+        var requests = 0
+        let result = await CaptureWorker().accessibility(read: { previous in
+            previous == nil ? .pending(target) : .complete(.found(row))
+        }, request: { _ in requests += 1; return .cannotComplete }, wait: { _ in })
+        guard case .found(row) = result else { Issue.record("Gave up on a busy Chrome"); return }
+        #expect(requests == 1)
+    }
+}
+
+@Test func chromeIsAskedForThePageAgainAfterARefusal() async {
+    let row = Passage(text: "First row.")
+    var answers: [CaptureAccessibility.Attempt] = [.complete(.pointAccessDenied), .pending(document), .complete(.found(row))]
+    var statuses = [AXError.apiDisabled, .success]
+    let result = await CaptureWorker().accessibility(read: { _ in answers.removeFirst() }, browser: { 17 },
+                                                     request: { _ in statuses.removeFirst() }, wait: { _ in })
+    guard case .found(row) = result else { Issue.record("Gave up after a refusal"); return }
+    #expect(statuses.isEmpty)
+}
+
+@Test func chromeWaitsForPositionsOnEachPageButNotOnEveryHover() async {
+    let worker = CaptureWorker()
+    let row = Passage(text: "First row.")
+    var birds = positions, boats = positions
+    birds.page = URL(string: "https://example.com/birds")
+    boats.page = URL(string: "https://example.com/boats")
+    let start = ContinuousClock.now
+    var time = start
+    // The seconds since the first read, the page and how long it needs for positions, or nil if it never has any.
+    let reads: [(at: Int, page: ChromeCapture, needs: Double?, waits: ClosedRange<Double>, requests: Int)] = [
+        (0, birds, 2.05, 2.05...2.2, 1),
+        (5, boats, 0.1, 0.1...0.2, 2),
+        (10, boats, nil, 4...4, 3),
+        (15, boats, nil, 0...0, 3),
+        (16, birds, 0.1, 0.1...0.2, 4),
+        (25, boats, nil, 4...4, 5)
+    ]
+    var requests = 0
+    for read in reads {
+        time = start + .seconds(read.at)
+        let begin = time
+        let result = await worker.accessibility(read: { _ in
+            read.needs.map { time - begin >= .seconds($0) } == true ? .complete(.found(row)) : .pending(read.page)
+        }, request: { _ in requests += 1; return .success }, now: { time }, wait: { time += $0 })
+        switch result {
+        case .found: #expect(read.needs != nil)
+        case .unavailable: #expect(read.needs == nil)
+        default: Issue.record("Expected the row or an ordinary miss")
+        }
+        #expect(read.waits.contains((time - begin) / .seconds(1)), "\(read.at): \(time - begin)")
+        #expect(requests == read.requests)
+    }
+}
+
 @Test func cancelledChromeReadSharesItsActivationWithTheNextRequest() async {
     let worker = CaptureWorker()
     let start = ContinuousClock.now
@@ -104,7 +160,7 @@ private let element = ChromeCapture(pid: 17, need: .element)
 
 @Test func chromeStopsOnPermissionLossOrProtection() async {
     for pending in [document, positions] {
-        for status in [AXError.apiDisabled, .cannotComplete, .invalidUIElement] {
+        for status in [AXError.apiDisabled, .cannotComplete, .invalidUIElement] where pending == positions || status != .cannotComplete {
             let result = await CaptureWorker().accessibility(read: { _ in .pending(pending) },
                 request: { _ in status }, wait: { _ in Issue.record("Must stop immediately") })
             switch (status, result) {

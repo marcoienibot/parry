@@ -7,6 +7,7 @@ enum CaptureAccessibility {
     static let maximumDepth = 256
 
     private struct UnavailableElement: Error {}
+    private struct NoAnswer: Error {}
     private struct AccessDenied: Error {}
 
     enum Attempt {
@@ -15,31 +16,53 @@ enum CaptureAccessibility {
     }
 
     static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool,
-                     previous: ChromeCapture? = nil, ignoringSelection: Int? = nil) -> Attempt {
+                     previous: ChromeCapture? = nil, ignoringSelection: Int? = nil,
+                     system: AXUIElement = AXUIElementCreateSystemWide(),
+                     hitTest: (AXUIElement, Float, Float, UnsafeMutablePointer<AXUIElement?>) -> AXError = AXUIElementCopyElementAtPosition,
+                     front: pid_t? = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                     isBrowser: (pid_t) -> Bool = ChromeCapture.isBrowser) -> Attempt {
         guard trusted else { return .complete(.blocked) }
-        do {
-            return try checkedRead(at: point, detail: detail, previous: previous, ignoringSelection: ignoringSelection)
-        } catch {
-            // Chrome can be too busy to answer while it prepares a page, or refuse for a moment.
-            if let previous { return .pending(ChromeCapture(pid: previous.pid, need: .focus)) }
-            // A timeout or stale element leaves selection/protection unknown.
-            return .complete(.blocked)
-        }
-    }
-
-    private static func checkedRead(at point: CGPoint, detail: CaptureDetail, previous: ChromeCapture?,
-                                    ignoringSelection: Int?) throws -> Attempt {
-        let system = AXUIElementCreateSystemWide()
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
+        var hit: AXUIElement?
+        let status = hitTest(system, Float(point.x), Float(point.y), &hit)
+        var chrome: ChromeCapture
+        do {
+            let attempt = try checkedRead(at: point, hit: hit, status: status, detail: detail, previous: previous,
+                                          ignoringSelection: ignoringSelection, system: system, isBrowser: isBrowser)
+            guard case .pending(let target) = attempt else { return attempt }
+            chrome = target
+        } catch {
+            // Chrome can be too busy to answer while it prepares a page.
+            guard error is NoAnswer, let pid = previous?.pid ?? front, isBrowser(pid) else {
+                // A timeout or stale element leaves selection/protection unknown.
+                return .complete(error is AccessDenied ? .pointAccessDenied : .blocked)
+            }
+            chrome = ChromeCapture(pid: pid, need: .answer)
+        }
+        chrome.pointed = previous?.pointed ?? hit?.pid
+        chrome.page = previous?.page ?? (try? ChromeCapture.page(in: ancestry(of: hit)))
+        return .pending(chrome)
+    }
+
+    private static func checkedRead(at point: CGPoint, hit: AXUIElement?, status: AXError, detail: CaptureDetail,
+                                    previous: ChromeCapture?, ignoringSelection: Int?, system: AXUIElement,
+                                    isBrowser: (pid_t) -> Bool) throws -> Attempt {
+        // Another app, tab or window under the pointer must not be read, not even its selection.
+        if let app = previous?.pointed, (try? check(status)) != nil {
+            guard let hit, hit.pid == app else { return .complete(.blocked) }
+            if let page = previous?.page {
+                let current = try ChromeCapture.page(in: ancestry(of: hit))
+                guard current == page || current == nil && hit.role == kAXScrollAreaRole else { return .complete(.blocked) }
+            }
+        }
         var focused = try system.element(kAXFocusedUIElementAttribute)
         if focused == nil, let app = try system.element(kAXFocusedApplicationAttribute) {
             focused = try app.element(kAXFocusedUIElementAttribute)
             // A cold Chrome tab may already have a selection even when the
             // pointer is over the toolbar or a different app.
-            if focused == nil, previous == nil || previous?.need == .focus,
-               let pid = ChromeCapture.browserPID(of: app) {
-                guard try !app.isProtected, previous == nil || previous?.pid == pid else { return .complete(.blocked) }
+            if focused == nil, let pid = app.pid, isBrowser(pid) {
+                guard try !app.isProtected, previous?.need != .focus || previous?.pid == pid else { return .complete(.blocked) }
                 return .pending(ChromeCapture(pid: pid, need: .focus))
             }
         }
@@ -53,22 +76,17 @@ enum CaptureAccessibility {
             }
         }
 
-        var hit: AXUIElement?
-        let status = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
-        if previous?.need == .focus { try check(status) }
-        return try pointed(at: point, hit: hit, detail: detail, status: status,
-                           previous: previous?.need == .focus ? nil : previous)
+        return try pointed(at: point, hit: hit, detail: detail, status: status, isBrowser: isBrowser)
     }
 
-    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail,
-                        status: AXError = .success, previous: ChromeCapture? = nil) throws -> Attempt {
+    static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail, status: AXError = .success,
+                        isBrowser: (pid_t) -> Bool = ChromeCapture.isBrowser) throws -> Attempt {
         // The window under the pointer can belong to a different app from the selection.
         let hitPath: [AXUIElement]
         do {
             try check(status)
             hitPath = try ancestry(of: hit)
             guard try !hitPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
-            if let previous, hit?.pid != previous.pid { return .complete(.blocked) }
             guard !Task.isCancelled else { return .complete(.blocked) }
             let character = hit?.character(at: point)
             if let page = CapturePage.read(path: hitPath, at: point, character: character, detail: detail) {
@@ -85,7 +103,7 @@ enum CaptureAccessibility {
             if let hit, let passage = label(in: hit, at: point, character: character, detail: detail) {
                 return .complete(.found(passage))
             }
-            if let chrome = try ChromeCapture.missing(in: hitPath, at: point) { return .pending(chrome) }
+            if let chrome = try ChromeCapture.missing(in: hitPath, at: point, isBrowser: isBrowser) { return .pending(chrome) }
             return .complete(.unavailable)
         } catch is AccessDenied {
             return .complete(.pointAccessDenied)
@@ -115,6 +133,8 @@ enum CaptureAccessibility {
             return
         case .apiDisabled:
             throw AccessDenied()
+        case .cannotComplete, .invalidUIElement:
+            throw NoAnswer()
         default:
             throw UnavailableElement()
         }

@@ -25,13 +25,7 @@ struct ReadingTarget: Equatable {
     /// Only resolve the window owner after AX denies a hit. A selection in
     /// the front app takes precedence over any window under the pointer.
     @MainActor static func at(_ point: CGPoint) -> Self? {
-        guard let height = NSScreen.screens.first?.frame.height else { return nil }
-        let location = NSPoint(x: point.x, y: height - point.y)
-        let number = NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0)
-        guard let id = CGWindowID(exactly: number), id != kCGNullWindowID,
-              let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
-              let pid = windows.first?[kCGWindowOwnerPID as String] as? pid_t else { return nil }
-        return target(NSRunningApplication(processIdentifier: pid))
+        target(TextCapture.windowOwner(at: point).flatMap(NSRunningApplication.init))
     }
 
     var warning: String { String(format: L("appAccess"), name) }
