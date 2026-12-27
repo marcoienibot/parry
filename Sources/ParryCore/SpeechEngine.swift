@@ -79,6 +79,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         if provider == .kokoro { worker.prepare(quality: quality) }
     }
 
+    /// Free the memory of a Kokoro model that these settings no longer use. The next reading loads its own.
+    public func releaseUnused(provider: SpeechProvider, quality: KokoroQuality) {
+        worker.unload(unless: provider == .kokoro ? quality : nil)
+    }
+
     /// Replacing or stopping a request invalidates all its pending callbacks.
     public func stop() {
         session = UUID()

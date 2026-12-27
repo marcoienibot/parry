@@ -27,7 +27,7 @@ These are medians of three runs on an M1 Pro, compared with two threads and ONNX
 | 8-bit, time per second of audio | 0.65 s | 0.66 s |
 | 8-bit, CPU time per second of audio | 0.95 s | 0.79 s |
 
-The app prepares up to two phrases ahead and closes the helper after 20 seconds without a request. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
+The app prepares up to two phrases ahead and closes the helper after 20 seconds without a request, or as soon as you choose another quality or Mac voices. Stopping a reading interrupts playback immediately and terminates any in-progress inference. Neither captured text nor synthesized audio is saved to a file.
 
 ## Other local engines considered
 
