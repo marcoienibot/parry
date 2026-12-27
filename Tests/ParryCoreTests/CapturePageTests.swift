@@ -414,6 +414,109 @@ import Testing
     }.value
 }
 
+/// Chrome cuts frames off at the edge of the visible part. What's below has the right
+/// horizontal position but no height, while the bounds of its text stay correct.
+@Test @MainActor func captureReadsCutOffTextLikeVisibleText() async throws {
+    final class Run: NSView {
+        var glyphs = [CGRect]()
+        var edge = CGFloat.zero
+        override func accessibilityFrame() -> NSRect {
+            var frame = glyphs.reduce(CGRect.null) { $0.union($1) }
+            frame.size.height = max(0, frame.maxY - max(edge, frame.minY))
+            frame.origin.y = max(edge, frame.minY)
+            return frame
+        }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
+        }
+        override func accessibilityNumberOfCharacters() -> Int { 0 }
+        override func accessibilityLine(for index: Int) -> Int { NSNotFound }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 700, width: 700, height: 600),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    func add(_ view: NSView, _ role: String, to parent: NSView?) {
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 600)
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+        parent?.addSubview(view)
+    }
+    let group = kAXGroupRole, link = "AXLink"
+    // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
+    // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap.
+    let blocks: [(runs: [(parents: [String], text: String)], text: String)] = [
+        ([([], "One "), ([], "bold"), ([], " word.")], "One bold word."),
+        ([([], "A sentence that wraps /before "), ([], "bold text"), ([], ". It ends.")],
+         "A sentence that wraps before bold text. It ends."),
+        ([([], "The bold word starts a row "), ([], "|here"), ([], ".")], "The bold word starts a row here."),
+        ([([], "Code "), ([group], "|starts"), ([], " a row "), ([group], "|too"), ([], ".")], "Code starts a row too."),
+        ([([], "The note follows /this."), ([group, link], "["), ([group, link], "8"), ([group, link], "]")],
+         "The note follows this.[8]"),
+        ([([], "Next paragraph.")], "Next paragraph."),
+        ([([], "First line"), ([], "|second line")], "First line\n\nsecond line"), // <br>
+        ([([], "let a = 1\n"), ([], "|b"), ([], " = 2")], "let a = 1\n\n\nb = 2"),
+        ([([], "Lines end after "), ([group], "code"), ([], "|. More.")], "Lines end after code. More."),
+        ([([group], "One message "), ([group], "|another")], "One message \n\nanother"),
+        ([([group], "Name"), ([group], "_Size")], "Name Size")
+    ]
+    // Everything is visible, the edge is in the second row, or the first block is above it.
+    let edges = [1000, 130, 122]
+    for edge in edges {
+        let area = NSView()
+        add(area, "AXWebArea", to: window.contentView)
+        var y = 100
+        for block in blocks {
+            let paragraph = NSView()
+            add(paragraph, group, to: area)
+            var x = 240
+            var last: NSView?
+            for (parents, text) in block.runs {
+                let run = Run(), characters = text.filter { !"|/_".contains($0) }
+                for character in text {
+                    if character == "|" || character == "/" { (x, y) = (240, y + 22); continue }
+                    if character == "_" { x += 15; continue }
+                    run.glyphs.append(CGRect(x: x, y: Int(top) - y - 18, width: 10, height: 18))
+                    x += 10
+                }
+                run.edge = top - CGFloat(edge)
+                run.setAccessibilityValue(characters)
+                // The parts of a link share its group.
+                var parent = paragraph
+                if parents.count == 2, let last { parent = last } else {
+                    for role in parents { let view = NSView(); add(view, role, to: parent); parent = view }
+                    last = parents.count == 2 ? parent : nil
+                }
+                add(run, kAXStaticTextRole, to: parent)
+            }
+            y += 38
+        }
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let title = window.title
+    try await Task.detached {
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        let areas = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
+        try #require(areas.count == edges.count)
+        for (area, edge) in zip(areas, edges) {
+            var hit = area
+            while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
+            let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .none)
+            guard case .complete(.found(let passage)) = result else { Issue.record("Missing text"); continue }
+            var expected = blocks.map(\.text).joined(separator: "\n\n")
+            if edge < 1000 { expected = expected.replacingOccurrences(of: "Name Size", with: "Name\n\nSize") }
+            #expect(passage.text == expected, "The visible part ends at \(edge)")
+        }
+    }.value
+}
+
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
     func marker(_ offset: UInt8) -> AXTextMarker {
         var byte = offset

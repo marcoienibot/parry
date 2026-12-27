@@ -30,14 +30,15 @@ enum CapturePage {
         }
 
         func separator(after previous: Flow, from old: CGRect?, to next: CGRect?,
-                       last: Character?, first: Character?) -> String {
+                       last: Character?, first: Character?, apart: Bool) -> String {
             guard previous.block == block else { return "\n\n" }
             if let old, let next, let gap = TextBox.gapOnSameLine(old, next) {
                 if gap == 0 { return "" }
                 // Tall paragraph frames in adjacent columns can overlap vertically.
                 if gap > 24 { return "\n\n" }
-            } else if !paragraph {
-                // In a group, list item or table cell, a link can wrap onto
+            } else if !paragraph, apart || last?.isNewline == true || Flow.space(between: last, and: first) == " " {
+                // Next to a space, the text continues. Browsers drop the ones at the edges of a block.
+                // In a group, list item or table cell, a link can also wrap onto
                 // the next row. A larger vertical gap starts a new paragraph.
                 guard linked || previous.linked, let old, let next,
                       max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
@@ -80,31 +81,53 @@ enum CapturePage {
             return previous
         }
         var lastFrame = hit.frame
+        // Chrome cuts frames off at the edge of the visible part, but not the bounds of text.
+        var cut: (element: AXUIElement, run: String)? = (hit.value(kAXValueAttribute) as? String).map { (hit, $0) }
+        func bounds(of run: String, in element: AXUIElement) -> CGRect? {
+            element.bounds(for: visible(NSRange(location: 0, length: run.utf16.count), in: run as NSString))
+        }
+        var left = false, apart = false // Out of one group and into the next since the last text
         var levels = [Level]()
 
+        func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
+            guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
+            defer { (left, apart) = (false, false) }
+            if run.allSatisfy(\.isWhitespace) {
+                text.append(run)
+                length += run.utf16.count
+                return
+            }
+            var place = frame, separate = false
+            if frame?.isEmpty == true {
+                place = bounds(of: run, in: element)
+                if let cut { lastFrame = bounds(of: cut.run, in: cut.element) ?? lastFrame }
+                cut = nil
+                // Chrome also exposes the spaces between inline groups. Others are cells, items or paragraphs.
+                if apart, !flow.paragraph, let place, let lastFrame { separate = !TextBox.areNeighbors(lastFrame, place) }
+            } else { cut = (element, run) }
+            let separator = separate ? "\n\n" : flow.separator(after: previous, from: lastFrame, to: place,
+                                                               last: text.last, first: run.first, apart: apart)
+            text.append(separator)
+            length += separator.utf16.count
+            if detail.measureLines { fragments.append((element, run, length, frame)) }
+            text.append(run)
+            length += run.utf16.count
+            previous = flow
+            lastFrame = place
+        }
+
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
-            // Descending uses the worker's stack. The iterative ancestry walk can go deeper.
+            // Descending uses the worker's stack, so keep this small. The iterative ancestry walk can go deeper.
             guard depth < 96, canContinue, seen.insert(element).inserted,
                   let attributes = try? element.pageAttributes() else { return }
             if attributes.role == kAXStaticTextRole {
-                guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
-                if run.allSatisfy(\.isWhitespace) {
-                    text.append(run)
-                    length += run.utf16.count
-                    return
-                }
-                let separator = flow.separator(after: previous, from: lastFrame, to: attributes.frame,
-                                               last: text.last, first: run.first)
-                text.append(separator)
-                length += separator.utf16.count
-                if detail.measureLines { fragments.append((element, run, length, attributes.frame)) }
-                text.append(run)
-                length += run.utf16.count
-                previous = flow
-                lastFrame = attributes.frame
+                append(element, frame: attributes.frame, flow: flow)
             } else if containers.contains(attributes.role) {
+                let link = attributes.role == "AXLink"
+                if left, !link { apart = true }
                 _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1,
                              flow: flow.inside(element, role: attributes.role))
+                if !link { left = true }
             }
         }
 
@@ -147,6 +170,7 @@ enum CapturePage {
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
             current = parent.element
+            if parent.role != "AXLink" { left = true }
         }
 
         let page = root.element
