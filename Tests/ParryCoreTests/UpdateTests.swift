@@ -81,10 +81,11 @@ func updateCheckRejectsMalformedTags(_ tag: String) async {
     #expect(throws: (any Error).self) { try installer.verify(image: image, checksum: checksum) }
 }
 
-private func makeUpdateApp(_ app: URL, version: String, id: String = "com.marcoienibot.parry") throws {
+private func makeUpdateApp(_ app: URL, version: String, id: String = "com.marcoienibot.parry",
+                           files: [String] = ["MacOS/parry", "Helpers/parry-speech"]) throws {
     let contents = app.appending(path: "Contents")
-    for tool in ["MacOS/parry", "Helpers/parry-speech"] {
-        let file = contents.appending(path: tool)
+    for path in files {
+        let file = contents.appending(path: path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: file)
     }
@@ -195,6 +196,23 @@ func updateInstallerCleansUpAfterBadChecksumOrCancellation(cancel: Bool) async t
     #expect(!files.fileExists(atPath: other.path))
     #expect(try Data(contentsOf: staged.appending(path: "Contents/Info.plist")) == before)
     #expect(try Data(contentsOf: app.appending(path: "Contents/Info.plist")) != before)
+}
+
+@Test(arguments: [["MacOS/parry"], ["MacOS/parry", "Helpers/parry-speech"], ["MacOS/parry", "Resources/Kokoro/voices.bin"]])
+func updateInstallerAcceptsVersionsWithoutKokoro(_ files: [String]) async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let app = directory.appending(path: "Current.app")
+    let staged = directory.appending(path: "parry.app")
+    try makeUpdateApp(app, version: "1.0.0")
+    try makeUpdateApp(staged, version: "2.0.0", files: files)
+    let installer = try #require(UpdateInstaller(version: "2.0.0", installed: "1.0.0", app: app))
+    try await installer.replace(installer.validateInstalledApp(), with: staged) { _ in }
+    // The version without Kokoro has to be able to update as well.
+    let newer = directory.appending(path: "Newer.app")
+    try makeUpdateApp(newer, version: "3.0.0")
+    let next = try #require(UpdateInstaller(version: "3.0.0", installed: "2.0.0", app: app))
+    try await next.replace(next.validateInstalledApp(), with: newer) { _ in }
 }
 
 @Test(arguments: ["identifier", "version", "signature", "helper", "changedInstallation", "sameVersionReplacement"])

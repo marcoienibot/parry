@@ -139,6 +139,8 @@ struct UpdateInstaller {
               info["CFBundleExecutable"] as? String == "parry" else { throw Failure.invalidApp }
         for path in ["MacOS/parry", "Helpers/parry-speech"] {
             let tool = contents.appending(path: path)
+            // A later version may not include the helper that runs Kokoro.
+            if path != "MacOS/parry", !FileManager.default.fileExists(atPath: tool.path) { continue }
             guard try tool.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
                   FileManager.default.isExecutableFile(atPath: tool.path) else { throw Failure.invalidApp }
         }
