@@ -33,7 +33,8 @@ Quit parry if it’s running, then paste this into Terminal. It downloads the la
   ditto disk/parry.app parry.app
   codesign --verify --deep --strict parry.app
   test -x parry.app/Contents/MacOS/parry || fail "Missing or non-executable parry binary."
-  test -x parry.app/Contents/Helpers/parry-speech || fail "Missing or non-executable speech helper."
+  helper=parry.app/Contents/Helpers/parry-speech
+  test ! -e "$helper" || test -x "$helper" || fail "Non-executable speech helper."
   app=/Applications/parry.app
   if [ -e "$app" ]; then
     test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = com.marcoienibot.parry ||
