@@ -36,6 +36,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         return synth
     }()
     private var utterance: AVSpeechUtterance?
+    private var ranges = SpeechRanges()
     private var onRange: ((NSRange) -> Void)?
     private var completion: ((SpeechResult) -> Void)?
 
@@ -99,8 +100,10 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         rate = min(1.6, max(0.6, speed))
         switch provider {
         case .system:
-            let utterance = AVSpeechUtterance(string: text)
-            if !voice.isEmpty { utterance.voice = AVSpeechSynthesisVoice(identifier: voice) }
+            let voice = voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
+            ranges = SpeechRanges(text, voice: voice?.identifier ?? "", language: voice?.language ?? "")
+            let utterance = AVSpeechUtterance(string: ranges.text)
+            utterance.voice = voice
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(rate)
             self.utterance = utterance
             synthesizer.speak(utterance)
@@ -177,7 +180,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                              willSpeakRangeOfSpeechString range: NSRange,
                                              utterance current: AVSpeechUtterance) {
-        Task { @MainActor in if utterance === current { onRange?(range) } }
+        Task { @MainActor in if utterance === current, let words = ranges.words(at: range) { onRange?(words) } }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish current: AVSpeechUtterance) {

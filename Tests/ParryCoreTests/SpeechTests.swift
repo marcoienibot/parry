@@ -640,3 +640,26 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
         }
     }
 }
+
+/// The ranges are what macOS 27.3 reported for Carmit, Majed, Satu and Samantha.
+private let macVoiceReports: [(voice: String, text: String, reported: [ClosedRange<Int>], expected: [String])] = [
+    ("he-IL.Carmit", "הוא אמר (בוא נלך) הביתה.", [0...2, 4...6, 8...8, 11...11, 13...13, 17...17, 18...19, 23...23],
+     ["הוא", "אמר", "(בוא", "(בוא", "נלך)", "הביתה.", "הביתה."]),
+    ("ar-001.Maged", "قال \"هيا نذهب\" الآن.", [0...2, 4...4, 7...7, 9...10, 14...14, 15...19], ["قال", "\"هيا", "\"هيا", "نذهب\"", "الآن."]),
+    ("fi-FI.Satu", "Aloita luku painamalla kerran ja lopeta painamalla uudelleen.",
+     [17...22, 24...27, 29...38, 40...45, 47...48, 50...55, 57...66, 68...77],
+     ["Aloita", "luku", "painamalla", "kerran", "ja", "lopeta", "painamalla", "uudelleen."]),
+    ("fi-FI.Satu", "Vihreä papukaija lentää meren yllä.", [16...21, 22...31, 32...38, 40...44, 46...51],
+     ["Vihreä", "papukaija", "lentää", "meren", "yllä."]),
+    ("fi-FI.Satu", "Maksa 12,50 euroa heti.", [17...21, 23...27, 29...33, 35...39], ["Maksa", "12,50", "euroa", "heti."]),
+    // The first report starts in the right place.
+    ("fi-FI.Satu", "🎉 Onnea uudesta työstä!", [0...17, 19...23, 24...30, 32...40], ["🎉", "Onnea", "uudesta", "työstä!"]),
+    ("en-US.Samantha", "He said \"come here\" to me.", [0...1, 3...6, 8...12, 14...18, 20...21, 23...25],
+     ["He", "said", "\"come", "here\"", "to", "me."])
+]
+
+@Test(arguments: macVoiceReports)
+func speechHighlightsWholeWordsWithMacVoices(voice: String, text: String, reported: [ClosedRange<Int>], expected: [String]) {
+    let ranges = SpeechRanges(text, voice: voice, language: String(voice.prefix(2)))
+    #expect(reported.compactMap { ranges.words(at: NSRange($0)) }.map((text as NSString).substring) == expected)
+}
