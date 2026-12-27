@@ -44,21 +44,27 @@ struct SpeechPhrase {
     }
 
     /// The model emits an unaligned waveform. Estimate onsets using word length
-    /// and punctuation, resetting the clock at each actual phrase boundary.
+    /// and the punctuation between words, as fractions of the time spent speaking.
     var onsets: [(range: NSRange, fraction: Double)] {
         var marks: [(NSRange, Double)] = []
         var weight = 0.0
+        var total = 0.0
+        // A digit takes about as long to say as five letters. In Mandarin, it's one or two syllables,
+        // and each character is one.
+        let digit = text.unicodeScalars.contains { $0.properties.isIdeographic } ? 2.0 : 5
         text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { _, word, enclosed, _ in
             var span = NSRange(word, in: text)
             span.location += range.location
             marks.append((span, weight))
-            weight += 2 + Double(text[word].count)
-            if text[word.upperBound..<enclosed.upperBound].contains(where: { $0.isPunctuation }) {
-                weight += 2
+            total = weight + text[word].unicodeScalars.reduce(1) { $0 + ($1.properties.numericType == .decimal ? digit : 1) }
+            weight = total
+            let gap = text[word.upperBound..<enclosed.upperBound]
+            if gap.contains(where: { $0.isPunctuation && !"-\u{2010}\u{2011}".contains($0) }) { // Not hyphens.
+                weight += 4
             }
         }
         if marks.isEmpty { return [(range, 0)] }
-        return marks.map { ($0.0, $0.1 / weight) }
+        return marks.map { ($0.0, $0.1 / total) }
     }
 }
 
