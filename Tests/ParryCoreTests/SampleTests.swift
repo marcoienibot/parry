@@ -174,6 +174,8 @@ import Testing
         sample.update(text, preferences: Preferences(), range: nil, isReading: false)
         window.layoutIfNeeded()
         sample.setSelectedRange(NSRange(location: 0, length: text.utf16.count))
+        // Loading a language's dictionary can take longer than a capture is allowed to.
+        text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { _, _, _, _ in }
         let words = try #require(sample.passage(at: nil, detail: .words)).words.map(\.rect).sorted { $0.minX < $1.minX }
         #expect(zip(words, words.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 1 }, "\(language)")
         let marker = try #require(sample.subviews.first { $0 is PreviewMarker })
