@@ -6,6 +6,9 @@
 "noResults" = "Geen resultaten";
 "readNow" = "Lees nu voor";
 "stop" = "Stop voorlezen";
+"pause" = "Pauzeer";
+"resume" = "Hervat";
+"paused" = "Gepauzeerd";
 "settings" = "Instellingen…";
 "quit" = "Stop parry";
 "hover" = "Lees voor bij aanwijzen";

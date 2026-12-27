@@ -6,6 +6,9 @@
 "noResults" = "Engar niðurstöður";
 "readNow" = "Lesa núna";
 "stop" = "Hætta að lesa";
+"pause" = "Gera hlé";
+"resume" = "Halda áfram";
+"paused" = "Í hléi";
 "settings" = "Stillingar…";
 "quit" = "Hætta í parry";
 "hover" = "Lesa þegar bendillinn staldrar við";

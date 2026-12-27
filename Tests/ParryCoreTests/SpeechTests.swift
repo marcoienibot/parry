@@ -97,7 +97,28 @@ struct FakeHelper {
     }
 
     func remove() { try? FileManager.default.removeItem(at: contents) }
+
+    /// Answers every request with a voice and a silence of these lengths.
+    /// The voice is just its first and last sample, too short and quiet to hear.
+    static func silent(seconds: Double, silence: Double = 0.2) throws -> FakeHelper {
+        let helper = try FakeHelper("while read request; do cat reply; done")
+        var samples = [Int16](repeating: 0, count: Int((seconds + silence) * 24_000))
+        (samples[0], samples[Int(seconds * 24_000)]) = (328, 328)
+        let size = UInt32(samples.count * 2)
+        var reply = Data()
+        func add(_ values: UInt32...) { for value in values { withUnsafeBytes(of: value.littleEndian) { reply.append(contentsOf: $0) } } }
+        add(size + 44)
+        reply.append(Data("RIFF".utf8)); add(size + 36)
+        reply.append(Data("WAVEfmt ".utf8)); add(16, 0x1_0001, 24_000, 48_000, 0x10_0002)
+        reply.append(Data("data".utf8)); add(size)
+        reply.append(samples.withUnsafeBytes { Data($0) })
+        try reply.write(to: helper.contents.appendingPathComponent("Resources/Kokoro/reply"))
+        return helper
+    }
 }
+
+/// A Mac without an output device, such as some CI runners, can't play even silent audio.
+let hasAudioOutput = (try? AudioHardwareSystem.shared.defaultOutputDevice)?.id ?? kAudioObjectUnknown != kAudioObjectUnknown
 
 /// Wait for work on another queue or in the helper, without a fixed delay.
 func eventually(_ condition: () -> Bool) async throws -> Bool {
@@ -176,11 +197,10 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
         helper.remove()
     }
     // Only this process sees these devices, and nothing plays on them.
-    let devices = try (0..<3).map { _ in
-        try #require(try system.makeAggregateDevice(description: [
-            kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceIsPrivateKey: 1,
-        ]))
+    func connect(_ uid: String) throws -> AudioHardwareAggregateDevice {
+        try #require(try system.makeAggregateDevice(description: [kAudioAggregateDeviceUIDKey: uid, kAudioAggregateDeviceIsPrivateKey: 1]))
     }
+    var devices = try (0..<4).map { _ in try connect(UUID().uuidString) }
     var current = 0, checks = 0, results = [SpeechResult]()
     engine.device = { checks += 1; return devices[current] }
     func use(_ device: Int, for count: Int) async throws {
@@ -201,6 +221,30 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
     try await use(2, for: 1)
     try system.destroyAggregateDevice(devices[1])
     #expect(try await eventually { results == [.completed] })
+
+    // While paused, nothing checks it until the reading goes on. The last device can be new when it pauses.
+    engine.speak("Hello.", provider: .kokoro, voice: "", speed: 1, onRange: { _ in }, completion: { results.append($0) })
+    try await use(2, for: 1)
+    current = 3
+    engine.pause()
+    let last = checks
+    current = 2
+    try system.destroyAggregateDevice(devices[3])
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(checks == last && engine.isPaused)
+    engine.resume()
+    #expect(results == [.completed, .completed] && !engine.isPaused)
+
+    // The same device can come back during the pause.
+    engine.speak("Hello.", provider: .kokoro, voice: "", speed: 1, onRange: { _ in }, completion: { results.append($0) })
+    try await use(2, for: 1)
+    engine.pause()
+    let uid = try devices[2].uid
+    try system.destroyAggregateDevice(devices[2])
+    devices[2] = try connect(uid)
+    engine.resume()
+    try await use(2, for: 3)
+    #expect(results.count == 2 && !engine.isPaused)
     try system.destroyAggregateDevice(devices[2])
 }
 
@@ -1052,6 +1096,93 @@ private final class SilentSynthesizer: AVSpeechSynthesizer {
         stops.append(boundary)
         return true
     }
+    var pauses = 0, continues = 0
+    override func pauseSpeaking(at boundary: AVSpeechBoundary) -> Bool { pauses += 1; return true }
+    override func continueSpeaking() -> Bool { continues += 1; return true }
+}
+
+@Test @MainActor func aPausedMacVoiceStaysQuietUntilItGoesOn() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    var spoken = [NSRange](), results = [SpeechResult]()
+    func speak() {
+        engine.speak("The parrot flew home.", provider: .system, voice: "", speed: 1) { spoken.append($0) } completion: { results.append($0) }
+    }
+    func start() async {
+        engine.speechSynthesizer(voice, didStart: voice.queue.last!)
+        await Task { @MainActor in }.value
+    }
+    engine.pause()
+    #expect(!engine.isPaused)
+    speak()
+    engine.pause()
+    engine.pause()
+    #expect(engine.isPaused && voice.pauses == 1)
+    // While it loads, a voice can miss the first request.
+    await start()
+    #expect(voice.pauses == 2)
+    engine.resume()
+    engine.resume()
+    #expect(!engine.isPaused && voice.continues == 1)
+    await start()
+    #expect(voice.pauses == 2)
+
+    // The new speed counts from the next word on, which a paused voice only reaches after it continues.
+    engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: NSRange(location: 11, length: 4), utterance: voice.queue[0])
+    try #require(try await eventually { spoken.count == 1 })
+    engine.pause()
+    engine.setSpeed(1.5)
+    try #require(try await eventually { voice.stops == [.word] })
+    #expect(voice.queue.count == 1 && voice.continues == 1)
+    engine.speechSynthesizer(voice, didCancel: voice.queue[0])
+    try #require(try await eventually { voice.queue.count == 2 })
+    #expect(voice.queue[1].speechString == "flew home." && voice.queue[1].rate == voice.queue[0].rate * 1.5)
+    await start()
+    #expect(voice.pauses == 4)
+
+    engine.stop()
+    #expect(!engine.isPaused && results.isEmpty)
+    engine.resume()
+    #expect(voice.continues == 1)
+    speak()
+    #expect(!engine.isPaused)
+}
+
+@Test(.enabled(if: hasAudioOutput)) @MainActor func aPausedKokoroReadingGoesOnFromTheSamePlace() async throws {
+    // Before the first sound, in the silence between two phrases and inside a phrase
+    async let start: Void = pausesTwice(after: 0), silence: Void = pausesTwice(after: 2), phrase: Void = pausesTwice(after: 3)
+    _ = try await (start, silence, phrase)
+}
+
+@MainActor private func pausesTwice(after words: Int) async throws {
+    let helper = try FakeHelper.silent(seconds: 0.4, silence: 0.5)
+    let engine = SpeechEngine(contents: helper.contents)
+    defer {
+        engine.stop()
+        helper.remove()
+    }
+    let text = "Chapter one\n\nIt rained.\n\nWe slept.", clock = ContinuousClock(), start = clock.now
+    var spoken = [Int](), results = [SpeechResult](), paused = Duration.zero
+    engine.speak(text, provider: .kokoro, voice: "", speed: 1) { spoken.append($0.location) } completion: { results.append($0) }
+    try #require(try await eventually { spoken.count >= words })
+    // The rest of the first voice, and some of the silence after it
+    if words == 2 { try await Task.sleep(for: .milliseconds(250)) }
+    for _ in 0..<2 {
+        engine.pause()
+        let pause = clock.now
+        // Long enough to render a phrase, and for a voice that doesn't wait
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(engine.isPaused && results.isEmpty, "After \(words) words")
+        paused += clock.now - pause
+        engine.resume()
+    }
+    #expect(try await eventually { !results.isEmpty })
+    #expect(results == [.completed], "After \(words) words")
+    // Three phrases of 0.9 seconds and 0.3 seconds after the first two. A slow Mac only takes longer.
+    let length = clock.now - start - paused
+    #expect(length > .milliseconds(3250), "After \(words) words")
+    // It can also skip a word, but never goes back.
+    #expect(spoken.count > words && zip(spoken, spoken.dropFirst()).allSatisfy(<), "After \(words) words")
 }
 
 @Test @MainActor func macVoicesReadEveryPartOfALongTextAtTheChosenSpeed() async throws {

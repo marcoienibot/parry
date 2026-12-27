@@ -6,6 +6,9 @@
 "noResults" = "Niciun rezultat";
 "readNow" = "Citește acum";
 "stop" = "Oprește citirea";
+"pause" = "Pune în pauză";
+"resume" = "Reia";
+"paused" = "În pauză";
 "settings" = "Configurări…";
 "quit" = "Închide parry";
 "hover" = "Citire la indicare";

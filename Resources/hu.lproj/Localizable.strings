@@ -6,6 +6,9 @@
 "noResults" = "Nincs találat";
 "readNow" = "Felolvasás most";
 "stop" = "Felolvasás leállítása";
+"pause" = "Szüneteltetés";
+"resume" = "Folytatás";
+"paused" = "Szüneteltetve";
 "settings" = "Beállítások…";
 "quit" = "Kilépés a parry appból";
 "hover" = "Felolvasás rámutatáskor";

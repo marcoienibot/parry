@@ -55,6 +55,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     /// Where a reading plays. macOS moves it to the speakers when headphones disconnect.
     var device: () -> AudioHardwareDevice? = { try? AudioHardwareSystem.shared.defaultOutputDevice }
+    private var recent: [(device: AudioHardwareDevice, uid: String?)] = []
 
     private let worker: SpeechWorker
     private var session = UUID()
@@ -65,6 +66,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var playing: [(audio: AVAudioPlayer, cues: Task<Void, Never>)] = []
     /// When the next voice should start on the audio clock, or nil while it's too early to tell.
     private var due: TimeInterval? = 0
+    /// When the current phrase starts on that clock.
+    private var start: TimeInterval = 0
+    /// Ends when a paused reading goes on or stops.
+    private var pauseEnd: Task<Void, Never>?
+    private var pausedAt: TimeInterval = 0
     private var speaker = SpeechVoice.kokoro[0]
     private var rate = 1.0
     private var quality = KokoroQuality.full
@@ -97,6 +103,8 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         onRange = nil
         completion = nil
         pendingSpeed?.cancel()
+        pauseEnd?.cancel()
+        pauseEnd = nil
         if !parts.isEmpty {
             parts = []
             synthesizer.stopSpeaking(at: .immediate)
@@ -147,16 +155,56 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     /// Stops if a device used in the last second disconnected. After a switch to another one, it's still there.
     /// macOS never keeps using a disconnected device, so the current one doesn't need a check.
+    private func checkOutput() {
+        // The same headphones have another ID after they come back.
+        let current = device().map { (device: $0, uid: try? $0.uid) }
+        if recent.contains(where: { $0.uid != current?.uid && (try? $0.device.isAlive) != true }) { return finish(.completed) }
+        recent = recent.suffix(9) + [current].compactMap { $0 }
+    }
+
     private func watchOutput() {
+        recent = []
         Task { [weak self, session] in
-            var recent = [AudioHardwareDevice]()
             while let self, self.session == session {
-                let current = self.device()
-                if recent.contains(where: { $0.id != current?.id && (try? $0.isAlive) != true }) { return self.finish(.completed) }
-                recent = recent.suffix(9) + [current].compactMap { $0 }
+                self.checkOutput()
                 try? await Task.sleep(for: .milliseconds(100))
+                await self.pauseEnd?.value
             }
         }
+    }
+
+    public var isPaused: Bool { pauseEnd != nil }
+
+    /// Keeps the place of the current reading, if there is one.
+    public func pause() {
+        // Remember the headphones, also when they were chosen just now.
+        checkOutput()
+        guard completion != nil, !isPaused else { return }
+        pauseEnd = Task { try? await Task.sleep(for: .seconds(1e9)) }
+        pausedAt = CACurrentMediaTime()
+        if !parts.isEmpty { synthesizer.pauseSpeaking(at: .immediate) }
+        // After pause(), scheduled audio reports a wrong time and the last 0.1 seconds never finish.
+        for (audio, _) in playing.reversed() { audio.stop() }
+        // A phrase whose voice has ended could start over. Only silence is left of it.
+        playing = due == nil ? playing.suffix(1) : []
+    }
+
+    public func resume() {
+        // Never go on through the speakers if the headphones are gone.
+        checkOutput()
+        guard isPaused else { return }
+        pauseEnd?.cancel()
+        pauseEnd = nil
+        guard parts.isEmpty else {
+            synthesizer.continueSpeaking()
+            return
+        }
+        // Keep what was left of the silence between two phrases.
+        let pause = CACurrentMediaTime() - pausedAt
+        due = due.map { $0 + pause }
+        start += pause
+        if let audio = playing.last?.audio, !begin(audio) { return finish(.failed) }
+        playNext()
     }
 
     /// Changes the speed of the current reading, if there is one. Kokoro follows on its own.
@@ -220,6 +268,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     private func playNext() {
+        guard !isPaused else { return }
         switch next.take(speaking: due == nil, playing: !playing.isEmpty) {
         case nil: prefetch()
         case .finished(let result): finish(result)
@@ -227,13 +276,17 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
     }
 
+    /// A phrase that isn't ready in time starts as soon as it is.
+    private func begin(_ audio: AVAudioPlayer) -> Bool {
+        start > audio.deviceCurrentTime ? audio.play(atTime: start) : audio.play()
+    }
+
     private func play(_ audio: AVAudioPlayer, phrase: SpeechPhrase) {
         let timing = SpeechTiming(wav: audio.data ?? Data())
-        let start = (due ?? 0) - timing.voice.lowerBound
+        start = (due ?? 0) - timing.voice.lowerBound
         due = nil
         audio.delegate = self
-        // A phrase that isn't ready in time starts as soon as it is.
-        guard start > audio.deviceCurrentTime ? audio.play(atTime: start) : audio.play() else {
+        guard begin(audio) else {
             finish(.failed)
             return
         }
@@ -244,6 +297,8 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         playing.append((audio, Task { [weak self, cues] in
             for cue in cues {
                 while !Task.isCancelled, audio.currentTime <= cue.time {
+                    // Without polling while paused
+                    await self?.pauseEnd?.value
                     // The time stays at zero until scheduled audio starts. Another rate would move that start.
                     if audio.currentTime > 0, let rate = self?.rate { audio.rate = Float(rate / phrase.speed) }
                     let left = (cue.time - audio.currentTime) / Double(audio.rate)
@@ -276,6 +331,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     nonisolated public func audioPlayerDecodeErrorDidOccur(_ audio: AVAudioPlayer, error: Error?) {
         Task { @MainActor in if playing.contains(where: { $0.audio === audio }) { finish(.failed) } }
+    }
+
+    /// A voice can't be paused right after it was asked to speak, for example at a new speed.
+    nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart current: AVSpeechUtterance) {
+        Task { @MainActor in if isPaused { synthesizer.pauseSpeaking(at: .immediate) } }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,

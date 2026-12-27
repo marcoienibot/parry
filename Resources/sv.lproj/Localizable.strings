@@ -6,6 +6,9 @@
 "noResults" = "Inga träffar";
 "readNow" = "Läs upp nu";
 "stop" = "Stoppa uppläsning";
+"pause" = "Pausa";
+"resume" = "Återuppta";
+"paused" = "Pausad";
 "settings" = "Inställningar…";
 "quit" = "Avsluta parry";
 "hover" = "Läs upp när pekaren vilar";

@@ -6,6 +6,9 @@
 "noResults" = "Không có kết quả";
 "readNow" = "Đọc ngay";
 "stop" = "Dừng đọc";
+"pause" = "Tạm dừng";
+"resume" = "Tiếp tục";
+"paused" = "Đã tạm dừng";
 "settings" = "Cài đặt…";
 "quit" = "Thoát parry";
 "hover" = "Đọc khi di con trỏ đến";

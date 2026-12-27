@@ -6,6 +6,9 @@
 "noResults" = "Tulemusi pole";
 "readNow" = "Loe kohe ette";
 "stop" = "Peata ettelugemine";
+"pause" = "Tee paus";
+"resume" = "Jätka";
+"paused" = "Pausil";
 "settings" = "Seaded…";
 "quit" = "Sulge parry";
 "hover" = "Loe osutamisel ette";

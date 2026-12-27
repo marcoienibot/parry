@@ -418,7 +418,8 @@ struct Dwell {
         else { resetHover(keepingSelection: local || event == .scrollWheel) }
         cancelLookup()
         if stops { stop() }
-        moveHighlight()
+        // Opening our menu moves nothing.
+        if !local || NSApp.isActive { moveHighlight() }
     }
 
     func changedApp() {
@@ -465,8 +466,11 @@ struct Dwell {
                 guard self.preferences.scope == scope else { continue }
                 // The next word is usually on the same line, but the marker for this one would be late.
                 let isLatest = self.marked?.range == range
-                if isLatest || scope == .line { self.show(rect, lasting: .milliseconds(500)) }
+                // While paused, leave the marker where it is once things have settled. One answer can be too late.
+                let isDone = self.isPaused && max(moved, self.steady) + .seconds(rect == nil ? 5 : 1) < .now
+                if isLatest || scope == .line { self.show(rect, lasting: isDone ? nil : .milliseconds(500)) }
                 guard isLatest else { continue }
+                if isDone { return self.pendingMark = nil }
                 // Page Down, a keyboard shortcut or an edit can also move the text during a long word.
                 self.pause = Task { try? await Task.sleep(for: rect == nil ? .seconds(2) : .milliseconds(250)) }
                 await self.pause?.value
@@ -537,7 +541,7 @@ struct Dwell {
     /// Without a point, only a selection is read.
     func toggle(at point: CGPoint? = CGEvent(source: nil)?.location, local: Bool = false) {
         // A pending hover lookup must yield to a deliberate shortcut.
-        if playing != nil || active == .shortcut { stop(); return }
+        if !speech.isPaused, playing != nil || active == .shortcut { stop(); return }
         read(at: point, trigger: .shortcut, local: local)
     }
 
@@ -634,9 +638,26 @@ struct Dwell {
     }
 
     func preview(_ option: SpeechVoice) {
-        if previewVoice == option.id { stop(); return }
-        cancelLookup()
+        let isPlaying = previewVoice == option.id
+        stop()
+        if isPlaying { return }
         play(Passage(text: sample(for: option.language)), trigger: .preview, source: .sample, previewVoice: option.id)
+    }
+
+    var canPause: Bool { playing != nil }
+    var isPaused: Bool { speech.isPaused }
+
+    func togglePause() {
+        guard canPause else { return }
+        if isPaused { speech.resume() } else { speech.pause() }
+        // Keep it until the user stops it, also when hover started it.
+        cancelLookup()
+        notice.hide()
+        if active == .hover { active = .shortcut }
+        // The menu can cover the word until it has closed, and the text may have moved during the pause.
+        steady = .now
+        mark()
+        onStatusChange?()
     }
 
     // Both the shortcut and hover can start in Settings or another app.
