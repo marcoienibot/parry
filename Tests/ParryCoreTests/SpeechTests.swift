@@ -605,6 +605,21 @@ private func highlighted(_ source: String) -> [String] {
     let chinese = "2. 保存2个文件"
     #expect(SpeechPhrases(chinese).map { $0.spokenText(for: mandarin) } == ["第二，保存两个文件"])
     #expect(highlighted(chinese).filter { $0 == "2" }.count == 2)
+    // The spaces that a reference mark leaves on a web page don't change what is said.
+    #expect(SpeechPhrases("Many\(mark) parrots left in 1905\u{2005}, or later\(mark).").map(spoken) == ["Many parrots left in 19 oh 5, or later."])
+    #expect(SpeechPhrases("鹦鹉\(mark)是一种鸟\(mark)，会说话。").map { $0.spokenText(for: mandarin) } == ["鹦鹉是一种鸟，会说话。"])
+    for text in ["鹦鹉·是一种鸟。", "鹦鹉·，会说话。"] {
+        let onsets = [mark, ""].map { SpeechPhrases(text.replacing("·", with: $0)).flatMap(\.onsets).map(\.fraction) }
+        #expect(onsets[0] == onsets[1])
+    }
+    #expect(!highlighted("鹦鹉\(mark)是一种鸟。").contains(mark))
+    for space in [mark, "\u{2005}", ""] {
+        #expect(SpeechPhrases("1.\(space)\(space.isEmpty ? " " : "")不要关闭电源。").map { $0.spokenText(for: mandarin) } == ["第一，不要关闭电源。"])
+    }
+    // Other spaces stay.
+    #expect(SpeechPhrases("Rate 5  .5").map(spoken) == ["Rate 5 .5"])
+    #expect(SpeechPhrases("1.  不要关闭电源。").map { $0.spokenText(for: mandarin) } == ["第一，不要关闭电源。"])
+    #expect(SpeechPhrases("第一章  鹦鹉的历史").map { $0.spokenText(for: mandarin) } == ["第一章 鹦鹉的历史"])
 }
 
 @Test func speechReadsEnglishRomanNumeralsInContext() {
@@ -948,8 +963,17 @@ private let macVoiceReports: [(voice: String, text: String, reported: [ClosedRan
     // The first report starts in the right place.
     ("fi-FI.Satu", "🎉 Onnea uudesta työstä!", [0...17, 19...23, 24...30, 32...40], ["🎉", "Onnea", "uudesta", "työstä!"]),
     ("en-US.Samantha", "He said \"come here\" to me.", [0...1, 3...6, 8...12, 14...18, 20...21, 23...25],
-     ["He", "said", "\"come", "here\"", "to", "me."])
+     ["He", "said", "\"come", "here\"", "to", "me."]),
+    // Text with reference marks. A period or a comma on its own keeps the word before it.
+    ("en-US.Samantha", "The bird sings\(mark). The next one flies.", [0...2, 4...7, 9...13, 17...17, 19...21, 23...26, 28...30, 32...37],
+     ["The", "bird", "sings", "The", "next", "one", "flies."]),
+    ("he-IL.Carmit", "התוכי\(mark) הוא ציפור ירוקה\(mark), והוא מדבר.", [0...4, 9...11, 13...17, 19...23, 27...27, 29...32, 34...35, 38...38],
+     ["התוכי", "הוא", "ציפור", "ירוקה", "והוא", "מדבר.", "מדבר."]),
+    ("fi-FI.Satu", "Linnut\(mark) ovat vihreitä. Ne lentävät\(mark), ja laulavat\(mark).",
+     [17...21, 26...29, 31...38, 40...41, 43...52, 56...56, 58...59, 61...68, 72...72],
+     ["Linnut", "ovat", "vihreitä.", "Ne", "lentävät", "ja", "laulavat"])
 ]
+private let mark = "\u{2005}\u{2005}\u{2005}"
 
 @Test(arguments: macVoiceReports)
 func speechHighlightsWholeWordsWithMacVoices(voice: String, text: String, reported: [ClosedRange<Int>], expected: [String]) {

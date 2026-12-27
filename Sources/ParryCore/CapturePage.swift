@@ -7,6 +7,7 @@ import Foundation
 enum CapturePage {
     private static let nodeLimit = 16_384
     private static let reach = 12
+    private static let superscript = "AXSuperscriptStyleGroup"
     private static let documents: Set<String> = ["AXWebArea", "AXDocument", "AXPDFDocument"]
     private static let containers: Set<String> = [
         kAXGroupRole, "AXLink", "AXHeading", "AXParagraph", "AXSection", "AXArticle",
@@ -76,7 +77,7 @@ enum CapturePage {
             guard containers.contains(role) else { return nil }
         }
         guard let root = ancestors.last, documents.contains(root.role) else { return nil }
-        guard let first = CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
+        guard var first = CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
                 ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
                 ?? staticText(in: hit, at: point, character: character, detail: detail) else { return nil }
 
@@ -98,11 +99,12 @@ enum CapturePage {
             element.bounds(for: visible(NSRange(location: 0, length: run.utf16.count), in: run as NSString))
         }
         var left = false, apart = false // Out of one group and into the next since the last text
-        var levels = [Level]()
+        var last = text.last // Of what the page shows, also after a reference mark
+        var levels = [Level](), inMark = 0
 
         func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
             guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
-            defer { (left, apart) = (false, false) }
+            defer { (left, apart, last) = (false, false, run.last) }
             if run.allSatisfy(\.isWhitespace) {
                 text.append(run)
                 length += run.utf16.count
@@ -115,7 +117,7 @@ enum CapturePage {
                 cut = nil
             } else { cut = (element, run) }
             let separator = flow.separator(after: previous, from: lastFrame, to: place,
-                                           last: text.last, run: run, apart: apart)
+                                           last: last, run: run, apart: apart)
             text.append(separator)
             length += separator.utf16.count
             sources.append(TextSource(element: element, text: run, location: 0, start: length))
@@ -123,6 +125,16 @@ enum CapturePage {
             length += run.utf16.count
             previous = flow
             lastFrame = place
+        }
+
+        func blankMark(_ element: AXUIElement, from start: Int) {
+            let run = String(text[text.utf8.index(text.startIndex, offsetBy: start)...].drop(while: \.isWhitespace))
+            guard let match = run.wholeMatch(of: reference),
+                  match.1 == nil || (previous.linked || last?.isNumber != true)
+                    && isMark(element, subrole: superscript, on: root.element, while: canContinue)
+            else { return }
+            text.removeLast(run.count)
+            text.append(blank(run))
         }
 
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
@@ -133,10 +145,12 @@ enum CapturePage {
                 append(element, frame: attributes.frame, flow: flow)
             } else if containers.contains(attributes.role) {
                 let inline = inline(role: attributes.role, subrole: attributes.subrole)
+                let start = attributes.subrole == superscript ? text.utf8.count : nil
                 if left, !inline { apart = true }
                 _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1,
                              flow: flow.inside(element, role: attributes.role))
                 if !inline { left = true }
+                if let start { blankMark(element, from: start) }
             }
         }
 
@@ -179,14 +193,18 @@ enum CapturePage {
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
             current = parent.element
-            if !inline(parent.element, role: parent.role) { left = true }
+            let subrole = parent.role == kAXGroupRole ? parent.element.value(kAXSubroleAttribute) as? String : nil
+            if !inline(role: parent.role, subrole: subrole) { left = true }
+            if isMark(parent.element, subrole: subrole, on: root.element, while: canContinue) {
+                (text, inMark, first.pointedCharacter) = (blank(text), levels.count, 0)
+            }
         }
 
         var passage = Passage(text: text, lines: first.lines)
         passage.sources = sources
         // Joining runs changes the line's frame. Never retry a missed hit against it.
         passage.pointedCharacter = first.pointedCharacter
-        return wholeLine(of: passage, first: first, hit: hit, levels: levels)
+        return wholeLine(of: passage, first: first, hit: hit, levels: levels, inMark: inMark, page: root.element)
     }
 
     /// The elements next to the pointed one, or next to one of its ancestors.
@@ -210,10 +228,48 @@ enum CapturePage {
         ].contains(subrole)
     }
 
+    /// A number or letter that points to a note, like “[1]”, “[a]”, “[note 2]” or a linked “3”, or the comma or the page
+    /// after it. Anything else says something itself, like “2nd”, “10²”, “[May 2024]” or “[citation needed]”.
+    private static let reference =
+        #/\s*(?:\[(?:(?:(?i:notes?|nb?)|注釈?)?[.\s]*\d[\d\s,;–-]*|\p{L}{1,2}|[ivx]+)\][\s,]*)+|:\s[\d\s,–-]+|,|(\s*\d[\d\s,;–-]*)/#
+
+    /// Whether a superscript is a reference mark. A bare number has to link to a note on the same page.
+    private static func isMark(_ element: AXUIElement, subrole: String?, on page: AXUIElement,
+                               while canContinue: @autoclosure () -> Bool) -> Bool {
+        guard subrole == superscript, let children = element.value(kAXChildrenAttribute) as? [AXUIElement] else { return false }
+        var text = "", links = [AXUIElement?]()
+        var pending = children.reversed().map { ($0, nil as AXUIElement?) }
+        for _ in 0..<64 {
+            guard let (part, link) = pending.popLast() else { break }
+            guard canContinue(), let role = try? part.pageAttributes()?.role, canContinue() else { return false }
+            if role == kAXStaticTextRole, let run = part.value(kAXValueAttribute) as? String {
+                text += run
+                if run.contains(where: \.isNumber) { links.append(link) }
+            } else {
+                guard containers.contains(role), let children = part.value(kAXChildrenAttribute) as? [AXUIElement] else { return false }
+                pending += children.reversed().map { ($0, role == "AXLink" ? part : link) }
+            }
+        }
+        guard pending.isEmpty, let match = text.wholeMatch(of: reference) else { return false }
+        guard match.1 != nil else { return true }
+        // The link can also be around the superscript. In a linked “km²” it has other text.
+        if links.allSatisfy({ $0 == nil }), canContinue(), let link = try? element.element(kAXParentAttribute), link.role == "AXLink",
+           (link.value(kAXChildrenAttribute) as? [AXUIElement])?.count == 1 { links = [link] }
+        // An exponent can link to another page, even to a section of it.
+        func address(_ element: AXUIElement?) -> [Substring] {
+            canContinue() ? (element?.value(kAXURLAttribute) as? URL)?.absoluteString.split(separator: "#", maxSplits: 1) ?? [] : []
+        }
+        return links.allSatisfy { let link = address($0); return link.count == 2 && link[0] == address(page).first }
+    }
+
+    /// The text of a reference mark isn't read. Spaces of a kind that other text hardly has keep the offsets of the text after it.
+    private static func blank(_ text: String) -> String { String(repeating: "\u{2005}", count: text.utf16.count) }
+
     /// A link or a style splits its line into several elements. Walk over the
     /// pieces that touch the pointed one, back to the start of the line and on
     /// to its end. Hovering anywhere on it must not start another reading.
-    private static func wholeLine(of passage: Passage, first: Passage, hit: AXUIElement, levels: [Level]) -> Passage {
+    private static func wholeLine(of passage: Passage, first: Passage, hit: AXUIElement, levels: [Level], inMark: Int,
+                                  page: AXUIElement) -> Passage {
         let deadline = ContinuousClock.now + .milliseconds(100)
         var canContinue: Bool { !Task.isCancelled && .now < deadline }
         guard canContinue, let pointed = passage.lines.first,
@@ -238,16 +294,19 @@ enum CapturePage {
             guard value.rangeOfCharacter(from: .whitespacesAndNewlines.inverted, range: rest).length == 0 else { continue }
             if !forward { prefix = value.substring(with: rest) } // Pointed capture trims it.
             var pending = levels.prefix(depth + 1).enumerated().reversed().flatMap { i, level in
-                (forward ? level.after.reversed() : level.before).map { ($0, i < depth ? group : nil) }
+                (forward ? level.after.reversed() : level.before).map { ($0, i < depth ? group : nil, i < inMark) }
             }
             var inner = group
-            var edge = forward ? (value as String).last : (value as String).first
-            for _ in 0..<reach {
-                guard canContinue, let (element, outer) = pending.popLast(),
+            var edge = inMark > 0 ? " " : forward ? (value as String).last : (value as String).first
+            var steps = reach
+            while steps > 0 {
+                guard canContinue, let (element, outer, isPart) = pending.popLast(),
                       let attributes = try? element.pageAttributes(), canContinue else { break }
+                if !isPart { steps -= 1 }
+                let isMark = isPart || isMark(element, subrole: attributes.subrole, on: page, while: canContinue)
                 if inline(role: attributes.role, subrole: attributes.subrole) {
                     guard let children = element.value(kAXChildrenAttribute) as? [AXUIElement] else { break }
-                    pending += (forward ? children.reversed() : children).map { ($0, outer ?? element) }
+                    pending += (forward ? children.reversed() : children).map { ($0, outer ?? element, isMark) }
                     continue
                 }
                 guard attributes.role == kAXStaticTextRole, let run = element.value(kAXValueAttribute) as? NSString else { break }
@@ -261,10 +320,12 @@ enum CapturePage {
                 guard let row = line(at: frame.midY, text: run, bounds: bounds)
                         ?? line(at: frame.minY + frame.height * 0.7, text: run, bounds: bounds),
                       forward ? row.location == 0 : NSMaxRange(row) == run.length else { break }
-                let piece = run.substring(with: row), near = forward ? piece.first : piece.last
+                let piece = run.substring(with: row), spoken = isMark ? blank(piece) : piece
+                let near = forward ? spoken.first : spoken.last
                 let content = run.range(of: piece.trimmingCharacters(in: .whitespacesAndNewlines), options: .literal, range: row)
                 guard content.length > 0, let rect = bounds(content),
-                      (-2...pointed.rect.height * 0.9).contains(gap(rect, frame)) else { break }
+                      // A mark is smaller than the text beside it.
+                      (-2...max(pointed.rect.height, inMark > 0 ? rect.height : 0) * 0.9).contains(gap(rect, frame)) else { break }
                 // Without a space, only the padding of a link or a style can part
                 // two pieces of a sentence. Adjacent links are separate items.
                 if edge?.isWhitespace != true, near?.isWhitespace != true, outer != inner || gap(rect, frame) > 0 {
@@ -272,7 +333,7 @@ enum CapturePage {
                           gap(box, outer == nil ? rect : frame) <= 0 else { break }
                 }
                 if !forward {
-                    prefix = piece + (gap(rect, frame) > 2 ? Flow.space(between: near, and: edge) : "") + prefix
+                    prefix = spoken + (gap(rect, frame) > 2 ? Flow.space(between: near, and: edge) : "") + prefix
                     sources.insert(TextSource(element: element, text: piece, location: row.location, start: -prefix.utf16.count), at: 0)
                 }
                 // A drop cap or a large number can also span the next rows. Next
@@ -285,7 +346,7 @@ enum CapturePage {
                 if rect.midY < frame.midY { top = min(top, rect.minY) } // A drop cap mostly reaches down.
                 frame = frame.union(CGRect(x: rect.minX, y: band.minY, width: rect.width, height: band.height))
                 inner = outer
-                edge = forward ? piece.last : piece.first
+                edge = forward ? spoken.last : spoken.first
                 if row.length < run.length { break }
             }
         }

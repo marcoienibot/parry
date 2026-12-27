@@ -135,6 +135,9 @@ private let startingAtWord: CaptureDetail = {
     #expect(gap.startingAtPointedWord().text == captured.text)
     let noWords = Passage(text: captured.text, lines: captured.lines)
     #expect(noWords.locatingWord(under: point).startingAtPointedWord() == noWords)
+    // The space in a number isn't a reference mark.
+    let price = Passage(text: "It costs 1\u{A0}000 euros", lines: [TextBox(range: NSRange(location: 0, length: 20), rect: .zero)])
+    #expect(price.locatingWord(under: point, fallback: 10).startingAtPointedWord().text == price.text)
 }
 
 @Test func wordStartUsesTheNativeHitWhenTheHostOnlyReturnsLineBounds() throws {
