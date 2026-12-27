@@ -225,10 +225,36 @@ func speechHelperReadsTheRuntimeSettingsForItsModel(quality: KokoroQuality, sett
     #expect(throws: (any Error).self) { try filter.render("Hello.", voice: SpeechVoice.kokoro[0], speed: 1) }
 }
 
+/// The footprint leaves out a model that is mapped from disk. A copy alone would exceed this limit.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
+func speechMapsTheFullPrecisionModel() throws {
+    let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
+    let contents = URL(fileURLWithPath: path).standardizedFileURL
+    let (helper, input, output) = (Process(), Pipe(), Pipe())
+    helper.executableURL = contents.appendingPathComponent("Helpers/parry-speech")
+    helper.currentDirectoryURL = contents.appendingPathComponent("Resources/Kokoro")
+    helper.standardInput = input
+    helper.standardOutput = output
+    helper.standardError = FileHandle.nullDevice
+    try helper.run()
+    defer { helper.terminate() }
+    try input.fileHandleForWriting.write(contentsOf: Data("3 100 en-us 6\nHello.".utf8))
+    let size = try #require(try output.fileHandleForReading.read(upToCount: 4))
+    try #require(size.count == 4 && size != Data(count: 4), "No speech")
+    var usage = rusage_info_v4()
+    let result = withUnsafeMutablePointer(to: &usage) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+            proc_pid_rusage(helper.processIdentifier, RUSAGE_INFO_V4, $0)
+        }
+    }
+    #expect(result == 0)
+    #expect(usage.ri_lifetime_max_phys_footprint < 300 << 20)
+}
+
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
 func speechChangingQualityReplacesTheWarmHelper() async throws {
     // Expose only compact weights. A stale helper would incorrectly succeed for full.
-    let fixture = try speechContents(without: "model.onnx")
+    let fixture = try speechContents(without: "model.ort")
     defer { try? FileManager.default.removeItem(at: fixture) }
     let worker = SpeechWorker(contents: fixture)
     func render(_ quality: KokoroQuality) async -> Data? {
