@@ -1,4 +1,4 @@
-import ApplicationServices
+import AppKit
 import CoreML
 import Foundation
 import ScreenCaptureKit
@@ -39,6 +39,25 @@ public final class TextCapture: Sendable {
         return nil
     }
 
+    package static func checkAccess(to bundleID: String?, prompt: Bool = false) -> Bool {
+        var options: [String: Any] = [:]
+        if #available(macOS 27.3, *), let bundleID {
+            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = bundleID
+        }
+        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    /// Accessibility doesn't name the app that denies a hit.
+    @MainActor package static func windowOwner(at point: CGPoint) -> pid_t? {
+        guard let height = NSScreen.screens.first?.frame.height else { return nil }
+        let location = NSPoint(x: point.x, y: height - point.y)
+        let number = NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0)
+        guard let id = CGWindowID(exactly: number), id != kCGNullWindowID,
+              let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]] else { return nil }
+        return windows.first?[kCGWindowOwnerPID as String] as? pid_t
+    }
+
     package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail,
                             ignoringSelection: Int? = nil) async -> CaptureResult {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
@@ -50,13 +69,18 @@ public final class TextCapture: Sendable {
 
 actor CaptureWorker {
     var positionRequests = [pid_t: ContinuousClock.Instant]()
+    var unanswered: (chrome: ChromeCapture, time: ContinuousClock.Instant)?
 
     func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail, ignoringSelection: Int?) async -> CaptureResult {
         guard !Task.isCancelled else { return .blocked }
-        let result = await accessibility { previous in
+        let result = await accessibility(read: { previous in
             CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous,
                                       ignoringSelection: ignoringSelection)
-        }
+        }, browser: {
+            await TextCapture.windowOwner(at: point).flatMap {
+                ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0)?.bundleIdentifier) ? $0 : nil
+            }
+        })
         guard !Task.isCancelled else { return .blocked }
         guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
         var display = CGDirectDisplayID()

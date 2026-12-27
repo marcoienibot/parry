@@ -25,13 +25,7 @@ struct ReadingTarget: Equatable {
     /// Only resolve the window owner after AX denies a hit. A selection in
     /// the front app takes precedence over any window under the pointer.
     @MainActor static func at(_ point: CGPoint) -> Self? {
-        guard let height = NSScreen.screens.first?.frame.height else { return nil }
-        let location = NSPoint(x: point.x, y: height - point.y)
-        let number = NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0)
-        guard let id = CGWindowID(exactly: number), id != kCGNullWindowID,
-              let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
-              let pid = windows.first?[kCGWindowOwnerPID as String] as? pid_t else { return nil }
-        return target(NSRunningApplication(processIdentifier: pid))
+        target(TextCapture.windowOwner(at: point).flatMap(NSRunningApplication.init))
     }
 
     var warning: String { String(format: L("appAccess"), name) }
@@ -45,19 +39,10 @@ enum ReadingPermission: String {
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
     }
 
-    static func checkAccess(to bundleID: String?, prompt: Bool = false) -> Bool {
-        var options: [String: Any] = [:]
-        if #available(macOS 27.3, *), let bundleID {
-            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = bundleID
-        }
-        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
-        return AXIsProcessTrustedWithOptions(options as CFDictionary)
-    }
-
     func request(for target: ReadingTarget?) {
         switch self {
         case .access:
-            _ = Self.checkAccess(to: target?.bundleID, prompt: true)
+            _ = TextCapture.checkAccess(to: target?.bundleID, prompt: true)
         case .screen:
             _ = CGRequestScreenCaptureAccess()
         }
@@ -193,7 +178,7 @@ struct Dwell {
     private var generation = 0
 
     init(store: UserDefaults = .standard,
-         checkAccess: @escaping (String?) -> Bool = { ReadingPermission.checkAccess(to: $0) },
+         checkAccess: @escaping (String?) -> Bool = { TextCapture.checkAccess(to: $0) },
          speech: SpeechEngine? = nil) {
         self.store = store
         self.checkAccess = checkAccess

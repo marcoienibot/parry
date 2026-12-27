@@ -119,15 +119,6 @@ import Testing
         let element = try #require(all.suffix(3).first {
             $0.role == kAXStaticTextRole && $0.frame?.contains(point) == true
         })
-        // A browser can navigate or move behind another window while waiting
-        // for positions. Never continue the previous read in a different run.
-        let current = ChromeCapture(pid: getpid(), need: .positions("A 🦜 perches."))
-        #expect(try current.matches(element))
-        for stale in [ChromeCapture(pid: getpid(), need: .positions("Old text")), ChromeCapture(pid: -1, need: .document)] {
-            guard case .complete(.blocked) = try CaptureAccessibility.pointed(
-                at: point, hit: element, detail: .none, previous: stale
-            ) else { Issue.record("A changed target must suppress speech and OCR"); return }
-        }
         for detail in [CaptureDetail.words, .lines, .none] {
             guard case let .complete(.found(passage)) = try CaptureAccessibility.pointed(
                 at: point, hit: element, detail: detail
@@ -342,6 +333,124 @@ import Testing
     // Measuring every row must fit in the time for highlights, even in a long paragraph.
     #expect(views[3].requests < 1500)
     #expect(views[4].requests < 450) // 750 ms
+}
+
+/// This process stands in for Chrome. At a new position, Chrome first answers with
+/// any element whose frame contains it. It can also be too busy, or refuse.
+@Test @MainActor func chromeReadsOnlyThePageThatWasUnderThePointer() async throws {
+    final class Text: NSView {
+        var measured = true
+        override func accessibilityFrame(for range: NSRange) -> NSRect { measured ? accessibilityFrame() : .zero }
+    }
+    /// The system's answers about the focus
+    final class Focus: NSView {
+        var app: Any?, element: Any?
+        override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] { [.focusedUIElement, NSAccessibility.Attribute(rawValue: kAXFocusedApplicationAttribute)] }
+        override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+            attribute == .focusedUIElement ? element : app
+        }
+    }
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    func add(_ view: NSView, _ role: String, to parent: NSView?) {
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+        parent?.addSubview(view)
+    }
+    let focus = Focus(), editor = NSTextView(), scroll = NSView()
+    add(focus, kAXGroupRole, to: window.contentView)
+    add(editor, kAXTextAreaRole, to: window.contentView)
+    add(scroll, kAXScrollAreaRole, to: window.contentView)
+    editor.string = "Selection"
+    editor.selectAll(nil)
+    for name in ["birds", "boats"] {
+        let area = NSView(), guess = NSView(), early = Text(), text = Text()
+        add(area, "AXWebArea", to: scroll)
+        area.setAccessibilityURL(URL(string: "https://example.com/" + name))
+        add(guess, kAXImageRole, to: area)
+        for text in [early, text] {
+            add(text, kAXStaticTextRole, to: area)
+            text.setAccessibilityValue("The " + name)
+        }
+        early.measured = false
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    // Chrome's answer to each attempt. The last one repeats.
+    let cases: [(answers: [String], result: String, attempts: Int)] = [
+        (["birds guess", "birds"], "The birds", 2),
+        (["birds early", "busy", "birds"], "The birds", 3),
+        (["busy", "birds"], "The birds", 2),
+        (["scroll", "birds"], "The birds", 2),
+        (["birds guess", "scroll", "birds"], "The birds", 3),
+        (["refused", "birds"], "The birds", 2),
+        (["refused"], "denied", 7),
+        (["birds guess", "refused"], "denied", 8),
+        (["denied by another app"], "denied", 1),
+        (["denied, no focus"], "denied", 7),
+        (["denied, no focus", "denied, selected"], "Selection", 2),
+        (["no focus"], "blocked", 7),
+        (["no focus", "birds"], "The birds", 2),
+        (["birds guess", "no focus"], "blocked", 8),
+        (["another app", "birds"], "blocked", 2),
+        (["another app", "busy", "birds"], "blocked", 3),
+        (["birds guess", "boats"], "blocked", 2),
+        (["birds early", "busy", "no focus", "boats"], "blocked", 4),
+        (["birds guess", "scroll", "boats"], "blocked", 3),
+        (["birds guess", "refused", "boats"], "blocked", 3),
+        (["birds guess", "birds selected"], "Selection", 2),
+        (["birds guess", "boats selected"], "blocked", 2),
+        // The selection can only be read once the page under the pointer is still the same.
+        (["busy, selected"], "Selection", 1),
+        (["birds guess", "busy, selected", "boats"], "blocked", 3),
+        (["birds guess", "refused, selected", "boats"], "blocked", 3),
+        (["birds guess", "scroll, selected", "boats"], "blocked", 3),
+        (["birds guess", "scroll, selected"], "blocked", 8)
+    ]
+    let title = window.title
+    try await Task.detached {
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        func children(_ element: AXUIElement) throws -> [AXUIElement] {
+            try #require(element.value(kAXChildrenAttribute) as? [AXUIElement])
+        }
+        let views = try children(target), system = views[0], pages = try children(views[2])
+        let birds = try children(pages[0]), boats = try children(pages[1])
+        let elements = ["scroll": views[2], "scroll, selected": views[2], "birds": birds[2], "birds guess": birds[0], "birds early": birds[1],
+                        "birds selected": birds[2], "boats": boats[2], "boats selected": boats[2],
+                        "no focus": birds[2], "another app": AXUIElementCreateApplication(1)]
+        for (answers, expected, count) in cases {
+            var attempts = 0, answer = ""
+            let result = await CaptureWorker().accessibility(read: { previous in
+                answer = answers[min(attempts, answers.count - 1)]
+                attempts += 1
+                DispatchQueue.main.sync {
+                    focus.element = answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor : scroll
+                    focus.app = NSApp
+                }
+                return CaptureAccessibility.read(
+                    at: CGPoint(x: 300, y: 250), detail: .none, trusted: true, previous: previous, system: system,
+                    hitTest: { _, _, _, hit in
+                        hit.pointee = elements[answer]
+                        return hit.pointee != nil ? .success : answer.hasPrefix("busy") ? .cannotComplete : .apiDisabled
+                    }, front: getpid(), isBrowser: { $0 == getpid() })
+            }, browser: { answer.hasPrefix("refused") ? getpid() : nil }, request: { _ in .success }, wait: { _ in })
+            let text = switch result {
+            case .found(let passage): passage.text
+            case .pointAccessDenied: "denied"
+            case .blocked: "blocked"
+            case .unavailable: "unavailable"
+            }
+            #expect(text == expected && attempts == count, "\(answers): \(text) after \(attempts)")
+        }
+    }.value
 }
 
 @Test @MainActor func captureResolvesWordHitsBeforeJoiningLabels() async throws {
