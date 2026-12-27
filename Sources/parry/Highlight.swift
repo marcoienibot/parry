@@ -82,29 +82,52 @@ private final class OverlayPanel: NSPanel {
 
 /// A short message beside the pointer. Without it, a shortcut that finds nothing looks broken.
 @MainActor final class Notice {
-    private lazy var panel = OverlayPanel()
-    private var hiding: Task<Void, Never>?
+    private lazy var panel = {
+        let panel = OverlayPanel()
+        // Otherwise text recognition could read it aloud.
+        panel.sharingType = .none
+        return panel
+    }()
+    private var next: Task<Void, Never>?
     private(set) var text: String?
 
-    func show(_ message: String, at pointer: CGPoint = NSEvent.mouseLocation) {
+    /// If speech doesn't start soon, say that it's coming. Fade in so that a voice starting
+    /// right after doesn't make it flash. VoiceOver would talk over that voice.
+    func showLoading() {
+        next?.cancel()
+        next = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.7))
+            guard let self, !Task.isCancelled else { return }
+            self.panel.alphaValue = 0
+            self.place(L("reading"), symbol: "waveform", at: NSEvent.mouseLocation)
+            self.panel.animator().alphaValue = 1
+        }
+    }
+
+    private func place(_ message: String, symbol: String, at pointer: CGPoint) {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? .main else { return }
-        let view = NSHostingView(rootView: NoticeLabel(text: message))
+        let view = NSHostingView(rootView: NoticeLabel(text: message, symbol: symbol))
         panel.contentView = view
         panel.setFrame(Self.frame(view.fittingSize, at: pointer, in: screen.visibleFrame), display: true)
         panel.orderFrontRegardless()
         text = message
+    }
+
+    func show(_ message: String, at pointer: CGPoint = NSEvent.mouseLocation) {
+        panel.alphaValue = 1
+        place(message, symbol: "speaker.slash.fill", at: pointer)
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue
         ])
-        hiding?.cancel()
-        hiding = Task { [weak self] in
+        next?.cancel()
+        next = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(2, Double(message.count) / 15)))
             if !Task.isCancelled { self?.hide() }
         }
     }
 
     func hide() {
-        hiding?.cancel()
+        next?.cancel()
         if text != nil { panel.orderOut(nil) }
         text = nil
     }
@@ -118,9 +141,9 @@ private final class OverlayPanel: NSPanel {
 }
 
 private struct NoticeLabel: View {
-    let text: String
+    let text, symbol: String
     var body: some View {
-        Label(text, systemImage: "speaker.slash.fill")
+        Label(text, systemImage: symbol)
             .font(.callout.weight(.medium))
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(Color(nsColor: .windowBackgroundColor), in: .capsule)

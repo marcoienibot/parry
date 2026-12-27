@@ -505,7 +505,7 @@ struct Dwell {
         guard let pendingRead else { return }
         pendingRead.cancel()
         self.pendingRead = nil
-        if playing == nil { active = nil; onStatusChange?() }
+        if playing == nil { active = nil; notice.hide(); onStatusChange?() }
     }
 
     func sampleMoved(to point: CGPoint) {
@@ -585,11 +585,13 @@ struct Dwell {
                 fetch: @escaping () async -> CaptureResult) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         pendingRead?.cancel()
-        // Otherwise text recognition could read it aloud.
         notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
         // Hovering looks for text too often to load the model each time.
-        if trigger == .shortcut { speech.prepare(provider: preferences.provider, quality: preferences.quality) }
+        if trigger == .shortcut {
+            speech.prepare(provider: preferences.provider, quality: preferences.quality)
+            notice.showLoading()
+        }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
             let result = await fetch()
@@ -601,6 +603,7 @@ struct Dwell {
                 return
             }
             if self.playing == nil { self.active = nil }
+            self.notice.hide()
             // Confirm the window owner is actually denied before naming it.
             if sameApp, case .pointAccessDenied = result, !self.canRead(pointedApp(), trigger: trigger) { return }
             if trigger == .shortcut {
@@ -646,7 +649,8 @@ struct Dwell {
         pendingHover?.cancel()
         // The sample has its own marker.
         marked = source == .sample ? nil : (passage, PositionFinder(passage), nil)
-        notice.hide()
+        // After the shortcut, it can stay until the voice starts.
+        if trigger != .shortcut { notice.hide() }
         active = trigger
         playing = source
         self.previewVoice = previewVoice
@@ -659,6 +663,7 @@ struct Dwell {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.
             guard let self, self.generation == current, previewVoice == nil else { return }
+            self.notice.hide()
             if source == .sample {
                 self.previewRange = previewRangeInSample(range, selection: previewSelection)
             } else { self.marked?.range = range }
@@ -666,6 +671,7 @@ struct Dwell {
             guard let self, self.generation == current else { return }
             self.playing = nil
             self.marked = nil
+            self.notice.hide()
             self.previewRange = nil
             self.previewVoice = nil
             switch result {
