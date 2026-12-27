@@ -6,6 +6,7 @@ import Foundation
 /// document. Never search an entire window or read values from form controls.
 enum CapturePage {
     private static let nodeLimit = 16_384
+    private static let reach = 12
     private static let documents: Set<String> = ["AXWebArea", "AXDocument", "AXPDFDocument"]
     private static let containers: Set<String> = [
         kAXGroupRole, "AXLink", "AXHeading", "AXParagraph", "AXSection", "AXArticle",
@@ -41,6 +42,10 @@ enum CapturePage {
                 guard linked || previous.linked, let old, let next,
                       max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
             }
+            return Flow.space(between: last, and: first)
+        }
+
+        static func space(between last: Character?, and first: Character?) -> String {
             if last?.isWhitespace == true || first?.isWhitespace == true { return "" }
             if let first, ".,!?:;…)]}’”»›-‐‑。，！？：；、）］｝」』】》〉،؛؟।".contains(first) { return "" }
             return " "
@@ -75,6 +80,7 @@ enum CapturePage {
             return previous
         }
         var lastFrame = hit.frame
+        var levels = [Level]()
 
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
             // Descending uses the worker's stack. The iterative ancestry walk can go deeper.
@@ -109,18 +115,30 @@ enum CapturePage {
             let header = role == kAXTableRole ? try? parent.element(kAXHeaderAttribute) : nil
             let count = 256
             var found = current == nil
+            var skipped = [AXUIElement]() // The last ones of the previous batch
             for offset in stride(from: 0, to: 65_536, by: count) {
                 var raw: CFArray?
                 guard canContinue,
                       AXUIElementCopyAttributeValues(parent, kAXChildrenAttribute as CFString,
                                                      offset, count, &raw) == .success,
                       let batch = raw as? [AXUIElement] else { break }
-                for child in batch {
+                if found, current != nil, let level = levels.indices.last {
+                    levels[level].after += batch.prefix(reach - levels[level].after.count)
+                }
+                for (i, child) in batch.enumerated() {
                     guard canContinue else { return false }
-                    if !found { found = child == current; continue }
+                    if !found {
+                        found = child == current
+                        if found {
+                            levels.append(Level(parent: parent, role: role, before: (skipped + batch[..<i]).suffix(reach),
+                                                after: Array(batch[(i + 1)...].prefix(reach))))
+                        }
+                        continue
+                    }
                     if child != header { visit(child, depth: depth, flow: flow) }
                 }
                 if batch.count < count { break }
+                skipped = batch.suffix(reach)
             }
             return found
         }
@@ -134,7 +152,7 @@ enum CapturePage {
         let page = root.element
         var lines = Array(first.lines.prefix(1)) // The hit confirms this row even when the host clips it.
         guard detail != .none, !Task.isCancelled, var viewport = page.frame else {
-            return Passage(text: text, lines: lines)
+            return wholeLine(of: Passage(text: text, lines: lines), first: first, hit: hit, levels: levels, detail: detail)
         }
         // A web area can extend far beyond the browser's visible content.
         for ancestor in path.drop(while: { $0 != page }).dropFirst() {
@@ -153,13 +171,137 @@ enum CapturePage {
             }, bounds: { element.bounds(for: visible($0, in: run as NSString)) })
             func shifted(_ box: TextBox) -> TextBox? {
                 guard viewport.contains(box.rect) else { return nil }
-                return TextBox(range: NSRange(location: offset + box.range.location, length: box.range.length),
-                               rect: box.rect)
+                return Self.shifted(box, by: offset)
             }
             lines += layout.lines.compactMap(shifted).prefix(128 - lines.count)
             words += layout.words.compactMap(shifted).prefix(512 - words.count)
         }
-        return Passage(text: text, words: words, lines: lines)
+        return wholeLine(of: Passage(text: text, words: words, lines: lines), first: first, hit: hit, levels: levels,
+                         detail: detail, viewport: viewport)
+    }
+
+    /// The elements next to the pointed one, or next to one of its ancestors.
+    private struct Level {
+        let parent: AXUIElement
+        let role: String
+        let before: [AXUIElement]
+        var after: [AXUIElement]
+    }
+
+    /// Links and inline styles belong to the text around them. Any other group
+    /// may be a paragraph, a column or a control.
+    private static func inline(_ element: AXUIElement, role: String) -> Bool {
+        role == "AXLink" || role == kAXGroupRole && [
+            "AXTimeGroup", "AXStrongStyleGroup", "AXEmphasisStyleGroup", "AXCodeStyleGroup", "AXInsertStyleGroup",
+            "AXDeleteStyleGroup", "AXSubscriptStyleGroup", "AXSuperscriptStyleGroup"
+        ].contains(element.value(kAXSubroleAttribute) as? String)
+    }
+
+    /// A link or a style splits its line into several elements. Walk over the
+    /// pieces that touch the pointed one, back to the start of the line and on
+    /// to its end. Hovering anywhere on it must not start another reading.
+    private static func wholeLine(of passage: Passage, first: Passage, hit: AXUIElement, levels: [Level],
+                                  detail: CaptureDetail, viewport: CGRect = .infinite) -> Passage {
+        let deadline = ContinuousClock.now + .milliseconds(100)
+        var canContinue: Bool { !Task.isCancelled && .now < deadline }
+        guard canContinue, let pointed = passage.lines.first,
+              let value = hit.value(kAXValueAttribute) as? NSString else { return passage }
+        let start = value.length - first.text.utf16.count
+        // Comparing whole texts takes too long in a huge paragraph.
+        guard start >= 0, first.text.hasPrefix(value.substring(with: NSRange(location: start, length: pointed.range.length)))
+        else { return passage }
+        // The outermost link or style around the hit
+        let depth = levels.prefix { canContinue && inline($0.parent, role: $0.role) }.count
+        let group = depth > 0 ? levels[depth - 1].parent : nil
+        var frame = pointed.rect, top = frame.minY
+        var prefix = ""
+        var words = [TextBox]()
+
+        func prepend(_ text: String) {
+            prefix = text + prefix
+            words = words.map { shifted($0, by: text.utf16.count) }
+        }
+        func gap(_ a: CGRect, _ b: CGRect) -> CGFloat { max(a.minX, b.minX) - min(a.maxX, b.maxX) }
+
+        for forward in [false, true] {
+            // The row can also start or end inside the hit.
+            let end = start + pointed.range.length
+            let rest = forward ? NSRange(location: end, length: value.length - end) : NSRange(location: 0, length: start)
+            guard value.rangeOfCharacter(from: .whitespacesAndNewlines.inverted, range: rest).length == 0 else { continue }
+            if !forward { prefix = value.substring(with: rest) } // Pointed capture trims it.
+            var pending = levels.prefix(depth + 1).enumerated().reversed().flatMap { i, level in
+                (forward ? level.after.reversed() : level.before).map { ($0, i < depth ? group : nil) }
+            }
+            var inner = group
+            var edge = forward ? (value as String).last : (value as String).first
+            for _ in 0..<reach {
+                guard canContinue, let (element, outer) = pending.popLast(),
+                      let attributes = try? element.pageAttributes(), canContinue else { break }
+                if inline(element, role: attributes.role) {
+                    guard canContinue, let children = element.value(kAXChildrenAttribute) as? [AXUIElement] else { break }
+                    pending += (forward ? children.reversed() : children).map { ($0, outer ?? element) }
+                    continue
+                }
+                guard attributes.role == kAXStaticTextRole, let run = element.value(kAXValueAttribute) as? NSString else { break }
+                if (run as String).allSatisfy(\.isWhitespace) {
+                    if !forward { prepend(run as String) }
+                    edge = " "
+                    continue
+                }
+                func bounds(_ range: NSRange) -> CGRect? { canContinue ? element.bounds(for: range) : nil }
+                // Text beside a much larger number is in the lower part of the frame.
+                guard let row = line(at: frame.midY, text: run, bounds: bounds)
+                        ?? line(at: frame.minY + frame.height * 0.7, text: run, bounds: bounds),
+                      forward ? row.location == 0 : NSMaxRange(row) == run.length else { break }
+                let piece = run.substring(with: row), near = forward ? piece.first : piece.last
+                let content = run.range(of: piece.trimmingCharacters(in: .whitespacesAndNewlines), options: .literal, range: row)
+                guard content.length > 0, let rect = bounds(content),
+                      (-2...pointed.rect.height * 0.9).contains(gap(rect, frame)) else { break }
+                // Without a space, only the padding of a link or a style can part
+                // two pieces of a sentence. Adjacent links are separate items.
+                if edge?.isWhitespace != true, near?.isWhitespace != true, outer != inner || gap(rect, frame) > 0 {
+                    guard canContinue, outer == nil || inner == nil, let box = (outer ?? inner)?.frame,
+                          gap(box, outer == nil ? rect : frame) <= 0 else { break }
+                }
+                if !forward {
+                    prepend(piece + (gap(rect, frame) > 2 ? Flow.space(between: near, and: edge) : ""))
+                    if detail == .words {
+                        words = CaptureLayout.selection(text: piece, range: row, visible: nil, deadline: deadline,
+                                                        lineAt: { _ in nil }, bounds: bounds).words + words
+                    }
+                }
+                // A drop cap or a large number can also span the next rows. Next
+                // to a subscript or a superscript, normal text isn't large.
+                let large = rect.height > frame.height * 1.5 && !levels.prefix(depth).contains {
+                    canContinue && ["AXSubscriptStyleGroup", "AXSuperscriptStyleGroup"]
+                        .contains($0.parent.value(kAXSubroleAttribute) as? String)
+                }
+                let band = large ? frame : rect
+                if rect.midY < frame.midY { top = min(top, rect.minY) } // A drop cap mostly reaches down.
+                frame = frame.union(CGRect(x: rect.minX, y: band.minY, width: rect.width, height: band.height))
+                inner = outer
+                edge = forward ? piece.last : piece.first
+                if row.length < run.length { break }
+            }
+        }
+        guard frame != pointed.rect else { return passage }
+        let head = prefix.drop(while: \.isWhitespace), offset = head.utf16.count, blank = prefix.utf16.count - offset
+        var lines = passage.lines.dropFirst()
+        var length = offset + NSMaxRange(pointed.range)
+        while let next = lines.first, frame.minX...frame.maxX ~= next.rect.midX, TextBox.gapOnSameLine(frame, next.rect) != nil {
+            length = offset + NSMaxRange(next.range)
+            lines.removeFirst()
+        }
+        frame = frame.union(CGRect(x: frame.minX, y: top, width: 0, height: 0))
+        let line = TextBox(range: NSRange(location: 0, length: length), rect: pointed.rect.union(frame.intersection(viewport)))
+        words = words.filter { viewport.contains($0.rect) }.map { shifted($0, by: -blank) }
+            + passage.words.map { shifted($0, by: offset) }
+        return Passage(text: head + passage.text, words: Array(words.prefix(512)),
+                       lines: [line] + lines.map { shifted($0, by: offset) })
+    }
+
+    private static func shifted(_ box: TextBox, by offset: Int) -> TextBox {
+        TextBox(range: NSRange(location: box.range.location + offset, length: box.range.length), rect: box.rect)
     }
 
     /// Web static text often supports AXBoundsForRange but not AXRangeForLine.
