@@ -59,20 +59,25 @@ struct VoiceGroup: Identifiable {
     }
 
     // Keep provider order for defaults and upgrade suggestions. Only sort the visible rows.
-    func sections(matching query: String, localize: (String) -> String = L) -> [Section] {
+    func sections(matching query: String, defaultVoice: String? = nil, localize: (String) -> String = L) -> [Section] {
+        // "Re" can match Reed or Fred, but shouldn't include every Premium voice.
+        func matchesLabel(_ word: Substring, _ title: String) -> Bool {
+            let term = word.trimmingCharacters(in: .punctuationCharacters)
+            return title.split { $0.isWhitespace || $0.isPunctuation }.contains {
+                $0.localizedStandardRange(of: term)?.lowerBound == $0.startIndex
+            }
+        }
         let words = Self.searchTerms(query)
         let tiers = Dictionary(grouping: voices, by: \.sectionKey)
         return [nil, "premium", "enhanced", "basic", "novelty"].compactMap { key in
             guard let options = tiers[key] else { return nil }
-            // "Re" can match Reed or Fred, but shouldn't include every Premium voice.
             let title = key.map(localize) ?? ""
-            let tierWords = title.split { $0.isWhitespace || $0.isPunctuation }
-            let nameWords = words.filter { word in
-                let term = word.trimmingCharacters(in: .punctuationCharacters)
-                return !tierWords.contains { $0.localizedStandardRange(of: term)?.lowerBound == $0.startIndex }
-            }
+            let nameWords = words.filter { !matchesLabel($0, title) }
             let matches = options.filter { voice in
-                nameWords.allSatisfy { rowName(for: voice).localizedStandardContains($0) }
+                nameWords.allSatisfy { word in
+                    rowName(for: voice).localizedStandardContains(word) ||
+                        (voice.id == defaultVoice && matchesLabel(word, localize("defaultVoice")))
+                }
             }
             guard !matches.isEmpty else { return nil }
             return Section(id: key, voices: matches.sorted {
@@ -216,9 +221,11 @@ private struct VoicePopover: View {
     @FocusState private var searching: Bool
     @FocusState private var browsing: Bool
 
+    private var defaultVoice: String? { reader.preferences.provider == .kokoro ? reader.voices.first?.id : nil }
+
     var body: some View {
         let group = groups.first { $0.id == language } ?? current
-        let sections = group.sections(matching: query)
+        let sections = group.sections(matching: query, defaultVoice: defaultVoice)
         let options = sections.flatMap(\.voices)
         // Another language replaces the rows while the list has focus. Start over at the current or first voice.
         let chosen = reader.availableVoice(highlightedID)
@@ -285,7 +292,7 @@ private struct VoicePopover: View {
     private func row(_ voice: SpeechVoice, group: VoiceGroup) -> some View {
         let selected = voice.id == reader.voice
         let playing = voice.id == reader.previewVoice
-        let isDefault = reader.preferences.provider == .kokoro && voice.id == reader.voices.first?.id
+        let isDefault = voice.id == defaultVoice
         let name = group.name(for: voice) + (isDefault ? " · " + L("defaultVoice") : "")
         return HStack {
             Button { select(voice) } label: {

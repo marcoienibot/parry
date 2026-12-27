@@ -110,7 +110,7 @@ To undo your changes, choose **General → Restore Defaults** and confirm. This 
 
 **Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry.
 
-Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside Heart. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
+Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside Heart. Search for `Default` in US English to find it. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
 
 Click the play button next to a voice to hear a sample at your reading speed without changing your selection. Click the name to use that voice, or press Return when your search has one result. From the keyboard, press Down to move into the list, Space to hear the highlighted voice and Return to use it. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×. You can move it during a reading. Closing Settings doesn’t stop a reading in another app.
 

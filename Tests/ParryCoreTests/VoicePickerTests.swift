@@ -25,6 +25,21 @@ import Testing
     #expect(rows.first?.voices.prefix(4).map(\.name) == ["Adam", "Alloy", "Aoede", "Bella"])
     #expect(us.sections(matching: " HEart ").first?.voices == [us.voices[0]])
     let italian = try #require(groups.first { $0.id == "it" })
+    for language in ["en", "fr", "ar"] {
+        let translations = try translationTable(language)
+        let label = try #require(translations["defaultVoice"])
+        for query in [label, "Heart · " + label] {
+            let results = us.sections(matching: query, defaultVoice: us.voices[0].id) { translations[$0] ?? $0 }
+            #expect(VoiceGroup.submittedVoice(for: query, in: results) == voices.first)
+        }
+        #expect(italian.sections(matching: label, defaultVoice: us.voices[0].id) { translations[$0] ?? $0 }.isEmpty)
+    }
+    for (query, expected) in [("f", "Fenrir"), ("u", "Puck"), ("def", "Heart")] {
+        let results = us.sections(matching: query, defaultVoice: us.voices[0].id) { _ in "Default" }
+        #expect(VoiceGroup.submittedVoice(for: query, in: results)?.name == expected)
+    }
+    let ambiguous = us.sections(matching: "de", defaultVoice: us.voices[0].id) { _ in "Default" }
+    #expect(VoiceGroup.submittedVoice(for: "de", in: ambiguous) == nil)
     #expect(italian.voices.map(\.name) == ["Sara", "Nicola"])
     #expect(italian.sections(matching: "").first?.voices.map(\.name) == ["Nicola", "Sara"])
 }
