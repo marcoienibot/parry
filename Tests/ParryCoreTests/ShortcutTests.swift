@@ -37,6 +37,48 @@ import Testing
     #expect(Preferences.load(from: store) == Preferences())
 }
 
+@Test @MainActor func recordingRespectsMenuKeysWithoutRejectingSavedShortcuts() throws {
+    let previous = NSApplication.shared.mainMenu
+    defer { NSApp.mainMenu = previous }
+    let menu = NSMenu(), edit = NSMenu()
+    menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+    edit.addItem(withTitle: "Find", action: nil, keyEquivalent: "f").isHidden = true
+    edit.addItem(withTitle: "Redo", action: nil, keyEquivalent: "Z")
+    NSApp.mainMenu = menu
+
+    let store = TestDefaults()
+    let reader = Reader(store: store)
+    func record(_ code: Int, _ key: String, _ plain: String, _ flags: NSEvent.ModifierFlags = .command) throws {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+            timestamp: 0, windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: plain,
+            isARepeat: false, keyCode: UInt16(code)))
+        reader.beginRecording()
+        NSApp.sendEvent(event)
+    }
+    // US, Russian and Dvorak-QWERTY ⌘ all send f with Command held.
+    for (code, key, plain, flags) in [
+        (kVK_ANSI_F, "f", "f", NSEvent.ModifierFlags.command),
+        (kVK_ANSI_F, "f", "а", .command), (kVK_ANSI_F, "f", "u", .command),
+        // Russian – PC ignores Command while Caps Lock is on.
+        (kVK_ANSI_F, "А", "а", [.command, .capsLock]),
+        (kVK_ANSI_Z, "Z", "Z", [.command, .shift]), (kVK_ANSI_Z, "z", "Z", [.command, .shift, .capsLock])
+    ] {
+        try record(code, key, plain, flags)
+        #expect(reader.shortcutError == L("taken"))
+        #expect(reader.registeredShortcut == .standard)
+        #expect(Preferences.load(from: store).shortcut == .standard)
+    }
+    // Dvorak-QWERTY ⌘ types f on the physical Y key until Command is held.
+    try record(kVK_ANSI_Y, "y", "f")
+    #expect(reader.shortcutError == nil)
+    #expect(reader.registeredShortcut?.code == UInt32(kVK_ANSI_Y))
+    reader.preferences.shortcut = Shortcut(code: UInt32(kVK_ANSI_F), modifiers: UInt32(cmdKey))
+    let saved = Reader(store: store)
+    saved.beginRecording()
+    saved.finishRecording()
+    #expect(saved.registeredShortcut == reader.preferences.shortcut)
+}
+
 /// Test directly against the test process's Carbon application target. No
 /// keyboard input is posted to other applications on the test machine.
 @Test @MainActor func hotKeyHandlesOnlyItsOwnApplicationEvent() throws {
