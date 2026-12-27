@@ -6,6 +6,8 @@
 "noResults" = "无结果";
 "readNow" = "立即朗读";
 "stop" = "停止朗读";
+"pause" = "暂停";
+"resume" = "继续";
 "settings" = "设置…";
 "quit" = "退出 parry";
 "hover" = "悬停时朗读";

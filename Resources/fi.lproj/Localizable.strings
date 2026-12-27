@@ -6,6 +6,8 @@
 "noResults" = "Ei tuloksia";
 "readNow" = "Lue nyt";
 "stop" = "Lopeta lukeminen";
+"pause" = "Keskeytä";
+"resume" = "Jatka";
 "settings" = "Asetukset…";
 "quit" = "Lopeta parry";
 "hover" = "Lue osoitettaessa";

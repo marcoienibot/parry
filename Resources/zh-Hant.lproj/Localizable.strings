@@ -6,6 +6,8 @@
 "noResults" = "沒有結果";
 "readNow" = "立即朗讀";
 "stop" = "停止朗讀";
+"pause" = "暫停";
+"resume" = "繼續";
 "settings" = "設定…";
 "quit" = "結束 parry";
 "hover" = "游標停留時朗讀";

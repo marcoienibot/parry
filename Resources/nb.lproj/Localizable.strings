@@ -6,6 +6,8 @@
 "noResults" = "Ingen treff";
 "readNow" = "Les opp nå";
 "stop" = "Stopp opplesing";
+"pause" = "Sett på pause";
+"resume" = "Fortsett";
 "settings" = "Innstillinger…";
 "quit" = "Avslutt parry";
 "hover" = "Les opp ved peking";

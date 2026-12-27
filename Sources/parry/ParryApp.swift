@@ -65,6 +65,8 @@ struct MenuStatus {
         updateStatus()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedApp),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedSpace),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         if !reader.hasAnyAccess || reader.shortcutError != nil || !UserDefaults.standard.bool(forKey: "introduced") {
             openSettings(reader.hasAnyAccess ? .general : .permissions)
             UserDefaults.standard.set(true, forKey: "introduced")
@@ -75,8 +77,13 @@ struct MenuStatus {
         reader.changedApp()
     }
 
+    /// While paused, nothing else notices.
+    @objc private func changedSpace() {
+        if reader.isPaused { reader.changedApp() }
+    }
+
     @discardableResult private func updateStatus() -> MenuStatus {
-        let status = MenuStatus(reading: reader.active != nil, recording: reader.recording,
+        let status = MenuStatus(reading: reader.active != nil && !reader.isPaused, recording: reader.recording,
                                 accessWarning: reader.accessWarning, shortcut: reader.registeredShortcut?.description,
                                 feedback: reader.feedback)
         if status.reading != shownStatus?.reading {
@@ -107,9 +114,10 @@ struct MenuStatus {
             else { nil }
         _ = add(status.title, action)
         menu.addItem(.separator())
-        if !status.reading {
+        if reader.active == nil {
             _ = add(status.readNow, #selector(toggle))
         } else {
+            if reader.canPause { _ = add(L(reader.isPaused ? "resume" : "pause"), #selector(togglePause)) }
             _ = add(L("stop"), #selector(stopReading))
         }
         add(L("hover"), #selector(toggleHover)).state = reader.preferences.hover ? .on : .off
@@ -122,6 +130,7 @@ struct MenuStatus {
         // Opening the menu moves the pointer off the text to read.
         DispatchQueue.main.async { self.reader.toggle(at: nil) }
     }
+    @objc private func togglePause() { reader.togglePause() }
     @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }
     @objc private func showShortcutSettings() { openSettings(.general, userInitiated: true) }

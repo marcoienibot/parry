@@ -6,6 +6,8 @@
 "noResults" = "Sonuç yok";
 "readNow" = "Şimdi oku";
 "stop" = "Okumayı durdur";
+"pause" = "Duraklat";
+"resume" = "Sürdür";
 "settings" = "Ayarlar…";
 "quit" = "parry’den çık";
 "hover" = "İşaretçiyi üzerinde tutunca oku";

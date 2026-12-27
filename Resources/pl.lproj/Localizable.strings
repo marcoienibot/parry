@@ -6,6 +6,8 @@
 "noResults" = "Brak wyników";
 "readNow" = "Czytaj teraz";
 "stop" = "Zatrzymaj czytanie";
+"pause" = "Wstrzymaj";
+"resume" = "Wznów";
 "settings" = "Ustawienia…";
 "quit" = "Zakończ parry";
 "hover" = "Czytaj po wskazaniu";

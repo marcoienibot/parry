@@ -6,6 +6,8 @@
 "noResults" = "Walang resulta";
 "readNow" = "Basahin ngayon";
 "stop" = "Ihinto ang pagbabasa";
+"pause" = "I-pause";
+"resume" = "Ituloy";
 "settings" = "Mga setting…";
 "quit" = "Isara ang parry";
 "hover" = "Basahin kapag itinapat ang pointer";

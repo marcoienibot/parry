@@ -526,16 +526,21 @@ import Testing
     let (waiting, silent) = try reader("cat > /dev/null")
     defer { silent.remove() }
     // It appears while looking for text or loading the voice, but not at once.
-    for found in [true, false] {
+    for end in ["stop", "pause", "scroll"] {
         waiting.lookup(for: .shortcut) {
-            if !found { try? await Task.sleep(for: .seconds(5)) }
+            if end == "scroll" { try? await Task.sleep(for: .seconds(5)) }
             return .found(words)
         }
         try await Task.sleep(for: .milliseconds(400))
         #expect(waiting.active == .shortcut && waiting.notice.text == nil)
         #expect(try await eventually { waiting.notice.text == L("reading") })
-        if found { waiting.stop() } else { waiting.pointerInteraction(.scrollWheel) }
-        #expect(waiting.notice.text == nil)
+        switch end {
+        case "stop": waiting.stop()
+        case "pause": waiting.togglePause()
+        default: waiting.pointerInteraction(.scrollWheel)
+        }
+        #expect(waiting.notice.text == nil && waiting.isPaused == (end == "pause"))
+        waiting.stop()
     }
     waiting.lookup(for: .hover) { .found(words) }
     try await Task.sleep(for: .milliseconds(900))

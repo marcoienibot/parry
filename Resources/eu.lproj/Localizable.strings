@@ -6,6 +6,8 @@
 "noResults" = "Ez dago emaitzarik";
 "readNow" = "Irakurri orain";
 "stop" = "Gelditu irakurketa";
+"pause" = "Pausatu";
+"resume" = "Jarraitu";
 "settings" = "Ezarpenak…";
 "quit" = "Irten parry aplikaziotik";
 "hover" = "Irakurri erakuslea gainean jartzean";

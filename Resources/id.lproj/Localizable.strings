@@ -6,6 +6,8 @@
 "noResults" = "Tidak ada hasil";
 "readNow" = "Bacakan sekarang";
 "stop" = "Berhenti membaca";
+"pause" = "Jeda";
+"resume" = "Lanjutkan";
 "settings" = "Pengaturan…";
 "quit" = "Keluar dari parry";
 "hover" = "Bacakan saat ditunjuk";

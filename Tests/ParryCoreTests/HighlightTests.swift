@@ -922,4 +922,44 @@ private static func phrase(seconds: Int) -> Data {
     #expect(reading.reader.active == .shortcut)
 }
 
+@Test(.enabled(if: hasAudioOutput)) @MainActor func aPausedHighlightOnlyLooksForItsWordAfterAnInteraction() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
+    defer { window.close() }
+    let reading = try Reading(try await view.passage(), of: NSTextView(), seconds: 9), reader = reading.reader
+    defer { reading.end() }
+    try #require(try await eventually { reader.marked?.range != nil })
+    reader.togglePause()
+    var frame: CGRect?
+    #expect(try await eventually { frame = Self.markerFrame(); return frame != nil })
+    let marker = try #require(frame), word = reader.marked?.range
+    func settles(at frame: CGRect?) async throws {
+        // Two seconds pass before it looks again for a word that it didn't find.
+        for _ in 0..<8 {
+            let count = view.requests.count
+            try await Task.sleep(for: .seconds(frame == nil ? 2.5 : 0.8))
+            if view.requests.count == count, Self.markerFrame() == frame { return }
+        }
+        Issue.record("It still looks for the word, or \(String(describing: Self.markerFrame())) isn't \(String(describing: frame)).")
+    }
+    func scroll(to distance: CGFloat) {
+        view.scrolled = distance
+        reader.pointerInteraction(.scrollWheel)
+        #expect(Self.markerFrame() == nil)
+    }
+    try await settles(at: marker)
+    // It doesn't give up after one failed look.
+    scroll(to: 1000)
+    try await Task.sleep(for: .seconds(3))
+    view.scrolled = 0
+    try await settles(at: marker)
+    scroll(to: 1000)
+    try await settles(at: nil)
+    #expect(reader.isPaused && reader.marked?.range == word)
+    // Nothing tells that the text moved, so it looks for the word when the reading goes on.
+    view.scrolled = 20
+    reader.togglePause()
+    #expect(try await eventually { Self.markerFrame() == marker.offsetBy(dx: 0, dy: 20) })
+    #expect(try await eventually { reader.marked?.range != word && Self.markerFrame().map { $0.minX > marker.minX } == true })
+}
+
 }

@@ -6,6 +6,8 @@
 "noResults" = "Cap resultat";
 "readNow" = "Llegeix ara";
 "stop" = "Atura la lectura";
+"pause" = "Posa en pausa";
+"resume" = "Reprèn";
 "settings" = "Configuració…";
 "quit" = "Surt de parry";
 "hover" = "Llegeix en passar-hi el punter";

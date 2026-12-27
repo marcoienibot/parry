@@ -214,6 +214,58 @@ import Testing
     #expect(try await hover.reads(at: 21))
 }
 
+@Test @MainActor func aPausedHoverReadingWaitsForTheUser() async throws {
+    let hover = try HoveredSample(), reader = hover.reader
+    defer { hover.close() }
+    reader.togglePause()
+    #expect(!reader.isPaused)
+    #expect(try await hover.reads(at: 0))
+    reader.togglePause()
+    #expect(reader.canPause && reader.isPaused)
+    // Neither a click, another app nor hover ends it, also after it goes on.
+    for isPaused in [true, false] {
+        reader.pointerInteraction(.leftMouseDown)
+        reader.changedApp()
+        #expect(try await !hover.staysQuiet(at: isPaused ? 40 : 80))
+        #expect(reader.canPause && reader.isPaused == isPaused && reader.active == .shortcut)
+        reader.togglePause()
+    }
+    // The shortcut and another voice replace it.
+    reader.toggle(at: hover.point, local: true)
+    #expect(reader.canPause && !reader.isPaused)
+    reader.togglePause()
+    var wasPaused = [Bool]()
+    reader.onStatusChange = { if reader.canPause { wasPaused.append(reader.isPaused) } }
+    reader.refreshVoices()
+    reader.preview(try #require(reader.voices.last))
+    #expect(reader.active == .preview && !wasPaused.contains(true))
+    reader.togglePause()
+    reader.stop()
+    #expect(!reader.canPause && !reader.isPaused)
+}
+
+@Test(.enabled(if: hasAudioOutput)) @MainActor func onlyAnotherWindowHidesTheHighlightInAnotherApp() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper.silent(seconds: 3)
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer {
+        reader.stop()
+        helper.remove()
+    }
+    // Off the screen
+    let word = TextBox(range: NSRange(location: 0, length: 6), rect: CGRect(x: -9000, y: -9000, width: 60, height: 20))
+    var isMarked: Bool { NSApp.windows.contains { $0.isVisible && $0.frame.contains(CGPoint(x: -8970, y: $0.frame.midY)) } }
+    reader.lookup(for: .shortcut) { .found(Passage(text: "Parrot", words: [word])) }
+    #expect(!reader.canPause)
+    try #require(try await eventually { isMarked })
+    // Opening the menu is a click in parry.
+    reader.pointerInteraction(.leftMouseDown, local: true)
+    reader.togglePause()
+    #expect(isMarked)
+    reader.pointerInteraction(.leftMouseDown)
+    #expect(!isMarked && reader.isPaused)
+}
+
 @Test @MainActor func hoverReadsWordsSelectedInTheLineAClickStopped() async throws {
     let hover = try HoveredSample("One parrot, two parrots."), reader = hover.reader, sample = hover.sample
     defer { hover.close() }

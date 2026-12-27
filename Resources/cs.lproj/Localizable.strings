@@ -6,6 +6,8 @@
 "noResults" = "Žádné výsledky";
 "readNow" = "Přečíst nyní";
 "stop" = "Zastavit čtení";
+"pause" = "Pozastavit";
+"resume" = "Pokračovat";
 "settings" = "Nastavení…";
 "quit" = "Ukončit parry";
 "hover" = "Číst při najetí ukazatelem";

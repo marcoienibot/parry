@@ -6,6 +6,8 @@
 "noResults" = "Ni rezultatov";
 "readNow" = "Preberi zdaj";
 "stop" = "Ustavi branje";
+"pause" = "Začasno ustavi";
+"resume" = "Nadaljuj";
 "settings" = "Nastavitve…";
 "quit" = "Zapri parry";
 "hover" = "Beri ob mirovanju kazalca";

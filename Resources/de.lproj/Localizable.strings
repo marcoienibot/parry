@@ -6,6 +6,8 @@
 "noResults" = "Keine Ergebnisse";
 "readNow" = "Jetzt vorlesen";
 "stop" = "Vorlesen stoppen";
+"pause" = "Pausieren";
+"resume" = "Fortsetzen";
 "settings" = "Einstellungen…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";

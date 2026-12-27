@@ -6,6 +6,8 @@
 "noResults" = "No results";
 "readNow" = "Read now";
 "stop" = "Stop reading";
+"pause" = "Pause";
+"resume" = "Resume";
 "settings" = "Settings…";
 "quit" = "Quit parry";
 "hover" = "Read on hover";
