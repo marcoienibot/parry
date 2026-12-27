@@ -4,6 +4,9 @@ import Testing
 @testable import ParryCore
 @testable import parry
 
+// Some tests have a time limit and others block the main thread, so run one at a time.
+@Suite(.serialized) struct CapturePageTests {
+
 /// Use the test process's own Accessibility tree. No cross-app permission,
 /// screen capture or global mouse movement is needed.
 @Test @MainActor func captureFollowsNestedParagraphsOnlyWithinThePointedPage() async throws {
@@ -199,4 +202,224 @@ import Testing
     #expect(try CaptureAccessibility.markerSelection(selected) { "words" } == "words")
     #expect(throws: (any Error).self) { try CaptureAccessibility.markerSelection(selected) { nil } }
     #expect(throws: (any Error).self) { try CaptureAccessibility.markerSelection(selected) { "" } }
+}
+
+/// Chrome exposes a link or bold text as separate elements. It can measure any
+/// range of an element, but has no line numbers for it.
+@Test @MainActor func captureReadsTheLineAcrossLinksAndStyles() async throws {
+    final class Run: NSView {
+        var glyphs = [CGRect]()
+        var delay = 0.0
+        var requests = 0
+        var values = 0
+        var onBounds: () -> Void = {}
+        override func accessibilityValue() -> Any? {
+            values += 1
+            return super.accessibilityValue()
+        }
+        override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            requests += 1
+            onBounds()
+            Thread.sleep(forTimeInterval: delay)
+            // The last glyph stands for the rest of a very long text.
+            let last = min(NSMaxRange(range), glyphs.count)
+            return glyphs[min(range.location, last - 1)..<last].reduce(.null) { $0.union($1) }
+        }
+    }
+    final class Area: NSView {
+        var onRequest: (String) -> Void = { _ in }
+        override func accessibilityChildren() -> [Any]? {
+            onRequest("children")
+            return super.accessibilityChildren()
+        }
+        override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+            onRequest("subrole")
+            return super.accessibilitySubrole() ?? .unknown
+        }
+        override func accessibilityFrame() -> NSRect {
+            onRequest("frame")
+            return super.accessibilityFrame()
+        }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    func add(_ view: NSView, _ role: String, to parent: NSView?, style: String? = nil) {
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+        if let style { view.setAccessibilitySubrole(NSAccessibility.Subrole(rawValue: style)) }
+        parent?.addSubview(view)
+    }
+    let link = "AXLink", bold = "AXStrongStyleGroup", code = "AXCodeStyleGroup"
+    let low = "AXSubscriptStyleGroup", high = "AXSuperscriptStyleGroup"
+    let many = String(repeating: "a ", count: 600)
+    let long = String(repeating: "鹉", count: 40) + "/" + String(repeating: "鹉", count: 900_000)
+    // Glyphs are 10 points wide. A bar marks a wrap above the line, a slash one below it.
+    // The pointer is on the last run unless given.
+    let pages: [(runs: [(group: String?, text: String, x: Int)], hit: Int?, text: String)] = [
+        ([(nil, "Earlier row. |The ", 200), (link, "green", 240), (nil, " ", 290), (bold, "parrot", 300)], nil, "The green parrot"),
+        ([(nil, "The ", 200), (link, "green parrot", 240), (nil, " flew.", 360)], nil, "The green parrot flew."),
+        ([(nil, "A ", 200), (link, "red", 220), (nil, " and ", 250), (bold, "blue", 300), (nil, " bird /flew.", 340)], 1, "A red and blue bird /flew."),
+        ([(nil, "Use ", 200), (code, "river", 245), (nil, ", then", 300)], nil, "Use river, then"),
+        ([(nil, "Hello ", 200), (nil, "🦜", 260), (nil, " friend", 280)], nil, "Hello 🦜 friend"),
+        ([(nil, "🦜 ", 200), (bold, "🦜", 248)], nil, "🦜 🦜"),
+        ([(nil, "Posted ", 200), ("AXTimeGroup", "2 May", 270), (nil, " by Ada", 320)], nil, "Posted 2 May by Ada"),
+        ([(nil, "\r\nThe ", 200), (bold, "end", 260)], nil, "The end"),
+        ([(nil, "T", 200), (nil, "he end", 210)], nil, "The end"),
+        ([(nil, "Total ", 200), (bold, "42", 260), (nil, " birds", 280)], 0, "Total 42 birds"),
+        ([(nil, "Total ", 200), (bold, "42", 260), (nil, " birds", 280)], nil, "Total 42 birds"),
+        ([(nil, "Total ", 200), (bold, "42", 260), (nil, " birds", 280)], 1, "Total 42 birds"),
+        ([(nil, "Far ", 200), (link, "below", 240)], 0, "Far below"),
+        ([(nil, "Far ", 200), (link, "below", 240)], nil, "Far below"),
+        ([(nil, "H", 200), (low, "2", 210), (nil, "O or x", 220), (high, "2", 280)], nil, "H2O or x2"),
+        ([(nil, "x", 200), (high, "2", 210), (nil, "+H", 220), (low, "2", 240)], nil, "x2+H2"),
+        ([(nil, "H", 200), (low, "2", 210), (nil, "O or x", 220), (link, "3", 280)], nil, "H2O or x3"),
+        ([(link, "Home", 200), (link, "Docs", 244)], nil, "Docs"),
+        ([(bold, "Open", 200), (nil, "daily", 244)], nil, "daily"),
+        ([(nil, "Left ", 200), (bold, "Right", 280)], nil, "Right"),
+        ([(nil, "Left /column", 200), (bold, "Right", 250)], nil, "Right"),
+        ([(nil, "Hidden ", 200), (nil, "shown", 210)], nil, "shown"),
+        ([(kAXButtonRole, "Skip ", 200), (nil, "this ", 250), (bold, "line", 300)], nil, "this line"),
+        ([(nil, "Gone ", 130), (bold, "here", 180)], nil, "Gone here"),
+        ([(link, "Go ", 200), (nil, many, 230)], nil, "Go " + many),
+        ([(link, "Go", 200), (nil, long, 220)], nil, "Go" + long),
+        ([(nil, String(repeating: "a", count: 40), 200), (bold, "slow", 600)], nil, "slow")
+    ]
+    var slow: Run?
+    for page in pages {
+        let area = NSView()
+        add(area, "AXWebArea", to: window.contentView)
+        // Children are fetched in batches of 256.
+        if page.text.hasPrefix("Far") { for _ in 0..<255 { add(NSView(), kAXButtonRole, to: area) } }
+        for (group, text, x) in page.runs {
+            let run = Run(), parent = group == nil ? area : NSView()
+            let rows = text.split { "|/".contains($0) }, wraps = text.contains("|") ? rows.count - 1 : 0
+            run.setAccessibilityValue(rows.joined())
+            // A drop cap reaches down over the next rows, and a large number up.
+            let height = text.contains("🦜") ? 32 : text == "2" ? 10 : text == "3" ? 13 : text == "T" || text == "42" ? 60 : 18
+            let y = Int(top) - 200 + (group == high || text == "3" ? 8 : text == "T" ? -32 : 0)
+            for (i, row) in rows.enumerated() {
+                run.glyphs += (0..<min(row.utf16.count, 46)).map {
+                    CGRect(x: x + $0 * 10, y: y + (wraps - i) * 22, width: 10, height: height)
+                }
+            }
+            if let group {
+                let styled = group.hasSuffix("Group")
+                add(parent, styled ? kAXGroupRole : group, to: area, style: styled ? group : nil)
+                parent.setAccessibilityFrame(run.accessibilityFrame().insetBy(dx: group == code ? -5 : 0, dy: 0))
+            }
+            add(run, kAXStaticTextRole, to: parent)
+            if text.hasPrefix("aa") { run.delay = 0.015; slow = run }
+        }
+    }
+    let area = Area(), style = Area(), part = Run(), run = Run()
+    part.setAccessibilityValue("Not")
+    part.glyphs = (17..<20).map { CGRect(x: $0 * 10, y: Int(top) - 200, width: 10, height: 18) }
+    run.setAccessibilityValue("Cancelled")
+    run.glyphs = (20..<29).map { CGRect(x: $0 * 10, y: Int(top) - 200, width: 10, height: 18) }
+    add(area, "AXWebArea", to: window.contentView)
+    add(style, kAXGroupRole, to: area, style: bold)
+    style.setAccessibilityFrame(part.accessibilityFrame())
+    add(part, kAXStaticTextRole, to: style)
+    add(run, kAXStaticTextRole, to: area)
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    let title = window.title
+    let webAreas = { @Sendable in
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        return try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
+    }
+    let cancelled = { @Sendable in
+        let last = (try webAreas().last?.value(kAXChildrenAttribute) as? [AXUIElement])?.last
+        _ = try? CaptureAccessibility.pointed(at: CGPoint(x: 205, y: 190), hit: last, detail: .none)
+    }
+    let reading = Task.detached {
+        let areas = try webAreas()
+        func read(_ run: Int, of page: Int, at point: CGPoint, _ detail: CaptureDetail) throws -> Passage? {
+            let runs = try #require(areas[page].value(kAXChildrenAttribute) as? [AXUIElement]).suffix(pages[page].runs.count)
+            var hit = Array(runs)[run]
+            while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.last) }
+            guard case .complete(.found(let passage)) = try CaptureAccessibility.pointed(at: point, hit: hit, detail: detail)
+            else { return nil }
+            return passage
+        }
+        for (n, page) in pages.enumerated() {
+            let index = page.hit ?? page.runs.count - 1
+            let point = CGPoint(x: page.runs[index].x + (page.runs[index].text.count > 1 ? 15 : 5), y: 190)
+            for detail in [CaptureDetail.words, .lines, .none] {
+                let passage = try #require(try read(index, of: n, at: point, detail))
+                let rows = page.text.split(separator: "/"), line = try #require(passage.lines.first)
+                #expect(passage.text == rows.joined())
+                #expect(line.rect.contains(point))
+                #expect(line.rect.maxY < 204) // The next row
+                let tall = page.text.contains("🦜") || page.text.contains("42")
+                #expect((line.rect.minY < 175) == tall) // A drop cap must not cover the previous row.
+                guard detail != .none else { continue }
+                #expect(passage.lines.count == rows.count)
+                let read = (passage.text as NSString).substring(with: line.range)
+                #expect(read.trimmingCharacters(in: .whitespaces) == rows[0].trimmingCharacters(in: .whitespaces))
+                #expect(line.rect.minX >= 180)
+                guard detail == .words, page.text.count < 10_000 else { continue }
+                // "Gone" is outside the page's visible part.
+                let words = page.text.split { !$0.isLetter && !$0.isNumber }.filter { $0 != "Gone" }.prefix(512).joined()
+                #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) }.joined() == words)
+                #expect(passage.words.allSatisfy { $0.rect.width == CGFloat($0.range.length * 10) && $0.rect.minX >= 180 })
+            }
+        }
+        // Moving along a line reads it once. Coming back to it reads it again.
+        for detail in [CaptureDetail.words, .none] {
+            var dwell = Dwell(), readings = 0
+            for (x, y) in stride(from: 205, to: 390, by: 10).map({ ($0, 190) }) + [(300, 260), (300, 190)] {
+                let point = CGPoint(x: x, y: y)
+                guard dwell.moved(to: point), y == 190, let run = pages[2].runs.lastIndex(where: { $0.x <= x }),
+                      let passage = try read(run, of: 2, at: point, detail) else { continue }
+                if dwell.remember(passage) { readings += 1 }
+            }
+            #expect(readings == 2)
+        }
+        try cancelled()
+    }
+    // Cancel as soon as the row is found. Nothing more is requested.
+    var values = 0
+    area.onRequest = {
+        guard $0 == "children", run.requests > 0, !reading.isCancelled else { return }
+        reading.cancel()
+        values = run.values
+    }
+    try await reading.value
+    #expect(reading.isCancelled)
+    #expect(run.values == values)
+    area.onRequest = { _ in }
+    // Cancel during each of these requests in turn. The next one isn't sent.
+    for (request, next) in [("subrole", "children"), ("bounds", "frame")] {
+        var count = 0, stopped = true
+        while stopped {
+            count += 1
+            var left = count, late = false
+            let reading = Task.detached { try cancelled() }
+            style.onRequest = {
+                if reading.isCancelled { late = late || $0 == next }
+                if $0 == request { left -= 1 }
+                if left == 0 { reading.cancel() }
+            }
+            part.onBounds = { style.onRequest("bounds") }
+            try await reading.value
+            #expect(!late)
+            stopped = reading.isCancelled
+        }
+        #expect(count > 2)
+    }
+    #expect(try #require(slow).requests < 30) // Three captures, 100 ms each
+}
+
 }
