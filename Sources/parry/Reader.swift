@@ -476,6 +476,7 @@ struct Dwell {
                     play(sample, trigger: .preview, source: .sample)
                 } else {
                     feedback = L("empty")
+                    notice.show(accessWarning ?? L("empty"))
                     onStatusChange?()
                 }
             }
