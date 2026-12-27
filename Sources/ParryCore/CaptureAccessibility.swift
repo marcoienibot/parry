@@ -5,8 +5,10 @@ import Foundation
 enum CaptureAccessibility {
     static let protectedContentAttribute = NSAccessibility.Attribute.containsProtectedContent.rawValue
     static let maximumDepth = 256
+    /// When a lookup has to stop asking.
+    @TaskLocal static var deadline: ContinuousClock.Instant?
 
-    private struct UnavailableElement: Error {}
+    struct UnavailableElement: Error {}
     private struct NoAnswer: Error {}
     private struct AccessDenied: Error {}
 
@@ -71,11 +73,10 @@ enum CaptureAccessibility {
             }
         }
         if let previous, previous.need == .focus, focused?.pid != previous.pid { return .complete(.blocked) }
-        let focusPath = try ancestry(of: focused)
-        guard try !focusPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
+        guard let focusPath = try unprotectedPath(from: focused) else { return .complete(.blocked) }
         for element in focusPath {
             guard !Task.isCancelled else { return .complete(.blocked) }
-            if let result = try selection(in: element, detail: detail, ignoringSelection: ignoringSelection) {
+            if let result = try selection(in: element, ignoringSelection: ignoringSelection) {
                 return .complete(result)
             }
         }
@@ -87,11 +88,9 @@ enum CaptureAccessibility {
     static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail, status: AXError = .success,
                         isBrowser: (pid_t) -> Bool = ChromeCapture.isBrowser) throws -> Attempt {
         // The window under the pointer can belong to a different app from the selection.
-        let hitPath: [AXUIElement]
         do {
             try check(status)
-            hitPath = try ancestry(of: hit)
-            guard try !hitPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
+            guard let hitPath = try unprotectedPath(from: hit) else { return .complete(.blocked) }
             guard !Task.isCancelled else { return .complete(.blocked) }
             let character = hit?.character(at: point)
             if let page = CapturePage.read(path: hitPath, at: point, character: character, detail: detail) {
@@ -115,12 +114,18 @@ enum CaptureAccessibility {
         }
     }
 
-    private static func ancestry(of element: AXUIElement?) throws -> [AXUIElement] {
+    /// An element and its parents, or nil if one of them protects its content. Stops at a parent checked before.
+    static func unprotectedPath(from element: AXUIElement?, upTo checked: Set<AXUIElement> = []) throws -> [AXUIElement]? {
+        let path = try ancestry(of: element, upTo: checked)
+        return try path.contains { try $0.isProtected } ? nil : path
+    }
+
+    static func ancestry(of element: AXUIElement?, upTo end: Set<AXUIElement> = []) throws -> [AXUIElement] {
         var path = [AXUIElement]()
         var seen = Set<AXUIElement>()
         var next = element
         // A web paragraph can be many groups below the document.
-        while let current = next {
+        while let current = next, !end.contains(current) {
             guard path.count < maximumDepth, seen.insert(current).inserted, !Task.isCancelled else {
                 throw UnavailableElement()
             }
@@ -128,6 +133,11 @@ enum CaptureAccessibility {
             next = try current.element(kAXParentAttribute)
         }
         return path
+    }
+
+    static func checkTime() throws {
+        try Task.checkCancellation()
+        if let deadline, deadline < .now { throw UnavailableElement() }
     }
 
     /// Optional attributes are routinely absent. Transport failures must
@@ -145,8 +155,8 @@ enum CaptureAccessibility {
         }
     }
 
-    static func selection(in element: AXUIElement, detail: CaptureDetail, ignoringSelection: Int?) throws -> CaptureResult? {
-        let range = axRange(try element.checkedValue(kAXSelectedTextRangeAttribute))
+    static func selection(in element: AXUIElement, ignoringSelection: Int?) throws -> CaptureResult? {
+        let range = try element.selectedRange()
         var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String
         if let range, range.length > 0, selected?.isEmpty != false {
             selected = try element.string(in: range)
@@ -167,9 +177,13 @@ enum CaptureAccessibility {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blocked }
         // The selection still takes precedence over pointed text and OCR.
         if let ignoringSelection, text.hashValue == ignoringSelection { return .blocked }
-        let visible = detail.measureLines ? axRange(element.value(kAXVisibleCharacterRangeAttribute)) : nil
-        let passage = CaptureLayout.selection(text: text, range: range, visible: visible, detail: detail,
-                                              lineAt: element.line, bounds: element.bounds)
+        var passage = Passage(text: text, isSelection: true)
+        // A browser may expose the selection without document offsets, or
+        // normalize its line endings. Never infer offsets into adjacent text.
+        if let range, range.length == text.utf16.count {
+            passage.sources = [TextSource(element: element, text: text, location: range.location, start: 0,
+                                          attribute: kAXSelectedTextAttribute)]
+        }
         return .found(passage)
     }
 
@@ -183,20 +197,21 @@ enum CaptureAccessibility {
     static func pointedText(in element: AXUIElement, at point: CGPoint, character: Int?, detail: CaptureDetail) -> Passage? {
         guard let character, let line = element.line(at: character), line.length > 0,
               let raw = try? element.string(in: line) else { return nil }
-        return CaptureLayout.pointed(at: point, line: line, raw: raw, detail: detail, character: character,
-                                     textFrom: element.text, visible: axRange(element.value(kAXVisibleCharacterRangeAttribute)),
-                                     lineAt: element.line, bounds: element.bounds)
+        return CaptureLayout.pointed(at: point, line: line, raw: raw, detail: detail, character: character, in: element,
+                                     textFrom: element.text, bounds: element.bounds)
     }
 
     static func label(in element: AXUIElement, at point: CGPoint, character: Int?, detail: CaptureDetail) -> Passage? {
         guard let role = element.role,
               [kAXStaticTextRole, kAXTextFieldRole, kAXButtonRole, "AXLink"].contains(role),
               let frame = element.frame, frame.contains(point),
-              let text = (element.value(kAXValueAttribute) as? String) ?? (element.value(kAXTitleAttribute) as? String),
+              let (text, attribute) = [kAXValueAttribute, kAXTitleAttribute].lazy
+                  .compactMap({ key in (element.value(key) as? String).map { ($0, key) } }).first,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               text.rangeOfCharacter(from: .newlines) == nil else { return nil }
-        let label = CaptureLayout.label(text: text, frame: frame, firstLine: element.line(at: 0),
-                                        detail: detail, bounds: element.bounds)
+        var label = CaptureLayout.label(text: text, frame: frame, firstLine: element.line(at: 0),
+                                        detail: detail, in: element, bounds: element.bounds)
+        label?.sources[0].attribute = attribute
         return detail.startAtWord ? label?.locatingWord(under: point, fallback: character) : label
     }
 }
@@ -204,33 +219,23 @@ enum CaptureAccessibility {
 /// Keep all document offsets local to this boundary. AX ranges refer to the
 /// whole editor; the speech and highlighting engines use passage-relative ranges.
 package enum CaptureLayout {
-    static func label(text: String, frame: CGRect, firstLine: NSRange?, detail: CaptureDetail,
+    static func label(text: String, frame: CGRect, firstLine: NSRange?, detail: CaptureDetail, in element: AXUIElement? = nil,
                       bounds: @escaping (NSRange) -> CGRect?) -> Passage? {
         // Even a short frame can fit two wrapped lines. Without a physical
         // line range there is no way to tell which part is under the pointer.
         guard firstLine == NSRange(location: 0, length: text.utf16.count) else { return nil }
-        return singleLine(text: text, start: 0, frame: frame, detail: detail, bounds: bounds)
+        return singleLine(text: text, start: 0, frame: frame, detail: detail, in: element, bounds: bounds)
     }
 
-    package static func singleLine(text: String, start: Int, frame: CGRect, detail: CaptureDetail = .words,
+    static func singleLine(text: String, start: Int, frame: CGRect, detail: CaptureDetail, in element: AXUIElement? = nil,
                            bounds: @escaping (NSRange) -> CGRect?) -> Passage {
-        let range = NSRange(location: start, length: text.utf16.count)
-        let line = TextBox(range: NSRange(location: 0, length: range.length), rect: frame)
-        return passage(text: text, range: range, visible: nil, detail: detail,
-                       firstLine: (line, NSMaxRange(range)), lineAt: { _ in nil }, bounds: bounds)
-    }
-
-    package static func selection(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail = .words,
-                          deadline: ContinuousClock.Instant = .now + .milliseconds(300),
-                          lineAt: (Int) -> NSRange?, bounds: @escaping (NSRange) -> CGRect?) -> Passage {
-        passage(text: text, range: range, visible: visible, detail: detail, firstLine: nil,
-                deadline: deadline, lineAt: lineAt, bounds: bounds)
+        passage(text: text, start: start, line: TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: frame),
+                detail: detail, in: element, bounds: bounds)
     }
 
     package static func pointed(at point: CGPoint, line: NSRange, raw: String, detail: CaptureDetail,
-                                character: Int? = nil,
-                                textFrom: (Int) -> String?, visible: @autoclosure () -> NSRange?,
-                                lineAt: (Int) -> NSRange?, bounds: @escaping (NSRange) -> CGRect?) -> Passage? {
+                                character: Int? = nil, in element: AXUIElement? = nil,
+                                textFrom: (Int) -> String?, bounds: @escaping (NSRange) -> CGRect?) -> Passage? {
         // A newline's bounds can stretch to the right edge of the editor. Verify
         // the hit against just the text before requesting the rest of the element.
         let content = (raw as NSString).rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
@@ -243,78 +248,36 @@ package enum CaptureLayout {
         // Some hosts expose only a single line, or change while we're reading.
         let result: Passage
         if let text = textFrom(start), text.utf16.starts(with: raw.utf16.dropFirst(content.location)) {
-            let range = NSRange(location: start, length: text.utf16.count)
             let first = TextBox(range: NSRange(location: 0, length: length), rect: frame)
-            result = passage(text: text, range: range, visible: detail.measureLines ? visible() : nil, detail: detail,
-                             firstLine: (first, NSMaxRange(line)), lineAt: lineAt, bounds: bounds)
+            result = passage(text: text, start: start, line: first, detail: detail, in: element, bounds: bounds)
         } else {
-            result = singleLine(text: trimmed, start: start, frame: frame, detail: detail, bounds: bounds)
+            result = singleLine(text: trimmed, start: start, frame: frame, detail: detail, in: element, bounds: bounds)
         }
         guard detail.startAtWord else { return result }
         return result.locatingWord(under: point, fallback: character.map { $0 - start })
     }
 
-    private static func passage(text: String, range: NSRange?, visible: NSRange?, detail: CaptureDetail,
-                                firstLine: (box: TextBox, next: Int)?,
-                                deadline: ContinuousClock.Instant = .now + .milliseconds(300),
-                                lineAt: (Int) -> NSRange?,
+    /// Only find the word to start at. The highlight looks for each word as it's spoken.
+    private static func passage(text: String, start: Int, line: TextBox, detail: CaptureDetail, in element: AXUIElement?,
                                 bounds: @escaping (NSRange) -> CGRect?) -> Passage {
-        // The pointed frame also suppresses repeat hovers when highlighting is off.
-        var lines = firstLine.map { [$0.box] } ?? []
-        // A browser may expose the selection without document offsets, or
-        // normalize its line endings. Never infer offsets into adjacent text.
-        guard detail.measureLines || (firstLine != nil && detail.startAtWord),
-              let range, range.length == text.utf16.count else {
-            return Passage(text: text, lines: lines, isSelection: firstLine == nil)
-        }
-        let nsText = text as NSString
         var words = [TextBox]()
-        var attempts = 0
-        func appendWords(in local: NSRange) {
-            nsText.enumerateSubstrings(in: local, options: [.byWords, .substringNotRequired]) { _, word, _, stop in
+        if detail.startAtWord {
+            var attempts = 0
+            let deadline = ContinuousClock.now + .milliseconds(300)
+            (text as NSString).enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, word, _, stop in
                 guard attempts < 512, .now < deadline, !Task.isCancelled else {
                     stop.pointee = true
                     return
                 }
                 attempts += 1
-                if let rect = bounds(NSRange(location: range.location + word.location, length: word.length)) {
+                if let rect = bounds(NSRange(location: start + word.location, length: word.length)) {
                     words.append(TextBox(range: word, rect: rect))
                 }
             }
         }
-
-        // The hit confirms this line is visible even if the host disagrees.
-        // Measure its words before later lines can exhaust the shared budget.
-        if detail.measureWords || detail.startAtWord, let firstLine { appendWords(in: firstLine.box.range) }
-        guard detail.measureLines else { return Passage(text: text, words: words, lines: lines) }
-        let slice = visible.map { NSIntersectionRange($0, range) } ?? range
-        let start = max(slice.location, firstLine?.next ?? 0)
-        var index = start
-
-        // Intersect each wrapped line with the passage, including partial
-        // words at either end. Older clients may only support hard line breaks.
-        while index < NSMaxRange(slice), lines.count < 128, !Task.isCancelled, .now < deadline {
-            let local = index - range.location
-            var contentsEnd = 0
-            var hardEnd = 0
-            nsText.getLineStart(nil, end: &hardEnd, contentsEnd: &contentsEnd,
-                                for: NSRange(location: local, length: 0))
-            var end = min(range.location + contentsEnd, NSMaxRange(slice))
-            var next = range.location + hardEnd
-            if let visual = lineAt(index), NSLocationInRange(index, visual), NSMaxRange(visual) < end {
-                end = NSMaxRange(visual)
-                next = end
-            }
-            if end > index, let rect = bounds(NSRange(location: index, length: end - index)) {
-                lines.append(TextBox(range: NSRange(location: local, length: end - index), rect: rect))
-            }
-            guard next > index else { break }
-            index = next
-        }
-        if detail.measureWords, start < NSMaxRange(slice) {
-            appendWords(in: NSRange(location: start - range.location, length: NSMaxRange(slice) - start))
-        }
-        return Passage(text: text, words: words, lines: lines, isSelection: firstLine == nil)
+        var passage = Passage(text: text, words: words, lines: [line])
+        if let element { passage.sources = [TextSource(element: element, text: text, location: start, start: 0)] }
+        return passage
     }
 }
 
@@ -343,6 +306,7 @@ extension AXUIElement {
     }
 
     func checkedValue(_ key: String, _ parameter: CFTypeRef? = nil) throws -> CFTypeRef? {
+        try CaptureAccessibility.checkTime()
         var result: CFTypeRef?
         let status: AXError
         if let parameter {
@@ -415,11 +379,17 @@ extension AXUIElement {
         return next
     }
 
+    func selectedRange() throws -> NSRange? { axRange(try checkedValue(kAXSelectedTextRangeAttribute)) }
+
     func string(in range: NSRange) throws -> String? {
+        try string(in: range) { try checkedValue(kAXValueAttribute) as? NSString }
+    }
+
+    func string(in range: NSRange, of value: () throws -> NSString?) throws -> String? {
         var source = CFRange(location: range.location, length: range.length)
         guard let valueRange = AXValueCreate(.cfRange, &source) else { return nil }
         if let text = try checkedValue(kAXStringForRangeParameterizedAttribute, valueRange) as? String { return text }
-        guard let text = try checkedValue(kAXValueAttribute) as? NSString, NSMaxRange(range) <= text.length else { return nil }
+        guard let text = try value(), NSMaxRange(range) <= text.length else { return nil }
         return text.substring(with: range)
     }
 

@@ -6,7 +6,7 @@ import Testing
 @Test func captureDetailFollowsHighlightScope() {
     #expect(Scope.word.captureDetail == .words)
     #expect(Scope.line.captureDetail == .lines)
-    #expect(Scope.off.captureDetail == .none)
+    #expect(Scope.off.captureDetail == .lines)
 }
 
 @available(macOS 27.3, *)
@@ -163,7 +163,7 @@ import Testing
     #expect(reader.active == nil)
 }
 
-@Test @MainActor func repeatedHoverSkipsSelectionGeometryWithoutFallingThrough() async throws {
+@Test @MainActor func repeatedHoverSkipsTheSelectionWithoutFallingThrough() async throws {
     final class Editor: NSView {
         let row = "alpha beta gamma delta epsilon zeta eta theta iota kappa\n"
         var length: Int { row.utf16.count }
@@ -210,8 +210,7 @@ import Testing
             let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
             let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
             let hit = try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first)
-            return try CaptureAccessibility.selection(in: hit, detail: .words,
-                                                      ignoringSelection: dwell.selectionToSkip(for: trigger))
+            return try CaptureAccessibility.selection(in: hit, ignoringSelection: dwell.selectionToSkip(for: trigger))
         }.value
     }
 
@@ -221,7 +220,7 @@ import Testing
         return
     }
     #expect(first.isSelection && first.text == text)
-    #expect(editor.lines > 0 && editor.boundsRequests > 0)
+    #expect(editor.lines == 0 && editor.boundsRequests == 0, "Speech must not wait for positions")
     dwell.remember(first)
     dwell.resetPosition()
     let duplicate = try await read(.hover, dwell: dwell)
@@ -230,11 +229,9 @@ import Testing
     guard case .blocked = duplicate else { Issue.record("A duplicate must stop capture"); return }
     for (trigger, state) in [(Trigger.shortcut, dwell), (.hover, Dwell())] {
         guard case .found = try await read(trigger, dwell: state) else { Issue.record("Lost a fresh read"); return }
-        #expect(editor.boundsRequests > 0)
     }
     editor.setAccessibilitySelectedText(text.replacingOccurrences(of: "alpha", with: "bravo"))
     guard case .found = try await read(.hover, dwell: dwell) else { Issue.record("Lost changed selection"); return }
-    #expect(editor.boundsRequests > 0)
 }
 
 @Test func movingToAnotherDwellPointDoesNotRestartASelection() {

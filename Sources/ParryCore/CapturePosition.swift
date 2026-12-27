@@ -1,0 +1,215 @@
+import AppKit
+import ApplicationServices
+
+/// Part of a passage and the element that shows it.
+package struct TextSource: Equatable, @unchecked Sendable {
+    let element: AXUIElement
+    let text: String
+    /// In the element's own text.
+    let location: Int
+    /// In the passage. Negative for the part of the first line before the reading starts.
+    var start: Int
+    /// Where the text came from, for an app that doesn't share parts of it.
+    var attribute = kAXValueAttribute
+
+    var range: NSRange { NSRange(location: location, length: text.utf16.count) }
+    var spoken: Range<Int> { start..<start + text.utf16.count }
+
+    func own(_ part: NSRange) -> NSRange { NSRange(location: location + part.location, length: part.length) }
+
+    /// The part of a range in the passage that this text covers.
+    func part(_ range: Range<Int>) -> NSRange {
+        let part = range.clamped(to: spoken)
+        return NSRange(location: part.lowerBound - start, length: part.count)
+    }
+}
+
+/// Asks the elements where the words of one reading are on the screen now. A slow app only holds up its own reading.
+package actor PositionFinder {
+    private let passage: Passage
+    private var next = ContinuousClock.now
+    /// When the finder started to fill `open` and `rows`. It forgets both within a second.
+    private var checked = ContinuousClock.now
+    /// Elements without any protected content around them.
+    private var open = Set<AXUIElement>()
+    /// The last line of each source. Web text has no lines of its own, and finding them takes many requests.
+    private var rows = [Int: TextBox]()
+    /// The whole text of an element that doesn't share parts of it, for one lookup.
+    private var values = [AXUIElement: NSString]()
+    /// The frame of the window at the last point that was checked.
+    private var window = CGRect.null
+
+    package init(_ passage: Passage) { self.passage = passage }
+
+    /// The box of a spoken word or its line, or nil if it can't be seen. Forget what may have changed since `moved`.
+    package func position(of range: NSRange, wholeLine: Bool, moved: ContinuousClock.Instant) async -> CGRect? {
+        // Chrome answers a hit test with an estimate, and looks up the real element for the next one.
+        for delay in [Duration.zero, .milliseconds(50)] {
+            // Leave a slow app most of its time.
+            try? await Task.sleep(until: max(next, .now + delay), clock: .continuous)
+            guard !Task.isCancelled else { return nil }
+            let start = ContinuousClock.now
+            defer { next = .now + (.now - start) * 2 }
+            // A lookup needs some of that second for itself.
+            if max(moved, start - .milliseconds(500)) > checked { (checked, open, rows) = (start, [], [:]) }
+            values = [:]
+            do {
+                let rect = try CaptureAccessibility.$deadline.withValue(checked + .seconds(1)) {
+                    let rect = try box(of: range, wholeLine: wholeLine)
+                    try CaptureAccessibility.checkTime()
+                    return rect
+                }
+                if let rect { return rect }
+            } catch { return nil } // No answer in time, or protected content.
+        }
+        return nil
+    }
+
+    private func box(of range: NSRange, wholeLine: Bool) throws -> CGRect? {
+        let text = passage.text as NSString
+        guard range.location != NSNotFound, NSMaxRange(range) <= text.length else { return nil }
+        // A voice can report “well-known” or “(hello”. Mark the part before the hyphen, which could wrap.
+        var word: NSRange?, joined: NSRange?
+        text.enumerateSubstrings(in: range, options: [.byWords, .substringNotRequired]) { _, next, _, stop in
+            if let before = joined, next.location > NSMaxRange(before) { stop.pointee = true }
+            else { (word, joined) = (word ?? next, joined?.union(next) ?? next) }
+        }
+        guard let spoken = Range(joined ?? range),
+              let index = passage.sources.firstIndex(where: { $0.spoken.upperBound > spoken.lowerBound }),
+              var rect = try box(of: spoken, in: passage.sources[index]) else { return nil }
+        // Japanese has no spaces, so a wrap can part the words of a report.
+        if word != joined, let word = word.flatMap(Range.init), let first = try box(of: word, in: passage.sources[index]),
+           rect.height > first.height * 1.5 { rect = first }
+        // A voice can report the line breaks before a “…” with it.
+        if wholeLine { return try line(from: max(spoken.lowerBound, passage.sources[index].start), in: index) ?? rect }
+        // A spoken word may straddle an inline link or a style change.
+        var previous = rect
+        for source in passage.sources[(index + 1)...] {
+            guard source.start < spoken.upperBound, let next = try box(of: spoken, in: source),
+                  TextBox.areNeighbors(previous, next) else { break }
+            rect = rect.union(next)
+            previous = next
+        }
+        return rect
+    }
+
+    private func box(of word: Range<Int>, in source: TextSource) throws -> CGRect? {
+        let element = source.element, part = source.part(word)
+        guard part.length > 0 else { return nil }
+        try check(element)
+        // After an edit, a short word can also match somewhere else. Compare the letters around it.
+        let near = source.part(word.lowerBound - 8..<word.upperBound + 8)
+        guard try shows((source.text as NSString).rangeOfComposedCharacterSequences(for: near), of: source) else { return nil }
+        let exact = try element.checkedBounds(for: source.own(part))
+        guard let rect = try exact ?? row(at: part.location, in: source).flatMap({ try shows($0.range, of: source) ? $0.rect : nil }),
+              try isVisible(element, at: CGPoint(x: rect.midX, y: rect.midY)) else { return nil }
+        return try exact ?? visible(rect, of: element)
+    }
+
+    /// Never ask an element for its text or position if it or a parent protects its content.
+    private func check(_ element: AXUIElement) throws {
+        guard try !element.isProtected, let path = try CaptureAccessibility.unprotectedPath(from: element, upTo: open)
+        else { throw CaptureAccessibility.UnavailableElement() }
+        open.formUnion(path)
+    }
+
+    /// Whether an element still has the same text in the same place.
+    private func shows(_ part: NSRange, of source: TextSource) throws -> Bool {
+        let element = source.element
+        if source.attribute != kAXTitleAttribute, let text = try element.string(in: source.own(part), of: { try value(of: element) }) {
+            return text == (source.text as NSString).substring(with: part)
+        }
+        // The same words can also be selected somewhere else.
+        if source.attribute == kAXSelectedTextAttribute, try element.selectedRange() != source.range { return false }
+        return try element.checkedValue(source.attribute) as? String == source.text
+    }
+
+    private func value(of element: AXUIElement) throws -> NSString? {
+        if values[element] == nil { values[element] = try element.checkedValue(kAXValueAttribute) as? NSString }
+        return values[element]
+    }
+
+    /// The part of a line that one element shows, without the spaces around it.
+    private func row(at index: Int, in source: TextSource) throws -> TextBox? {
+        let element = source.element, own = source.location + index
+        // Text that wraps or zooms differently has another size.
+        if let last = rows[source.start], NSLocationInRange(index, last.range),
+           let rect = try element.checkedBounds(for: source.own(last.range)), rect.size == last.rect.size {
+            return TextBox(range: last.range, rect: rect)
+        }
+        // Chrome answers with an empty line.
+        guard let line = try element.line(at: own).flatMap({ $0.length > 0 ? $0 : nil })
+                ?? CapturePage.row(at: own, of: value(of: element), in: element),
+              let part = line.intersection(source.range) else { return nil }
+        let ink = CapturePage.visible(NSRange(location: part.location - source.location, length: part.length), in: source.text as NSString)
+        // A label on one line may only share its frame.
+        guard ink.length > 0, let rect = try element.checkedBounds(for: source.own(ink))
+                ?? (line == source.range && line.location == 0 ? element.frame : nil) else { return nil }
+        rows[source.start] = TextBox(range: ink, rect: rect)
+        return rows[source.start]
+    }
+
+    /// The whole line, or nil if a part of it changed or can't be seen. A link or a style splits it into several elements.
+    private func line(from index: Int, in position: Int) throws -> CGRect? {
+        let sources = passage.sources, source = sources[position]
+        guard let row = try row(at: index - source.start, in: source), try shows(row.range, of: source),
+              var rect = try visible(row.rect, of: source.element) else { return nil }
+        for step in [-1, 1] {
+            var i = position + step, edge = source.start + (step < 0 ? row.range.location : NSMaxRange(row.range))
+            while sources.indices.contains(i) {
+                let next = sources[i], gap = step < 0 ? next.spoken.upperBound..<edge : edge..<next.start
+                guard text(in: gap).allSatisfy({ $0.isWhitespace && !$0.isNewline }) else { break }
+                try check(next.element)
+                guard let piece = try self.row(at: step < 0 ? next.spoken.count - 1 : 0, in: next),
+                      let space = TextBox.gapOnSameLine(piece.rect, rect), space <= rect.height,
+                      piece.rect.intersects(window) else { break }
+                guard try shows(piece.range, of: next), let part = try visible(piece.rect, of: next.element) else { return nil }
+                rect = rect.union(part)
+                edge = next.start + (step < 0 ? piece.range.location : NSMaxRange(piece.range))
+                i += step
+            }
+        }
+        return rect
+    }
+
+    private func text(in part: Range<Int>) -> String {
+        let text = passage.text as NSString
+        return text.substring(with: NSRange(part.clamped(to: 0..<text.length)))
+    }
+
+    /// The part of a line inside its window, or nil if another window or the next pane covers one of its ends.
+    private func visible(_ line: CGRect, of element: AXUIElement) throws -> CGRect? {
+        let rect = line.intersection(window), edge = min(2, rect.width / 4)
+        return try [rect.minX + edge, rect.maxX - edge].allSatisfy { try isVisible(element, at: CGPoint(x: $0, y: rect.midY), isEnd: true) }
+            ? rect : nil
+    }
+
+    /// Whether nothing else is on top: another tab, window, app or Space, or a bar over scrolled text.
+    /// parry's own highlight lets clicks through, so it's never the answer.
+    private func isVisible(_ element: AXUIElement, at point: CGPoint, isEnd: Bool = false) throws -> Bool {
+        // macOS could ask the user for access to another app, so only ask the one being read.
+        guard let (owner, frame) = DispatchQueue.main.sync(execute: { TextCapture.windowOwner(at: point) }),
+              open.contains(where: { $0.pid == owner }) else { return false }
+        window = frame
+        try CaptureAccessibility.checkTime()
+        var found: AXUIElement?
+        try CaptureAccessibility.check(AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(owner), Float(point.x),
+                                                                        Float(point.y), &found))
+        guard let found else { return false }
+        if found == element { return true }
+        // Chrome first answers with an estimate, often another part of the same line. Asking again for each end of a line
+        // takes too long. A sticky heading of the same reading really covers it, and so does the text after a cut off title.
+        let parts = passage.sources.filter { $0.element == element || $0.element == found }
+        if parts.count == 2 {
+            return isEnd && !text(in: parts[0].spoken.upperBound..<parts[1].start).contains(where: \.isNewline)
+                && element.frame?.contains(point) == true
+        }
+        let path = try CaptureAccessibility.ancestry(of: found)
+        // A popover belongs to the text that it covers.
+        if let index = path.firstIndex(of: element) { return !path[..<index].contains { $0.role == kAXPopoverRole } }
+        // Some apps answer with a group around the text. Check that the text isn't scrolled out of it.
+        let parents = try CaptureAccessibility.ancestry(of: element)
+        guard let group = parents.firstIndex(of: found) else { return false }
+        return parents[..<group].allSatisfy { $0.frame?.contains(point) == true }
+    }
+}

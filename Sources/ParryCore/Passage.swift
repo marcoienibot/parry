@@ -20,7 +20,7 @@ public struct TextBox: Equatable, Sendable {
         return gap <= 2 ? 0 : gap
     }
 
-    package static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
+    static func areNeighbors(_ a: CGRect, _ b: CGRect) -> Bool {
         gapOnSameLine(a, b) == 0
     }
 }
@@ -31,7 +31,10 @@ public struct Passage: Equatable, Sendable {
     public let lines: [TextBox]
     public let isSelection: Bool
 
-    // Resolved before web runs are joined and their highlights clipped to the viewport.
+    /// The elements to ask where the text is now. Empty if its boxes are all there is, as in an image.
+    package var sources: [TextSource] = []
+
+    // Resolved before web runs are joined.
     var pointedCharacter: Int?
 
     public init(text: String, words: [TextBox] = [], lines: [TextBox] = [], isSelection: Bool = false) {
@@ -59,6 +62,14 @@ public struct Passage: Equatable, Sendable {
         }
         if let hit { result.pointedCharacter = hit }
         return result
+    }
+
+    func shiftedSources(by offset: Int) -> [TextSource] {
+        sources.map { source in
+            var source = source
+            source.start += offset
+            return source
+        }
     }
 
     /// Resolve the word after joining web runs. A style change can split one
@@ -93,6 +104,8 @@ public struct Passage: Equatable, Sendable {
             guard end > location else { return nil }
             return TextBox(range: NSRange(location: location, length: end - location), rect: box.rect)
         }
-        return Passage(text: source.substring(from: start), words: words.compactMap(rebased), lines: lines.compactMap(rebased))
+        var result = Passage(text: source.substring(from: start), words: words.compactMap(rebased), lines: lines.compactMap(rebased))
+        result.sources = shiftedSources(by: -start)
+        return result
     }
 }

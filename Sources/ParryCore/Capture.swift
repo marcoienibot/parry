@@ -4,14 +4,14 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-/// The reading start and the highlight are independent. Even with highlighting
-/// off, a shortcut may need word positions on the pointed row.
+/// The reading start and the highlight are independent. Even without word
+/// highlights, a shortcut may need word positions on the pointed row.
 public struct CaptureDetail: Sendable, Equatable {
-    public static let words = CaptureDetail(measureLines: true, measureWords: true)
-    public static let lines = CaptureDetail(measureLines: true, measureWords: false)
-    public static let none = CaptureDetail(measureLines: false, measureWords: false)
+    public static let words = CaptureDetail(measureWords: true)
+    public static let lines = CaptureDetail(measureWords: false)
 
-    let measureLines, measureWords: Bool
+    /// Only text from an image needs its words measured before reading.
+    let measureWords: Bool
     package var startAtWord = false
 }
 
@@ -48,14 +48,18 @@ public final class TextCapture: Sendable {
         return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
+    /// The process that owns the window at a point and the window's frame, without asking any app.
     /// Accessibility doesn't name the app that denies a hit.
-    @MainActor package static func windowOwner(at point: CGPoint) -> pid_t? {
+    @MainActor package static func windowOwner(at point: CGPoint) -> (pid: pid_t, frame: CGRect)? {
         guard let height = NSScreen.screens.first?.frame.height else { return nil }
         let location = NSPoint(x: point.x, y: height - point.y)
         let number = NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0)
         guard let id = CGWindowID(exactly: number), id != kCGNullWindowID,
-              let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]] else { return nil }
-        return windows.first?[kCGWindowOwnerPID as String] as? pid_t
+              let window = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]])?.first,
+              let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+              let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+        return (pid, frame)
     }
 
     /// Without a point, only a selection can be read.
@@ -81,7 +85,7 @@ actor CaptureWorker {
         }, browser: {
             guard let point else { return nil }
             return await TextCapture.windowOwner(at: point).flatMap {
-                ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0)?.bundleIdentifier) ? $0 : nil
+                ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0.pid)?.bundleIdentifier) ? $0.pid : nil
             }
         })
         guard !Task.isCancelled else { return .blocked }

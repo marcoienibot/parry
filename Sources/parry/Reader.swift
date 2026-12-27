@@ -25,7 +25,7 @@ struct ReadingTarget: Equatable {
     /// Only resolve the window owner after AX denies a hit. A selection in
     /// the front app takes precedence over any window under the pointer.
     @MainActor static func at(_ point: CGPoint) -> Self? {
-        target(TextCapture.windowOwner(at: point).flatMap(NSRunningApplication.init))
+        TextCapture.windowOwner(at: point).flatMap { target(NSRunningApplication(processIdentifier: $0.pid)) }
     }
 
     var warning: String { String(format: L("appAccess"), name) }
@@ -50,13 +50,7 @@ enum ReadingPermission: String {
 }
 
 extension Scope {
-    var captureDetail: CaptureDetail {
-        switch self {
-        case .word: .words
-        case .line: .lines
-        case .off: .none
-        }
-    }
+    var captureDetail: CaptureDetail { self == .word ? .words : .lines }
 }
 
 extension Preferences {
@@ -127,6 +121,7 @@ struct Dwell {
 @MainActor final class Reader: ObservableObject {
     private let store: UserDefaults
     private let checkAccess: (String?) -> Bool
+    private let pressedMouseButtons: @MainActor () -> Int
     @Published var preferences: Preferences {
         didSet {
             guard oldValue != preferences else { return }
@@ -141,7 +136,7 @@ struct Dwell {
             }
             if oldValue.speed != preferences.speed { speech.setSpeed(preferences.speed) }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
-                oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { highlight.hide() }
+                oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { mark() }
         }
     }
     @Published private(set) var hasAnyAccess: Bool
@@ -171,7 +166,13 @@ struct Dwell {
     private var localShortcut: Any?
     private var movementMonitor: Any?
     private var interactionMonitors: [Any] = []
-    private var positionValid = true
+    /// The passage being read and the range spoken last, or nil if the highlight can't follow it.
+    private(set) var marked: (passage: Passage, finder: PositionFinder, range: NSRange?)? { didSet { mark() } }
+    private var pendingMark: Task<Void, Never>?
+    /// Ends when there's another word to look for.
+    private var pause: Task<Void, Never>?
+    /// When the text should have stopped moving after a scroll.
+    private var steady = ContinuousClock.now
     private var dwell = Dwell()
     private var pendingHover: Task<Void, Never>?
     private var pendingRead: Task<Void, Never>?
@@ -179,9 +180,11 @@ struct Dwell {
 
     init(store: UserDefaults = .standard,
          checkAccess: @escaping (String?) -> Bool = { TextCapture.checkAccess(to: $0) },
+         pressedMouseButtons: @escaping @MainActor () -> Int = { NSEvent.pressedMouseButtons },
          speech: SpeechEngine? = nil) {
         self.store = store
         self.checkAccess = checkAccess
+        self.pressedMouseButtons = pressedMouseButtons
         self.speech = speech ?? SpeechEngine()
         hasAnyAccess = checkAccess(nil)
         preferences = Preferences.load(from: store)
@@ -380,8 +383,8 @@ struct Dwell {
         }
     }
 
-    /// The shortcut also needs to notice when a click or scroll makes its
-    /// captured rectangles stale. Never monitor movement for shortcut mode.
+    /// The shortcut also needs to notice when a click or scroll moves or covers
+    /// the marked word. Never monitor movement for shortcut mode.
     private func updateInteractionMonitors() {
         guard preferences.hover || active == .shortcut else {
             interactionMonitors.forEach { NSEvent.removeMonitor($0) }
@@ -415,7 +418,7 @@ struct Dwell {
         else { resetHover(keepingSelection: local || event == .scrollWheel) }
         cancelLookup()
         if stops { stop() }
-        invalidateGeometry()
+        moveHighlight()
     }
 
     func changedApp() {
@@ -423,14 +426,56 @@ struct Dwell {
         if active == .hover || pendingRead != nil { stop() }
         // A shortcut starts explicit playback. Keep listening while working
         // in another app, without drawing over the newly active window.
-        invalidateGeometry()
+        moveHighlight()
     }
 
-    private func invalidateGeometry() {
-        if (active == .shortcut || active == .hover) && positionValid {
-            positionValid = false
-            highlight.hide()
+    /// The word may be somewhere else now, or behind another window. Look for it once things settle.
+    private func moveHighlight() {
+        highlight.hide()
+        steady = .now + .milliseconds(200)
+        pendingMark?.cancel()
+        pendingMark = nil
+        // Nothing can tell where text from an image went.
+        if marked?.passage.sources.isEmpty == true { marked = nil } else { mark() }
+    }
+
+    private func mark() {
+        pause?.cancel()
+        guard let marked, let range = marked.range, preferences.scope != .off else {
+            pendingMark?.cancel()
+            pendingMark = nil
+            return highlight.hide()
         }
+        guard !marked.passage.sources.isEmpty else { return show(marked.passage.bounds(for: range, scope: preferences.scope)) }
+        // Look for one word at a time, and then for the latest one. A slow app can't answer for every word.
+        guard pendingMark == nil else { return }
+        pendingMark = Task { [weak self, steady] in
+            var moved = steady
+            try? await Task.sleep(until: steady, clock: .continuous)
+            while !Task.isCancelled, let self, let (_, finder, range) = self.marked, let range {
+                // A dragged window or scroll bar moves the text until the button is up.
+                guard self.pressedMouseButtons() == 0 else {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    moved = .now
+                    continue
+                }
+                let scope = self.preferences.scope
+                let rect = await finder.position(of: range, wholeLine: scope == .line, moved: moved)
+                guard !Task.isCancelled else { return }
+                guard self.preferences.scope == scope else { continue }
+                // The next word is usually on the same line, but the marker for this one would be late.
+                let isLatest = self.marked?.range == range
+                if isLatest || scope == .line { self.show(rect, lasting: .milliseconds(500)) }
+                guard isLatest else { continue }
+                // Page Down, a keyboard shortcut or an edit can also move the text during a long word.
+                self.pause = Task { try? await Task.sleep(for: rect == nil ? .seconds(2) : .milliseconds(250)) }
+                await self.pause?.value
+            }
+        }
+    }
+
+    private func show(_ rect: CGRect?, lasting: Duration? = nil) {
+        if let rect { highlight.show(rect, with: preferences, lasting: lasting) } else { highlight.hide() }
     }
 
     func resetHover(keepingSelection: Bool = false) {
@@ -498,14 +543,14 @@ struct Dwell {
 
     private func read(at point: CGPoint?, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
-        positionValid = true
         let detail = preferences.captureDetail(for: trigger)
         if local || NSApp.isActive {
-            if let passage = sampleView?.passage(at: point, detail: detail), point != nil || passage.isSelection {
-                if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger, source: .sample) }
+            if let sampleView, let passage = sampleView.passage(at: point, detail: detail), point != nil || passage.isSelection {
+                guard dwell.remember(passage, trigger: trigger) else { return }
+                play(passage, trigger: trigger, source: .sample, previewSelection: sampleView.range(of: passage))
             } else if trigger == .shortcut {
                 // Away from the text, use Listen's inline marker for the full sample.
-                if let sample = sampleView?.passage(at: nil, detail: .none) {
+                if let sample = sampleView?.passage(at: nil, detail: .lines) {
                     play(sample, trigger: .preview, source: .sample)
                 } else {
                     feedback = L("empty")
@@ -582,8 +627,7 @@ struct Dwell {
     func preview() {
         if active != nil { stop(); return }
         let passage = sampleView?.passage(at: nil, detail: .words) ?? Passage(text: sample)
-        let selection = passage.isSelection ? sampleView?.selectedRange() : nil
-        play(passage, trigger: .preview, source: .sample, previewSelection: selection)
+        play(passage, trigger: .preview, source: .sample, previewSelection: sampleView?.range(of: passage))
     }
 
     func preview(_ option: SpeechVoice) {
@@ -600,7 +644,8 @@ struct Dwell {
                       previewSelection: NSRange? = nil, previewVoice: String? = nil) {
         generation &+= 1
         pendingHover?.cancel()
-        highlight.hide()
+        // The sample has its own marker.
+        marked = source == .sample ? nil : (passage, PositionFinder(passage), nil)
         notice.hide()
         active = trigger
         playing = source
@@ -614,15 +659,13 @@ struct Dwell {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.
             guard let self, self.generation == current, previewVoice == nil else { return }
-            if trigger == .preview {
+            if source == .sample {
                 self.previewRange = previewRangeInSample(range, selection: previewSelection)
-            } else if self.positionValid, let rect = passage.bounds(for: range, scope: self.preferences.scope) {
-                self.highlight.show(rect, with: self.preferences)
-            } else { self.highlight.hide() }
+            } else { self.marked?.range = range }
         } completion: { [weak self] result in
             guard let self, self.generation == current else { return }
             self.playing = nil
-            self.highlight.hide()
+            self.marked = nil
             self.previewRange = nil
             self.previewVoice = nil
             switch result {
@@ -644,7 +687,7 @@ struct Dwell {
         pendingHover?.cancel()
         speech.stop()
         playing = nil
-        highlight.hide()
+        marked = nil
         notice.hide()
         previewRange = nil
         previewVoice = nil

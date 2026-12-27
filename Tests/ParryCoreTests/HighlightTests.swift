@@ -1,0 +1,814 @@
+import AppKit
+import ApplicationServices
+import Testing
+@testable import ParryCore
+@testable import parry
+
+/// These tests need their windows on top, so other test runs on this Mac wait. A busy Mac
+/// can also take longer than the 0.2 seconds that parry waits for an app.
+struct OnScreen: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing run: @Sendable () async throws -> Void) async throws {
+        guard testCase != nil else { return try await run() }
+        let file = open("/tmp/parry-on-screen-tests", O_CREAT | O_RDWR, 0o666)
+        defer { close(file) }
+        for _ in 0..<600 where flock(file, LOCK_EX | LOCK_NB) != 0 { try await Task.sleep(for: .milliseconds(100)) }
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
+        defer { AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0) } // The default
+        try await run()
+    }
+}
+
+extension Trait where Self == OnScreen { static var onScreen: Self { OnScreen() } }
+
+/// Hit testing needs a window that isn't fully transparent and that nothing else covers.
+@MainActor func hittableWindow(_ size: CGSize, _ view: NSView, at origin: CGPoint = CGPoint(x: 180, y: 260)) async throws -> NSWindow {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let window = NSWindow(contentRect: CGRect(origin: origin, size: size), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0.05
+    window.level = .statusBar
+    window.title = UUID().uuidString
+    window.contentView = view
+    window.orderFrontRegardless()
+    #expect(try await eventually { window.isOnTop() })
+    return window
+}
+
+private extension NSWindow {
+    /// The window server needs a moment to move windows.
+    func isOnTop(at point: CGPoint? = nil) -> Bool {
+        NSWindow.windowNumber(at: point ?? NSPoint(x: frame.midX, y: frame.midY), belowWindowWithWindowNumber: 0) == windowNumber
+    }
+}
+
+func position(of range: NSRange, in passage: Passage, wholeLine: Bool = false) async -> CGRect? {
+    await PositionFinder(passage).position(of: range, wholeLine: wholeLine, moved: .now)
+}
+
+/// Position in the coordinates that Accessibility uses.
+@MainActor private func box(_ range: NSRange, in view: NSTextView) -> CGRect {
+    let rect = view.accessibilityFrame(for: range)
+    return CGRect(x: rect.minX, y: NSScreen.screens[0].frame.height - rect.maxY, width: rect.width, height: rect.height)
+}
+
+/// These tests read their own windows from another thread. If the main thread draws or lays out text meanwhile, they can crash.
+private final class Editor: NSTextView {
+    override func viewWillDraw() {}
+    override func draw(_ rect: NSRect) {}
+}
+
+@MainActor private func editor(_ string: String, width: CGFloat = 600, wraps: Bool = true) -> (NSScrollView, NSTextView) {
+    let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: width, height: 300)), text = Editor(frame: scroll.bounds)
+    text.layoutManager?.backgroundLayoutEnabled = false
+    text.isVerticallyResizable = true
+    text.font = .systemFont(ofSize: 15)
+    text.string = string
+    if !wraps {
+        text.maxSize = CGSize(width: 10_000, height: 10_000)
+        text.isHorizontallyResizable = true
+        text.textContainer?.widthTracksTextView = false
+        text.textContainer?.size = text.maxSize
+    }
+    scroll.documentView = text
+    text.layoutManager?.ensureLayout(for: text.textContainer!)
+    text.sizeToFit()
+    return (scroll, text)
+}
+
+@MainActor private func editorWindow(_ string: String, width: CGFloat = 600) async throws -> (NSWindow, NSTextView) {
+    let (scroll, text) = editor(string, width: width)
+    return (try await hittableWindow(scroll.frame.size, scroll), text)
+}
+
+/// Wait until the element that shows a text answers at a point.
+private func element(at point: CGPoint, showing text: String) async throws -> AXUIElement {
+    var found: AXUIElement?, status = AXError.success, other: String?
+    for _ in 0..<200 {
+        status = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &found)
+        other = found?.value(kAXValueAttribute) as? String
+        if status == .success, let found, other == text { return found }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    return try #require(nil as AXUIElement?, "Status \(status.rawValue) and \(found?.role ?? "nothing") “\(other ?? "")” at \(point)")
+}
+
+/// The laid out line, without the spaces around it. For the first character of a wrapped
+/// line, accessibilityLine(for:) returns the line before it.
+@MainActor private func line(at index: Int, in view: NSTextView, within limits: NSRange? = nil) -> CGRect {
+    let layout = view.layoutManager!
+    var glyphs = NSRange()
+    layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: index), effectiveRange: &glyphs)
+    var line = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+    if let limits { line = NSIntersectionRange(line, limits) }
+    return box(CapturePage.visible(line, in: view.string as NSString), in: view).intersection(view.window!.contentScreenBox)
+}
+
+private extension CGRect {
+    /// In AppKit's coordinates
+    @MainActor var center: CGPoint { CGPoint(x: midX, y: NSScreen.screens[0].frame.height - midY) }
+}
+
+private extension NSWindow {
+    var contentScreenBox: CGRect { CGRect(x: frame.minX, y: NSScreen.screens[0].frame.height - frame.maxY, width: frame.width, height: frame.height) }
+}
+
+/// Read from a word, as the shortcut does. Point at its first letter, or at the right edge of its last one.
+@MainActor private func read(_ word: String, in view: NSTextView, atEnd: Bool = false) async throws -> Passage {
+    let rect = box((view.string as NSString).range(of: word), in: view), text = view.string
+    let point = CGPoint(x: atEnd ? rect.maxX - 1 : rect.minX + 1, y: rect.midY)
+    let detail = Preferences().captureDetail(for: .shortcut)
+    let result = try await Task.detached {
+        try CaptureAccessibility.pointed(at: point, hit: await element(at: point, showing: text), detail: detail)
+    }.value
+    var passage: Passage?
+    if case .complete(.found(let found)) = result { passage = found }
+    return try #require(passage, "\(result) at \(word)").startingAtPointedWord()
+}
+
+private extension Passage {
+    init(text: String, sources: [TextSource]) {
+        self.init(text: text)
+        self.sources = sources
+    }
+}
+
+private extension NSString {
+    func ranges(of words: [String]) -> [NSRange] { words.map(range(of:)) }
+}
+
+@Suite(.serialized, .onScreen) struct HighlightTests {
+
+@Test @MainActor func highlightFindsEveryWordOfALongTextWhereverItScrolls() async throws {
+    let words = (1...3000).map { "word\($0)" + ($0 % 90 == 0 ? ".\r\n\r\n🦜" : "") }
+    let (window, view) = try await editorWindow(words.joined(separator: " "))
+    defer { window.close() }
+    let source = view.string as NSString
+    let passage = try await read("word3", in: view), text = passage.text as NSString
+    #expect(passage.text.hasPrefix("word3 word4"))
+    #expect(passage.text.hasSuffix("word2970.\r\n\r\n🦜 " + words[2970...].joined(separator: " ")))
+    for word in ["word3 ", "word1500", "word2971", "word3 "] {
+        let spoken = text.range(of: word.trimmingCharacters(in: .whitespaces)), own = source.range(of: word.trimmingCharacters(in: .whitespaces))
+        if word != "word3 " {
+            for wholeLine in [false, true] { #expect(await position(of: spoken, in: passage, wholeLine: wholeLine) == nil) }
+        }
+        view.scrollRangeToVisible(own)
+        #expect(await position(of: spoken, in: passage) == box(own, in: view))
+        // The first line starts before the reading does.
+        #expect(await position(of: spoken, in: passage, wholeLine: true) == line(at: own.location, in: view))
+    }
+    // Every word in the window, including the first and the last one of each line
+    let shown = view.accessibilityVisibleCharacterRange()
+    var rows = Set<CGFloat>()
+    for number in 1...3000 {
+        let own = source.range(of: "word\(number) ")
+        guard own.length > 0, number >= 3, NSIntersectionRange(own, shown) == own, number % 90 != 0 else { continue }
+        let word = NSRange(location: own.location, length: own.length - 1), row = line(at: word.location, in: view)
+        guard row.minY > window.contentScreenBox.minY, row.maxY < window.contentScreenBox.maxY else { continue }
+        rows.insert(row.minY)
+        #expect(await position(of: text.range(of: "word\(number)"), in: passage, wholeLine: true) == row, "\(number)")
+    }
+    #expect(rows.count > 10)
+    // Reading can start at the first letter of a wrapped line, and at the last one.
+    view.scroll(.zero)
+    let second = NSMaxRange(view.accessibilityRange(forLine: 0))
+    let start = source.substring(from: second).prefix { $0 != " " }, end = source.substring(to: second).split(separator: " ").last!
+    #expect(try await read(String(start), in: view).text.hasPrefix(start + " "))
+    #expect(try await read(String(end), in: view, atEnd: true).text.hasPrefix(end + " " + start + " "))
+}
+
+@Test @MainActor func highlightOnlyShowsWhatIsOnTop() async throws {
+    let (window, view) = try await editorWindow("one two three")
+    defer { window.close() }
+    let passage = try await read("one", in: view), word = NSRange(location: 4, length: 3), expected = box(word, in: view)
+    #expect(await position(of: word, in: passage) == expected)
+    window.level = .init(NSWindow.Level.floating.rawValue - 1) // The highlight is above it.
+    let marker = Highlight()
+    marker.show(expected.insetBy(dx: -40, dy: -40), with: Preferences())
+    defer { marker.hide() }
+    #expect(try await eventually { Self.markerFrame()?.contains(expected.center) == true && window.isOnTop(at: expected.center) })
+    #expect(await position(of: word, in: passage) == expected, "parry's own highlight must not hide the word")
+    marker.show(.null, with: Preferences())
+    #expect(Self.markerFrame() == nil)
+    // The same text in another window, such as the next tab
+    let (cover, _) = try await editorWindow("one two three")
+    #expect(await position(of: word, in: passage) == nil)
+    cover.close()
+    #expect(try await eventually { window.isOnTop(at: expected.center) })
+    #expect(await position(of: word, in: passage) == expected)
+    window.setFrameOrigin(NSPoint(x: 230, y: 300))
+    let moved = expected.offsetBy(dx: 50, dy: -40)
+    #expect(try await eventually { window.isOnTop(at: moved.center) })
+    #expect(await position(of: word, in: passage) == moved)
+}
+
+@Test @MainActor func highlightMarksOnlyTheWordIfALineIsPartlyHidden() async throws {
+    let (window, view) = try await editorWindow("one two three four five six seven")
+    defer { window.close() }
+    let passage = try await read("one", in: view), word = NSRange(location: 0, length: 3)
+    #expect(await position(of: word, in: passage, wholeLine: true) == line(at: 0, in: view))
+    let last = box((view.string as NSString).range(of: "seven"), in: view).center
+    let cover = try await hittableWindow(CGSize(width: 60, height: 60), NSView(), at: CGPoint(x: last.x - 30, y: last.y - 30))
+    #expect(await position(of: word, in: passage, wholeLine: true) == box(word, in: view))
+    cover.close()
+
+    // A line that doesn't wrap continues under the next pane.
+    let (left, long) = editor((1...80).map { "word\($0)" }.joined(separator: " "), width: 300, wraps: false), (right, _) = editor("Notes")
+    right.frame.origin.x = 300
+    let panes = NSView(frame: CGRect(x: 0, y: 0, width: 600, height: 300))
+    panes.subviews = [left, right]
+    let split = try await hittableWindow(panes.frame.size, panes)
+    defer { split.close() }
+    let words = try await read("word1", in: long), first = NSRange(location: 0, length: 5)
+    #expect(await position(of: first, in: words, wholeLine: true) == box(first, in: long))
+}
+
+@Test @MainActor func highlightWorksInAPopoverButNotUnderOne() async throws {
+    let (window, view) = try await editorWindow("one two three")
+    defer { window.close() }
+    let passage = try await read("one", in: view), word = NSRange(location: 4, length: 3)
+    let (content, text) = editor("four five six", width: 200)
+    let popover = NSPopover()
+    popover.animates = false
+    popover.contentViewController = NSViewController()
+    popover.contentViewController?.view = content
+    popover.contentSize = CGSize(width: 200, height: 300)
+    popover.show(relativeTo: view.bounds.insetBy(dx: 0, dy: 100), of: view, preferredEdge: .minY)
+    defer { popover.close() }
+    let own = try #require(content.window)
+    own.level = .statusBar
+    own.setFrameOrigin(NSPoint(x: window.frame.minX - 10, y: window.frame.minY))
+    #expect(try await eventually { own.isOnTop(at: box(word, in: view).center) && own.isOnTop(at: box(word, in: text).center) })
+    #expect(await position(of: word, in: passage) == nil)
+    let inside = try await read("four", in: text)
+    #expect(await position(of: word, in: inside, wholeLine: true) == line(at: 0, in: text))
+}
+
+@Test @MainActor func highlightOnlyMarksTextInItsOldPlace() async throws {
+    let rows = ["A", "B", "C"].map { $0 + " 12345678 target 12345678\n" }
+    let original = "First. " + rows.joined() + "A bird saw a cat and a 🦜"
+    let (window, view) = try await editorWindow(original)
+    defer { window.close() }
+    let passage = try await read("First", in: view), text = passage.text as NSString, finder = PositionFinder(passage)
+    let target = text.range(of: "target", options: .backwards)
+    let words = text.ranges(of: ["bird", "a cat", "and", "🦜"]).map { NSRange(location: $0.location, length: min($0.length, 4)) } + [target]
+    func areMarked() async -> Bool {
+        for word in words {
+            let start = text.rangeOfComposedCharacterSequence(at: word.location)
+            guard await finder.position(of: word, wholeLine: false, moved: .now)?.minX == box(start, in: view).minX else { return false }
+        }
+        return true
+    }
+    func edit(_ range: NSRange, _ new: String) { view.insertText(new, replacementRange: range) }
+    #expect(await areMarked())
+    edit(NSRange(location: 0, length: 0), "Hello! ")
+    for word in words {
+        for wholeLine in [false, true] { #expect(await finder.position(of: word, wholeLine: wholeLine, moved: .now) == nil) }
+    }
+    edit(NSRange(location: 0, length: 7), "")
+    #expect(await areMarked())
+    // The row before has the same words.
+    edit(text.range(of: rows[2]), "")
+    #expect(await finder.position(of: target, wholeLine: false, moved: .now) == nil)
+    // “a” is now a letter of “cat”.
+    view.string = original
+    edit(text.range(of: "A b"), "")
+    #expect(await finder.position(of: words[1], wholeLine: false, moved: .now) == nil)
+    // An answer in a chat can still grow.
+    view.string = original
+    edit(NSRange(location: text.length, length: 0), " and more")
+    #expect(await areMarked())
+    view.string = "Gone"
+    for word in words { #expect(await finder.position(of: word, wholeLine: false, moved: .now) == nil) }
+}
+
+/// A web page splits a line into several elements, and each one can change.
+@Test @MainActor func highlightMarksOnlyTheWordBesideChangedText() async throws {
+    let page = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
+    let left = Host(frame: CGRect(x: 0, y: 0, width: 70, height: 100)), right = Host(frame: CGRect(x: 70, y: 0, width: 230, height: 100))
+    (left.text, right.text) = ("one two", "three four five")
+    page.subviews = [left, right]
+    let window = try await hittableWindow(page.frame.size, page)
+    defer { window.close() }
+    var sources = try await left.passage().sources + right.passage().sources
+    sources[1].start = 8
+    let passage = Passage(text: "one two three four five", sources: sources), finder = PositionFinder(passage)
+    let moved = ContinuousClock.now, one = NSRange(location: 0, length: 3), four = NSRange(location: 14, length: 4)
+    func line(at word: NSRange) async -> CGRect? { await finder.position(of: word, wholeLine: true, moved: moved) }
+    let whole = left.box(NSRange(location: 0, length: 7)).union(right.box(NSRange(location: 0, length: 15)))
+    for word in [one, four] { #expect(await line(at: word) == whole) }
+    right.text = "other text here"
+    #expect(await line(at: one) == left.box(one))
+    // The remembered line now starts before its element does.
+    right.text = "Oh, three four five"
+    #expect(await line(at: four) == nil)
+    #expect(await line(at: one) == left.box(one))
+    right.text = "three four five and more"
+    #expect(await line(at: one) == whole)
+}
+
+/// Chrome answers a hit test at a new point with an estimate, and with the real element if it's asked there again.
+private final class EstimatingPage: NSView {
+    var estimate: NSView?
+    private var last: NSPoint?
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        defer { last = point }
+        return point == last ? super.hitTest(point) : estimate ?? super.hitTest(point)
+    }
+}
+
+@Test @MainActor func highlightTrustsAnEstimateOnlyAtTheEndsOfALine() async throws {
+    let page = EstimatingPage(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
+    let left = Host(frame: CGRect(x: 0, y: 0, width: 70, height: 100)), right = Host(frame: CGRect(x: 70, y: 0, width: 230, height: 100))
+    (left.text, right.text) = ("one two", "three four five")
+    page.subviews = [left, right]
+    let window = try await hittableWindow(page.frame.size, page)
+    defer { window.close() }
+    let sources = try await left.passage().sources + right.passage().sources
+    func passage(separator: String) -> Passage {
+        var sources = sources
+        sources[1].start = 7 + separator.utf16.count
+        return Passage(text: left.text + separator + right.text, sources: sources)
+    }
+    let line = passage(separator: " "), one = NSRange(location: 0, length: 3), two = NSRange(location: 4, length: 3)
+    let whole = left.box(NSRange(location: 0, length: 7)).union(right.box(NSRange(location: 0, length: 15)))
+    for (word, sibling) in [(one, right), (NSRange(location: 14, length: 4), left)] {
+        page.estimate = sibling
+        #expect(await position(of: word, in: line, wholeLine: true) == whole)
+    }
+    // Other text of the same reading covers the word, such as a sticky heading or label.
+    page.estimate = nil
+    right.frame = page.bounds
+    for passage in [line, passage(separator: "\n\n")] {
+        for wholeLine in [false, true] { #expect(await position(of: one, in: passage, wholeLine: wholeLine) == nil) }
+    }
+    // A short heading only covers the start of the line.
+    right.frame.size.width = 30
+    #expect(await position(of: two, in: passage(separator: "\n\n"), wholeLine: true) == left.box(two))
+    // A title is cut off before the next text on its line.
+    left.frame.size.width = 40
+    right.frame = CGRect(x: 40, y: 0, width: 260, height: 100)
+    #expect(await position(of: two, in: line) == nil)
+    for wholeLine in [false, true] { #expect(await position(of: one, in: line, wholeLine: wholeLine) == left.box(one)) }
+}
+
+@Test @MainActor func highlightFindsARangeThatStartsBeforeItsParagraph() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
+    defer { window.close() }
+    view.text = "… sang"
+    var sources = try await view.passage().sources
+    sources[0].start = 9
+    let passage = Passage(text: "one two\n\n… sang", sources: sources)
+    // A voice can report the line breaks together with the “…”.
+    for (length, word, line) in [(3, view.box(NSRange(location: 0, length: 1)), view.box(NSRange(location: 0, length: 6))), (2, nil, nil)] {
+        let gap = NSRange(location: 7, length: length)
+        #expect(await position(of: gap, in: passage) == word)
+        #expect(await position(of: gap, in: passage, wholeLine: true) == line)
+    }
+}
+
+@Test @MainActor func highlightedLinesStayInsideTheSelection() async throws {
+    let (window, view) = try await editorWindow("zero one two three\r\nfour שלום עולם five", width: 100)
+    defer { window.close() }
+    let source = view.string as NSString
+    let start = source.range(of: "two").location, selected = NSRange(location: start, length: source.range(of: "עולם").location + 4 - start)
+    view.setSelectedRange(selected)
+    let passage = try await selection(at: box(source.range(of: "zero"), in: view), showing: view.string)
+    #expect(passage.isSelection && passage.lines.isEmpty && passage.words.isEmpty)
+    let text = passage.text as NSString
+    #expect(text as String == source.substring(with: selected))
+    for word in ["two", "three", "four", "שלום", "עולם"] {
+        let own = source.range(of: word)
+        #expect(await position(of: text.range(of: word), in: passage) == box(own, in: view), "\(word)")
+        #expect(await position(of: text.range(of: word), in: passage, wholeLine: true)
+            == line(at: own.location, in: view, within: selected), "\(word)")
+    }
+    // A voice can report punctuation, several words or a range past the end.
+    #expect(await position(of: NSRange(location: 0, length: 9), in: passage) == box(source.range(of: "two"), in: view))
+    for range in [NSRange(location: text.length, length: 4), NSRange(location: NSNotFound, length: 0)] {
+        #expect(await position(of: range, in: passage) == nil)
+    }
+}
+
+/// Japanese voices can report several words at once.
+@Test @MainActor func highlightStaysOnOneRowOfJapaneseText() async throws {
+    let string = "今日はとても良い天気ですから散歩に行きましょう", text = string as NSString
+    let (window, view) = try await editorWindow(string, width: 110)
+    defer { window.close() }
+    let passage = try await read("今日", in: view)
+    var words = [NSRange](), wraps = 0
+    text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byWords) { _, word, _, _ in words.append(word) }
+    for (word, next) in zip(words, words.dropFirst()) {
+        let first = box(word, in: view), both = box(word.union(next), in: view)
+        guard first.height < 25, box(next, in: view).height < 25 else { continue } // Main also marks a word that wraps.
+        if both.height > 25 { wraps += 1 }
+        #expect(await position(of: word.union(next), in: passage) == (both.height > 25 ? first : both), "\(text.substring(with: word))")
+    }
+    #expect(wraps > 0)
+}
+
+private func selection(at rect: CGRect, showing text: String) async throws -> Passage {
+    let result = try await Task.detached {
+        try CaptureAccessibility.selection(in: await element(at: CGPoint(x: rect.midX, y: rect.midY), showing: text), ignoringSelection: nil)
+    }.value
+    var passage: Passage?
+    if case .found(let found) = result { passage = found }
+    return try #require(passage, "\(String(describing: result))")
+}
+
+/// Text whose app counts, delays or refuses requests.
+private final class Host: WebText {
+    /// What the app shares besides the bounds of a range
+    enum Shares { case ranges, value, title, label, selection }
+    var text = "one two three"
+    var shares = Shares.ranges
+    var requests = [String]()
+    var onRequest: (String) -> Void = { _ in }
+    var delay = 0.0
+    var protects = false
+    var selected = NSRange()
+    var rowLength: Int?
+    var scrolled: CGFloat = 0
+    /// Whether the app returns more than the line that it's asked for
+    var isBroken = false
+    private func log<T>(_ name: String, _ value: T) -> T {
+        requests.append(name)
+        onRequest(name)
+        Thread.sleep(forTimeInterval: delay)
+        return value
+    }
+    /// Whether the app only shares the frame of the whole text
+    private var isLabel: Bool { [.title, .label].contains(shares) }
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { isLabel ? .button : .textArea }
+    override func accessibilityTitle() -> String? { shares == .title ? text : nil }
+    override func accessibilityValue() -> Any? { [.ranges, .value, .label].contains(shares) ? log("value", text) : nil }
+    override func isAccessibilityProtectedContent() -> Bool { log("protected", protects) }
+    override func accessibilityLine(for index: Int) -> Int { isLabel ? 0 : super.accessibilityLine(for: index) }
+    override func accessibilityRange(forLine line: Int) -> NSRange {
+        isLabel ? NSRange(location: 0, length: text.utf16.count) : super.accessibilityRange(forLine: line)
+    }
+    override func accessibilityString(for range: NSRange) -> String? {
+        guard shares == .ranges else { return nil }
+        let answer = (text as NSString).substring(with: range)
+        return log("string", isBroken && requests.contains("bounds") ? answer + " and more" : answer)
+    }
+    override func accessibilitySelectedText() -> String? {
+        (text as NSString).substring(with: NSRange(location: selected.location, length: min(7, text.utf16.count - selected.location)))
+    }
+    override func accessibilitySelectedTextRange() -> NSRange { selected }
+    override func accessibilityFrame(for range: NSRange) -> NSRect {
+        guard !isLabel else { return .zero }
+        let row = rowLength ?? .max, first = range.location / row, last = (NSMaxRange(range) - 1) / row, origin = window!.convertPoint(toScreen: frame.origin)
+        let x = first == last ? range.location % row : 0, length = first == last ? range.length : row
+        return log("bounds", CGRect(x: origin.x + CGFloat(x * 10), y: origin.y + 50 + scrolled - CGFloat(last * 20),
+                                    width: CGFloat(length * 10), height: CGFloat((last - first) * 20 + 20)))
+    }
+    /// All of the text in a reading, without the capture
+    func passage() async throws -> Passage {
+        let rect = box(NSRange(location: 0, length: 1)), text = text
+        let element = try await Task.detached { try await element(at: CGPoint(x: rect.midX, y: rect.midY), showing: text) }.value
+        return Passage(text: text, sources: [TextSource(element: element, text: text, location: 0, start: 0)])
+    }
+    func box(_ range: NSRange) -> CGRect {
+        let rect = CGRect(x: window!.frame.minX + frame.minX + CGFloat(range.location * 10), y: window!.frame.minY + 50, width: CGFloat(range.length * 10), height: 20)
+        return CGRect(x: rect.minX, y: NSScreen.screens[0].frame.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+}
+
+@Test @MainActor func highlightAsksForNothingOnceContentIsProtected() async throws {
+    let group = Host(frame: CGRect(x: 0, y: 0, width: 200, height: 100)), view = Host(frame: group.bounds)
+    group.addSubview(view)
+    let window = try await hittableWindow(group.frame.size, group)
+    defer { window.close() }
+    let word = NSRange(location: 4, length: 3), finder = PositionFinder(try await view.passage())
+    func lookup(moved: ContinuousClock.Instant = .now) async -> CGRect? {
+        view.requests = []
+        return await finder.position(of: word, wholeLine: true, moved: moved)
+    }
+    #expect(await lookup() == view.box(NSRange(location: 0, length: 13)))
+    view.protects = true
+    #expect(await lookup() == nil)
+    #expect(Set(view.requests) == ["protected"])
+    view.protects = false
+    #expect(await lookup() != nil)
+    // After a click, scroll or app switch, a parent is checked at once. Otherwise within a second.
+    group.protects = true
+    #expect(await lookup() == nil)
+    #expect(Set(view.requests) == ["protected"])
+    group.protects = false
+    #expect(await lookup() != nil)
+    group.protects = true
+    #expect(await lookup() == nil)
+    group.protects = false
+    let moved = ContinuousClock.now
+    #expect(await lookup(moved: moved) != nil)
+    group.protects = true
+    let start = ContinuousClock.now
+    while await lookup(moved: moved) != nil, .now < start + .seconds(3) { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(.now - start < .seconds(1))
+    #expect(Set(view.requests) == ["protected"])
+    // A slow lookup can't outlast that check.
+    group.protects = false
+    view.delay = 0.06
+    view.rowLength = 30
+    var since: ContinuousClock.Instant?, late = [String]()
+    view.onRequest = { name in
+        if name == "string", since == nil { (group.protects, since) = (true, .now) }
+        if let since, .now - since > .seconds(1) { late.append(name) }
+    }
+    view.text = String(repeating: view.text + " ", count: 200)
+    let slow = PositionFinder(try await view.passage())
+    #expect(await slow.position(of: word, wholeLine: true, moved: .now) == nil)
+    #expect(since != nil && late.isEmpty, "\(late)")
+}
+
+@Test @MainActor func highlightStopsAskingWhenItIsNoLongerNeeded() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
+    defer { window.close() }
+    let passage = try await view.passage(), word = NSRange(location: 4, length: 3), finder = PositionFinder(passage)
+    for request in ["protected", "string", "bounds"] {
+        view.requests = []
+        let stopped = Task { await finder.position(of: word, wholeLine: true, moved: .now) }
+        view.onRequest = { if $0 == request { stopped.cancel() } }
+        #expect(await stopped.value == nil)
+        #expect(view.requests.firstIndex(of: request) == view.requests.count - 1, "\(view.requests)")
+    }
+    view.onRequest = { _ in }
+
+    // A new word every 50 ms, each replacing the last, from an app that takes 30 ms for every answer
+    view.delay = 0.03
+    view.requests = []
+    var pending: Task<CGRect?, Never>?
+    for _ in 0..<30 {
+        pending?.cancel()
+        pending = Task { await finder.position(of: word, wholeLine: false, moved: .now) }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    pending?.cancel()
+    _ = await pending?.value
+    let count = view.requests.count
+    #expect(count > 1 && count < 30, "\(count) requests of 30 ms in 1.5 s")
+    // Once a word lasts long enough, it's found again.
+    for _ in 0..<2 { #expect(await finder.position(of: word, wholeLine: false, moved: .now) != nil) }
+}
+
+/// Some apps only share a title or the selected text. Others don't share trustworthy ranges, or answer with too much.
+@Test @MainActor func highlightWorksWithWhatAnAppShares() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
+    defer { window.close() }
+    let whole = NSRange(location: 0, length: 13), word = NSRange(location: 4, length: 3), point = view.box(whole).center
+    let element = try #require(try await view.passage().sources.first).element
+    // Browsers can count line breaks differently, or start at the paragraph instead of the page.
+    for shares in [Host.Shares.ranges, .value, .selection] {
+        view.shares = shares
+        for (length, isHighlighted) in [(7, true), (8, false), (3, false)] {
+            view.selected = NSRange(location: 0, length: length)
+            let result = try await Task.detached { try CaptureAccessibility.selection(in: element, ignoringSelection: nil) }.value
+            guard case .found(let passage) = result else { Issue.record("Missing selection"); return }
+            #expect(passage.text == "one two")
+            #expect(await position(of: word, in: passage) == (isHighlighted ? view.box(word) : nil))
+            guard shares == .selection, isHighlighted else { continue }
+            // The same words are selected somewhere else.
+            view.text = "six one two x"
+            view.selected.location = 4
+            #expect(await position(of: word, in: passage) == nil)
+            view.text = "one two three"
+        }
+    }
+    for shares in [Host.Shares.title, .label] {
+        view.text = "one two three"
+        view.shares = shares
+        let frame = view.box(NSRange(location: 0, length: 20)).insetBy(dx: 0, dy: -40)
+        let result = try await Task.detached {
+            try CaptureAccessibility.pointed(at: CGPoint(x: frame.midX, y: frame.midY), hit: element, detail: .words)
+        }.value
+        guard case .complete(.found(let label)) = result else { Issue.record("Missing label at \(point)"); return }
+        #expect(label.text == view.text)
+        #expect(await position(of: word, in: label) == label.lines[0].rect)
+        let cover = try await hittableWindow(CGSize(width: 60, height: 100), NSView(), at: CGPoint(x: window.frame.maxX - 60, y: window.frame.minY))
+        for wholeLine in [false, true] { #expect(await position(of: word, in: label, wholeLine: wholeLine) == nil) }
+        cover.close()
+        #expect(try await eventually { window.isOnTop(at: CGPoint(x: window.frame.maxX - 30, y: window.frame.midY)) })
+        // The end is too far away to matter for the word itself.
+        view.text = "one two threw"
+        for wholeLine in [false, true] { #expect(await position(of: NSRange(location: 0, length: 3), in: label, wholeLine: wholeLine) == nil) }
+        view.text = "six"
+        #expect(await position(of: word, in: label) == nil)
+    }
+
+    view.text = "one two three"
+    view.shares = .ranges
+    let sources = [TextSource(element: element, text: view.text, location: 0, start: 0),
+                   TextSource(element: element, text: "one", location: 0, start: 14)]
+    view.requests = []
+    view.isBroken = true
+    #expect(await position(of: word, in: Passage(text: "one two three one", sources: sources), wholeLine: true) == view.box(word))
+}
+
+/// Chrome doesn't share the lines of web text, so each one is found by its bounds.
+@Test(arguments: [true, false]) @MainActor func highlightFindsEachLineOfWebTextOnce(sharesRanges: Bool) async throws {
+    let view = Host()
+    view.rowLength = 30
+    view.text = String(repeating: "word1 word2 word3 word4 word5 ", count: 200)
+    let window = try await hittableWindow(CGSize(width: 650, height: 100), view)
+    defer { window.close() }
+    let finder = PositionFinder(try await view.passage()), start = ContinuousClock.now
+    if !sharesRanges { view.shares = .value }
+    func line(at location: Int) async -> CGRect? {
+        view.requests = []
+        return await finder.position(of: NSRange(location: location, length: 5), wholeLine: true, moved: start)
+    }
+    func row(_ length: Int) -> CGRect { view.box(NSRange(location: 0, length: length)).offsetBy(dx: 0, dy: 20) }
+    var counts = [(values: Int, bounds: Int)]()
+    for location in [30, 36, 42, 48] {
+        #expect(await line(at: location) == row(29))
+        counts.append((view.requests.filter { $0 == "value" }.count, view.requests.filter { $0 == "bounds" }.count))
+    }
+    print("Requests for each word of a web line:", counts)
+    #expect(counts[0].values == 1)
+    let isFresh = .now - start < .milliseconds(500)
+    #expect(!isFresh || counts.dropFirst().allSatisfy { $0 == (sharesRanges ? 0 : 1, 2) })
+    // Now the text wraps after three words, and then after six.
+    view.rowLength = 18
+    #expect(await line(at: 24) == row(17))
+    view.rowLength = 36
+    let change = ContinuousClock.now, wider = view.box(NSRange(location: 0, length: 35))
+    while await line(at: 24) != wider, .now - change < .seconds(3) { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(.now - change < .seconds(1))
+    // The eleventh row, below the page and then in it
+    #expect(await line(at: 360) == nil)
+    view.scrolled = 200
+    #expect(await line(at: 360) == wider)
+}
+
+/// A phrase of Kokoro audio that is all quiet voice, so its words are spread over all of it.
+private static func phrase(seconds: Int) -> Data {
+    let samples = (0..<24000 * seconds).map { Int16(340 * sin(Double($0) * .pi / 60)) }
+    var bytes = Data()
+    func add<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { bytes.append(contentsOf: $0) } }
+    add(UInt32(44 + samples.count * 2)) // The length that the helper sends first
+    bytes += Data("RIFF".utf8); add(UInt32(36 + samples.count * 2)); bytes += Data("WAVEfmt ".utf8)
+    add(UInt32(16)); add(UInt16(1)); add(UInt16(1)); add(UInt32(24000)); add(UInt32(48000)); add(UInt16(2)); add(UInt16(16))
+    bytes += Data("data".utf8); add(UInt32(samples.count * 2))
+    samples.forEach { add($0) }
+    return bytes
+}
+
+/// The marker on the screen
+@MainActor private static func markerFrame() -> CGRect? {
+    NSApp.windows.first { ($0 as? NSPanel)?.ignoresMouseEvents == true && $0.isVisible && $0.level == .floating }?.frame
+}
+
+/// A reading of a text view by the real reader, with recorded audio.
+@MainActor private final class Reading {
+    let reader: Reader, passage: Passage, view: NSTextView
+    var pressedMouseButtons = 0
+    private let helper: FakeHelper, audio: URL
+
+    init(_ passage: Passage, of view: NSTextView, seconds: Int, scope: Scope = .word) throws {
+        (self.passage, self.view) = (passage, view)
+        audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try HighlightTests.phrase(seconds: seconds).write(to: audio)
+        helper = try FakeHelper("while read request; do cat '\(audio.path)'; done")
+        var pressed: () -> Int = { 0 }
+        reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, pressedMouseButtons: { pressed() },
+                        speech: SpeechEngine(contents: helper.contents))
+        reader.preferences.scope = scope
+        pressed = { [unowned self] in pressedMouseButtons }
+        reader.lookup(for: .shortcut) { .found(passage) }
+    }
+
+    func end() {
+        reader.stop()
+        helper.remove()
+        try? FileManager.default.removeItem(at: audio)
+    }
+
+    /// Whether the marker is where the word that the voice reported last, or its line, is now
+    func isRight() -> Bool {
+        guard let marker = HighlightTests.markerFrame(), let spoken = reader.marked?.range else { return false }
+        let start = view.string.utf16.count - passage.text.utf16.count, height = NSScreen.screens[0].frame.height
+        let word = NSRange(location: start + spoken.location, length: spoken.length)
+        let rect = reader.preferences.scope == .word ? box(word, in: view) : line(at: word.location, in: view)
+        let frame = CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
+        return frame.insetBy(dx: -2, dy: -1).integral == marker
+    }
+}
+
+@Test(arguments: [Scope.word, .line]) @MainActor func highlightReturnsToTheSpokenWordAfterAnInteraction(scope: Scope) async throws {
+    let text = (1...400).map { "word\($0)" }.joined(separator: " ")
+    let (window, view) = try await editorWindow(text)
+    defer { window.close() }
+    let reading = try Reading(try await read("word31", in: view), of: view, seconds: 5, scope: scope), reader = reading.reader
+    defer { reading.end() }
+    func marksTheNextWord() async throws -> Bool {
+        let last = reader.marked?.range
+        return try await eventually { reader.marked?.range != last && reading.isRight() }
+    }
+    for _ in 0..<3 { #expect(try await marksTheNextWord()) }
+    for (name, act) in [("scroll", { view.scroll(NSPoint(x: 0, y: 25)); reader.pointerInteraction(.scrollWheel) }),
+                        ("click", { reader.pointerInteraction(.leftMouseDown) }),
+                        ("another app", { reader.changedApp() })] as [(String, () -> Void)] {
+        act()
+        #expect(Self.markerFrame() == nil, "\(name)")
+        #expect(try await marksTheNextWord(), "\(name)")
+        #expect(reader.active == .shortcut)
+    }
+    // Page Down moves the text without telling parry.
+    view.scroll(NSPoint(x: 0, y: 10))
+    #expect(try await marksTheNextWord())
+    view.scroll(NSPoint(x: 0, y: 600))
+    #expect(try await eventually { Self.markerFrame() == nil })
+    view.scroll(.zero)
+    #expect(try await marksTheNextWord())
+    reader.stop()
+    #expect(Self.markerFrame() == nil && reader.marked == nil)
+
+    // Nothing can tell where text in an image went.
+    let area = TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: box(NSRange(location: 0, length: 5), in: view))
+    reader.lookup(for: .shortcut) { .found(Passage(text: text, lines: [area])) }
+    #expect(try await eventually { Self.markerFrame() != nil })
+    reader.pointerInteraction(.scrollWheel)
+    #expect(Self.markerFrame() == nil && reader.marked == nil && reader.active == .shortcut)
+}
+
+/// The shortcut and hover use the same marker in the sample as Listen does, and none above it.
+@Test(arguments: [Trigger.shortcut, .hover, .preview]) @MainActor func sampleMarksTheSpokenWord(trigger: Trigger) async throws {
+    let sample = SampleText(frame: CGRect(x: 0, y: 0, width: 600, height: 100))
+    sample.update("The parrot is green.", preferences: Preferences(), range: nil, isReading: true)
+    let window = try await hittableWindow(sample.frame.size, sample)
+    defer { window.close() }
+    let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Self.phrase(seconds: 1).write(to: audio)
+    let helper = try FakeHelper("while read request; do cat '\(audio.path)'; done")
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { reader.stop(); helper.remove(); try? FileManager.default.removeItem(at: audio) }
+    reader.sampleView = sample
+    reader.preferences.delay = 0.05
+    let word = box(NSRange(location: 4, length: 6), in: sample), point = CGPoint(x: word.midX, y: word.midY)
+    switch trigger {
+    case .shortcut: reader.toggle(at: point, local: true)
+    case .hover: reader.preferences.hover = true; reader.sampleMoved(to: point)
+    case .preview: sample.setSelectedRange(NSRange(location: 4, length: 9)); reader.preview()
+    }
+    let words = [(0, 3), (4, 6), (11, 2), (14, 5)].map(NSRange.init)
+    let expected = trigger == .hover ? words : trigger == .shortcut ? Array(words[1...]) : Array(words[1...2])
+    var marked = [NSRange](), isCovered = false
+    #expect(try await eventually {
+        if let range = reader.previewRange, range != marked.last { marked.append(range) }
+        isCovered = isCovered || Self.markerFrame() != nil
+        return marked.count == expected.count
+    })
+    #expect(marked == expected && !isCovered)
+}
+
+@Test @MainActor func highlightDropsALineOnceFollowChanges() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
+    defer { window.close() }
+    let reading = try Reading(try await view.passage(), of: NSTextView(), seconds: 6, scope: .line)
+    defer { reading.end() }
+    view.onRequest = { if $0 == "bounds" { reading.reader.preferences.scope = .word } }
+    #expect(try await eventually { Self.markerFrame() != nil })
+    #expect(Self.markerFrame()?.width != view.box(NSRange(location: 0, length: 13)).width + 4)
+}
+
+@Test @MainActor func highlightFollowsTextThatMovesDuringALongWord() async throws {
+    let (window, view) = try await editorWindow("one" + String(repeating: "\n", count: 40))
+    defer { window.close() }
+    let passage = Passage(text: "one", sources: try await read("one", in: view).sources.map {
+        TextSource(element: $0.element, text: "one", location: 0, start: 0)
+    })
+    let reading = try Reading(passage, of: view, seconds: 20)
+    defer { reading.end() }
+    func isRight() -> Bool {
+        guard let marker = Self.markerFrame() else { return false }
+        let rect = box(NSRange(location: 0, length: 3), in: view), top = NSScreen.screens[0].frame.height - marker.maxY
+        return abs(marker.minX - rect.minX + 2) <= 1 && abs(top - rect.minY + 1) <= 1
+    }
+    #expect(try await eventually { isRight() })
+    view.scroll(NSPoint(x: 0, y: 5))
+    #expect(!isRight())
+    var start = ContinuousClock.now
+    #expect(try await eventually { isRight() })
+    #expect(.now - start < .seconds(1))
+    // While a window is dragged by its title bar, there's no telling where it goes.
+    reading.pressedMouseButtons = 1
+    reading.reader.pointerInteraction(.leftMouseDown)
+    for step in 1...40 {
+        window.setFrameOrigin(NSPoint(x: 180 + step, y: 260))
+        try await Task.sleep(for: .milliseconds(10))
+        #expect(Self.markerFrame() == nil)
+    }
+    reading.pressedMouseButtons = 0
+    #expect(try await eventually { isRight() })
+    view.string = "new"
+    start = .now
+    #expect(try await eventually { Self.markerFrame() == nil })
+    #expect(.now - start < .seconds(1))
+    #expect(reading.reader.active == .shortcut)
+}
+
+}

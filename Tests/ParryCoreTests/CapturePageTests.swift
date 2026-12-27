@@ -4,20 +4,48 @@ import Testing
 @testable import ParryCore
 @testable import parry
 
+@MainActor private protocol Glyphs: NSView { var glyphs: [CGRect] { get } }
+
+/// Answers like text in Chrome: a length of 0 and no lines, without an error. Its frame ends where the visible part of the page does.
+class WebText: NSView {
+    override func accessibilityNumberOfCharacters() -> Int { 0 }
+    override func accessibilityLine(for index: Int) -> Int { NSNotFound }
+    override func accessibilityRange(forLine line: Int) -> NSRange { NSRange() }
+    func clipped(_ rect: NSRect) -> NSRect {
+        guard let page = window?.frame else { return rect }
+        let bottom = min(max(rect.minY, page.minY), page.maxY), top = min(max(rect.maxY, page.minY), page.maxY)
+        return NSRect(x: rect.minX, y: bottom, width: rect.width, height: top - bottom)
+    }
+}
+
+/// Test pages lie on top of each other. Hits go to the text of the one in front.
+private final class Pages: NSView {
+    nonisolated(unsafe) var front = 0
+    var lastOnTop = true
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let point = window!.convertPoint(toScreen: point)
+        func text(in view: NSView) -> NSView? {
+            if (view as? Glyphs)?.glyphs.contains(where: { $0.contains(point) }) == true { return view }
+            return (lastOnTop ? view.subviews.reversed() : view.subviews).lazy.compactMap(text).first
+        }
+        return text(in: subviews[front])
+    }
+}
+
 // Some tests have a time limit and others block the main thread, so run one at a time.
-@Suite(.serialized) struct CapturePageTests {
+@Suite(.serialized, .onScreen) struct CapturePageTests {
 
 /// Use the test process's own Accessibility tree. No cross-app permission,
 /// screen capture or global mouse movement is needed.
 @Test @MainActor func captureFollowsNestedParagraphsOnlyWithinThePointedPage() async throws {
-    // AppKit registers the process's AX server during launch.
-    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    final class Root: NSView {
+        var front = [NSTextView]() // The groups cover each other. Hits go to these.
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            front.first { $0.convert($0.visibleRect.intersection($0.bounds), to: nil).contains(point) }
+        }
+    }
     let frame = CGRect(x: 120, y: 120, width: 540, height: 440)
-    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.alphaValue = 0
-    window.title = UUID().uuidString
-    let root = try #require(window.contentView)
+    let root = Root(frame: CGRect(origin: .zero, size: frame.size)), window = try await hittableWindow(frame.size, root)
     func group(in parent: NSView, role: String) -> NSView {
         let view = NSView(frame: parent.bounds)
         view.setAccessibilityElement(true)
@@ -46,7 +74,8 @@ import Testing
     let width = (prefix.string as NSString).size(withAttributes: [.font: try #require(prefix.font)]).width
     prefix.frame.size.width = width + 10 // Allow the text view's padding on both sides.
     let link = group(in: body, role: "AXLink")
-    paragraph("ction", in: link, y: 290).frame = CGRect(x: 10 + width, y: 290, width: 60, height: 40)
+    let ction = paragraph("ction", in: link, y: 290)
+    ction.frame = CGRect(x: 10 + width, y: 290, width: 60, height: 40)
     paragraph(".", in: body, y: 290).frame = CGRect(x: 75 + width, y: 290, width: 35, height: 40)
     let column = group(in: body, role: "AXLink")
     paragraph("See also", in: column, y: 290).frame = CGRect(x: 350, y: 290, width: 90, height: 40)
@@ -77,6 +106,7 @@ import Testing
     paragraph("Right", in: columns, y: 190).frame = CGRect(x: 282, y: 190, width: 100, height: 80)
     let nested = group(in: page, role: "AXWebArea")
     nested.frame = CGRect(x: 0, y: 140, width: 540, height: 32)
+    nested.clipsToBounds = true
     let nestedHit = paragraph("Another document.\nBeyond viewport.", in: nested, y: -12)
     let deep = (0..<105).reduce(page) { parent, _ in group(in: parent, role: kAXGroupRole) }
     paragraph("Too deep.", in: deep, y: 140)
@@ -87,12 +117,12 @@ import Testing
     let row = group(in: table, role: kAXRowRole)
     let cell = group(in: row, role: kAXCellRole)
     paragraph("Summary", in: cell, y: 40)
-    paragraph("Last word.", in: cell, y: 0)
+    let last = paragraph("Last word.", in: cell, y: 0)
     let header = group(in: table, role: kAXGroupRole)
     paragraph("Duplicate header.", in: header, y: 40)
     table.setAccessibilityHeader(header)
     paragraph("Outside the page.", in: root, y: 40)
-    window.orderFrontRegardless()
+    root.front = [prefix, ction, last, nestedHit]
     defer { window.close() }
 
     let height = try #require(NSScreen.screens.first).frame.height
@@ -119,7 +149,7 @@ import Testing
         let element = try #require(all.suffix(3).first {
             $0.role == kAXStaticTextRole && $0.frame?.contains(point) == true
         })
-        for detail in [CaptureDetail.words, .lines, .none] {
+        for detail in [CaptureDetail.words, .lines] {
             guard case let .complete(.found(passage)) = try CaptureAccessibility.pointed(
                 at: point, hit: element, detail: detail
             ) else {
@@ -132,16 +162,18 @@ import Testing
             #expect(passage.text == paragraphs.joined(separator: "\n\n"))
             #expect(!passage.isSelection)
             #expect(passage.lines.first?.rect.contains(point) == true)
-            #expect(passage.lines.count == (detail == .none ? 1 : 20))
-            if detail == .words {
-                #expect(passage.words.last.map { (passage.text as NSString).substring(with: $0.range) } == "word")
-                let section = (passage.text as NSString).range(of: "section")
-                let pieces = passage.words.filter { NSIntersectionRange($0.range, section).length > 0 }
-                try #require(pieces.count == 2)
-                #expect(passage.bounds(for: section, scope: .word) == pieces[0].rect.union(pieces[1].rect))
-            } else {
-                #expect(passage.words.isEmpty)
+            #expect(passage.lines.count == 1 && passage.words.isEmpty)
+            #expect(passage.sources.count == 20)
+            let text = passage.text as NSString
+            for source in passage.sources {
+                #expect(try source.element.string(in: source.range) == text.substring(with: NSRange(source.spoken)))
             }
+            let section = text.range(of: "section"), word = text.range(of: "word")
+            #expect(await position(of: word, in: passage) != nil)
+            let start = try #require(await position(of: NSRange(location: section.location, length: 2), in: passage))
+            let end = try #require(await position(of: NSRange(location: section.location + 2, length: 5), in: passage))
+            #expect(start.maxX <= end.minX + 2)
+            #expect(await position(of: section, in: passage) == start.union(end))
         }
         let nestedPage = try child(document, "AXWebArea", at: nestedPoint)
         let only = try child(nestedPage, kAXStaticTextRole, at: nestedPoint)
@@ -154,7 +186,10 @@ import Testing
         #expect(clipped.text == "Another document.\nBeyond viewport.")
         #expect(clipped.lines.count == 1)
         #expect(clipped.lines.first?.rect.contains(nestedPoint) == true)
-        #expect(clipped.words.map { (clipped.text as NSString).substring(with: $0.range) } == ["Another", "document"])
+        for (word, isVisible) in [("Another", true), ("document", true), ("Beyond", false), ("viewport", false)] {
+            let range = (clipped.text as NSString).range(of: word)
+            #expect(await (position(of: range, in: clipped) != nil) == isVisible, "\(word)")
+        }
     }.value
 }
 
@@ -229,7 +264,7 @@ import Testing
 /// Chrome measures any range of a text element. It leaves out a space
 /// collapsed after a link, and places later columns over the first one.
 @Test @MainActor func captureReadsThePointedRowOfWebText() async throws {
-    final class Text: NSView {
+    final class Text: WebText, Glyphs {
         var glyphs = [CGRect]()
         var character: Int?
         var requests = 0
@@ -238,7 +273,7 @@ import Testing
             guard let character else { return super.accessibilityRange(for: point) }
             return NSRange(location: character, length: 1)
         }
-        override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
+        override func accessibilityFrame() -> NSRect { clipped(glyphs.reduce(.null) { $0.union($1) }) }
         override func accessibilityFrame(for range: NSRange) -> NSRect {
             requests += 1
             onRequest(range)
@@ -248,11 +283,8 @@ import Testing
 
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let top = try #require(NSScreen.screens.first).frame.height
-    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
-                          styleMask: .borderless, backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.alphaValue = 0
-    window.title = UUID().uuidString
+    let stack = Pages(), window = try await hittableWindow(CGSize(width: 700, height: 300), stack, at: CGPoint(x: 180, y: top - 400))
+    stack.lastOnTop = false
     let columns = ["The lighthouse shone ", "A green parrot flew ", "A silver river ran ",
                    "A coral parrot sang ", "A golden parrot rose ", "Tall pines swayed. "]
     let long = (0..<200).map { "row \($0) of a long paragraph " }
@@ -305,13 +337,26 @@ import Testing
         let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
         let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
         let areas = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
-        for (text, area) in zip(texts, areas) {
+        for (page, (text, area)) in zip(texts, areas).enumerated() {
+            stack.front = page
             let hit = (area.value(kAXChildrenAttribute) as? [AXUIElement])?.first
             for (y, start) in text.hits {
                 let result = try CaptureAccessibility.pointed(at: CGPoint(x: 330, y: 200 + y), hit: hit, detail: .lines)
                 guard case .complete(.found(let passage)) = result else { #expect(start == nil); continue }
                 #expect(start.map(passage.text.hasPrefix) == true)
-                #expect(passage.lines.dropFirst().allSatisfy { $0.rect.height == 18 })
+                // The next rows in the window. A later column lies over the first one.
+                let source = passage.sources[0], own = text.rows.joined() as NSString
+                var next = 0
+                for row in text.rows.prefix(9) {
+                    let line = own.range(of: row, range: NSRange(location: next, length: own.length - next))
+                    next = NSMaxRange(line)
+                    guard line.location >= source.range.location, ![" ", "A drop cap "].contains(row), text.rows[0] != " " else { continue }
+                    let start = line.location - source.range.location + source.start
+                    let word = NSRange(location: start, length: row.prefix { $0 != " " }.count)
+                    let box = await position(of: word, in: passage), marked = await position(of: word, in: passage, wholeLine: true)
+                    #expect(box == CGRect(x: 240, y: 200 + text.y[text.rows.firstIndex(of: row)!], width: word.length * 10, height: 18))
+                    #expect(marked?.height == 18 && marked?.width == CGFloat(row.count * 10 - 10), "\(row)")
+                }
             }
         }
         let coarse = (areas[7].value(kAXChildrenAttribute) as? [AXUIElement])?.first
@@ -436,7 +481,7 @@ import Testing
                     focus.app = NSApp
                 }
                 return CaptureAccessibility.read(
-                    at: CGPoint(x: 300, y: 250), detail: .none, trusted: true, previous: previous, system: system,
+                    at: CGPoint(x: 300, y: 250), detail: .lines, trusted: true, previous: previous, system: system,
                     hitTest: { _, _, _, hit in
                         hit.pointee = elements[answer]
                         return hit.pointee != nil ? .success : answer.hasPrefix("busy") ? .cannotComplete : .apiDisabled
@@ -526,7 +571,7 @@ import Testing
 /// Chrome cuts frames off at the edge of the visible part. What's below has the right
 /// horizontal position but no height, while the bounds of its text stay correct.
 @Test @MainActor func captureReadsCutOffTextLikeVisibleText() async throws {
-    final class Run: NSView {
+    final class Run: WebText {
         var glyphs = [CGRect]()
         var edge = CGFloat.zero
         override func accessibilityFrame() -> NSRect {
@@ -538,8 +583,6 @@ import Testing
         override func accessibilityFrame(for range: NSRange) -> NSRect {
             glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
         }
-        override func accessibilityNumberOfCharacters() -> Int { 0 }
-        override func accessibilityLine(for index: Int) -> Int { NSNotFound }
     }
 
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
@@ -646,9 +689,16 @@ import Testing
         for (area, edge) in zip(areas, edges) {
             var hit = area
             while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
-            let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .none)
+            let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .lines)
             guard case .complete(.found(let passage)) = result else { Issue.record("Missing text"); continue }
             #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n"), "The visible part ends at \(edge)")
+            // The highlight looks for a word in the element that showed it, whatever the pauses before.
+            let text = passage.text as NSString
+            #expect(passage.sources.count == blocks.flatMap(\.runs).count { !$0.text.allSatisfy { $0.isWhitespace || "|/_~^#".contains($0) } })
+            for source in passage.sources {
+                #expect(source.element.value(kAXValueAttribute) as? String == source.text)
+                #expect(text.substring(with: NSRange(location: source.start, length: source.text.utf16.count)) == source.text)
+            }
         }
     }.value
 }
@@ -673,7 +723,7 @@ import Testing
 /// Chrome exposes a link or bold text as separate elements. It can measure any
 /// range of an element, but has no line numbers for it.
 @Test @MainActor func captureReadsTheLineAcrossLinksAndStyles() async throws {
-    final class Run: NSView {
+    final class Run: WebText, Glyphs {
         var glyphs = [CGRect]()
         var delay = 0.0
         var requests = 0
@@ -683,7 +733,7 @@ import Testing
             values += 1
             return super.accessibilityValue()
         }
-        override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
+        override func accessibilityFrame() -> NSRect { clipped(glyphs.reduce(.null) { $0.union($1) }) }
         override func accessibilityFrame(for range: NSRange) -> NSRect {
             requests += 1
             onBounds()
@@ -711,11 +761,7 @@ import Testing
 
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let top = try #require(NSScreen.screens.first).frame.height
-    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
-                          styleMask: .borderless, backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.alphaValue = 0
-    window.title = UUID().uuidString
+    let stack = Pages(), window = try await hittableWindow(CGSize(width: 700, height: 300), stack, at: CGPoint(x: 180, y: top - 400))
     func add(_ view: NSView, _ role: String, to parent: NSView?, style: String? = nil) {
         view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
         view.setAccessibilityElement(true)
@@ -807,10 +853,15 @@ import Testing
     }
     let cancelled = { @Sendable in
         let last = (try webAreas().last?.value(kAXChildrenAttribute) as? [AXUIElement])?.last
-        _ = try? CaptureAccessibility.pointed(at: CGPoint(x: 205, y: 190), hit: last, detail: .none)
+        _ = try? CaptureAccessibility.pointed(at: CGPoint(x: 205, y: 190), hit: last, detail: .lines)
     }
     let reading = Task.detached {
         let areas = try webAreas()
+        // The marker covers all of a drop cap, unlike the line that hover reads once.
+        func marker(for line: TextBox, on page: Int) -> CGRect {
+            let letter = CGRect(x: 200, y: 172, width: 10, height: 60)
+            return line.rect.union(pages[page].runs[0].text == "T" ? letter : .null).intersection(CGRect(x: 180, y: 100, width: 700, height: 300))
+        }
         func read(_ run: Int, of page: Int, at point: CGPoint, _ detail: CaptureDetail) throws -> Passage? {
             let runs = try #require(areas[page].value(kAXChildrenAttribute) as? [AXUIElement]).suffix(pages[page].runs.count)
             var hit = Array(runs)[run]
@@ -820,9 +871,10 @@ import Testing
             return passage
         }
         for (n, page) in pages.enumerated() {
+            stack.front = n
             let index = page.hit ?? page.runs.count - 1
             let point = CGPoint(x: page.runs[index].x + (page.runs[index].text.count > 1 ? 15 : 5), y: 190)
-            for detail in [CaptureDetail.words, .lines, .none] {
+            for detail in [CaptureDetail.words, .lines] {
                 let passage = try #require(try read(index, of: n, at: point, detail))
                 let rows = page.text.split(separator: "/"), line = try #require(passage.lines.first)
                 #expect(passage.text == rows.joined())
@@ -830,16 +882,21 @@ import Testing
                 #expect(line.rect.maxY < 204) // The next row
                 let tall = page.text.contains("🦜") || page.text.contains("42")
                 #expect((line.rect.minY < 175) == tall) // A drop cap must not cover the previous row.
-                guard detail != .none else { continue }
-                #expect(passage.lines.count == rows.count)
-                let read = (passage.text as NSString).substring(with: line.range)
-                #expect(read.trimmingCharacters(in: .whitespaces) == rows[0].trimmingCharacters(in: .whitespaces))
-                #expect(line.rect.minX >= 180)
+                #expect(passage.lines.count == 1 && passage.words.isEmpty)
                 guard detail == .words, page.text.count < 10_000 else { continue }
-                // "Gone" is outside the page's visible part.
-                let words = page.text.split { !$0.isLetter && !$0.isNumber }.filter { $0 != "Gone" }.prefix(512).joined()
-                #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) }.joined() == words)
-                #expect(passage.words.allSatisfy { $0.rect.width == CGFloat($0.range.length * 10) && $0.rect.minX >= 180 })
+                let text = passage.text as NSString
+                var words = [NSRange]()
+                text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byWords) { _, word, _, _ in words.append(word) }
+                for word in words.prefix(30) {
+                    let box = await position(of: word, in: passage)
+                    // "Gone" is outside the page's visible part, over another app.
+                    guard text.substring(with: word) != "Gone" else { #expect(box == nil); continue }
+                    #expect(box?.width == CGFloat(word.length * 10))
+                    let marked = try #require(await position(of: word, in: passage, wholeLine: true), "\(page.text)")
+                    let isFirst = NSMaxRange(word) <= rows[0].utf16.count
+                    #expect(isFirst ? marked == marker(for: line, on: n)
+                        : marked.height == 18 && marked.minY == 204, "\(page.text)")
+                }
             }
         }
         // A word can span two styled runs. A word start must also leave out
@@ -851,12 +908,16 @@ import Testing
             for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
                                               (8, 1, 215, "The end")] {
                 let point = CGPoint(x: x, y: 190)
-                let passage = try #require(try read(run, of: page, at: point, detail)).startingAtPointedWord()
+                let line = try #require(try read(run, of: page, at: point, detail)), passage = line.startingAtPointedWord()
                 #expect(passage.text == expected)
+                stack.front = page
+                let first = NSRange(location: 0, length: expected.prefix { $0 != " " }.count)
+                #expect(await position(of: first, in: passage)?.width == CGFloat(first.length * 10))
+                #expect(await position(of: first, in: passage, wholeLine: true) == marker(for: line.lines[0], on: page))
             }
         }
         // Moving along a line reads it once. Coming back to it reads it again.
-        for detail in [CaptureDetail.words, .none] {
+        for detail in [CaptureDetail.words, .lines] {
             var dwell = Dwell(), readings = 0
             for (x, y) in stride(from: 205, to: 390, by: 10).map({ ($0, 190) }) + [(300, 260), (300, 190)] {
                 let point = CGPoint(x: x, y: y)
@@ -880,7 +941,7 @@ import Testing
     #expect(run.values == values)
     area.onRequest = { _ in }
     // Cancel during each of these requests in turn. The next one isn't sent.
-    for (request, next) in [("subrole", "children"), ("bounds", "frame")] {
+    for (request, next, times) in [("subrole", "children", 1), ("bounds", "frame", 2)] {
         var count = 0, stopped = true
         while stopped {
             count += 1
@@ -896,7 +957,7 @@ import Testing
             #expect(!late)
             stopped = reading.isCancelled
         }
-        #expect(count > 2)
+        #expect(count > times)
     }
     #expect(try #require(slow).requests < 30) // Three captures, 100 ms each
 }

@@ -11,25 +11,26 @@ import Vision
     #expect(CaptureAccessibility.protectedContentAttribute == "AXContainsProtectedContent")
 }
 
+private let startingAtWord: CaptureDetail = {
+    var detail = CaptureDetail.words
+    detail.startAtWord = true
+    return detail
+}()
+
 @Test func pointedReadingCrossesWrapsAndBlankLinesThroughTheEndOfTheElement() throws {
     let document = "🦜 before\n  one two\r\n\nthree four\nlast" as NSString
     let row = document.range(of: "  one ")
-    let visible = NSRange(location: row.location, length: document.range(of: "last").location - row.location)
     let point = CGPoint(x: document.range(of: "one").location + 1, y: 1)
-    let wrap = document.range(of: "three ")
     let passage = try #require(CaptureLayout.pointed(
         at: point, line: row, raw: document.substring(with: row), detail: .words,
-        textFrom: document.substring(from:), visible: visible, lineAt: { NSLocationInRange($0, wrap) ? wrap : nil }
+        textFrom: document.substring(from:)
     ) { range in
-        #expect(NSIntersectionRange(visible, range) == range)
+        #expect(range == document.range(of: "one"), "Speech must not wait for the other lines")
         return CGRect(x: range.location, y: 0, width: range.length, height: 15)
     })
     #expect(!passage.isSelection)
     #expect(passage.text == "one two\r\n\nthree four\nlast")
-    let text = passage.text as NSString
-    #expect(passage.lines.map { text.substring(with: $0.range) } == ["one", "two", "three ", "four"])
-    #expect(passage.words.map { text.substring(with: $0.range) } == ["one", "two", "three", "four"])
-    #expect(passage.words.last?.rect.minX == CGFloat(document.range(of: "four").location))
+    #expect(passage.lines.map(\.range) == [NSRange(location: 0, length: 3)])
     #expect(passage.lines.first?.rect.contains(point) == true)
 }
 
@@ -95,47 +96,39 @@ import Vision
     #expect(await Task.detached { element.line(at: 0) }.value == NSRange())
 }
 
-@Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {
+@Test func startingAtAWordOnlyMeasuresThePointedLine() throws {
     let document = "🦜 before\ngreen bird\nlast word" as NSString
     let row = document.range(of: "green bird\n")
-    let firstRequests = ["green bird", "green", "bird"].map { document.range(of: $0) }
-    for visible in [nil, NSRange(location: 0, length: 0)] {
+    for (detail, expected) in [(startingAtWord, ["green bird", "green", "bird"]), (.words, ["green bird"])] {
         var requests = [NSRange]()
-        var requestsAtLineLookup = [[NSRange]]()
         let passage = try #require(CaptureLayout.pointed(
             at: CGPoint(x: row.location, y: 1), line: row, raw: document.substring(with: row),
-            detail: .words, textFrom: document.substring(from:), visible: visible, lineAt: { _ in
-                requestsAtLineLookup.append(requests)
-                return nil
-            }
+            detail: detail, textFrom: document.substring(from:)
         ) { range in
             requests.append(range)
             return CGRect(x: range.location, y: 0, width: range.length, height: 15)
         })
-        #expect(requestsAtLineLookup == (visible == nil ? [firstRequests] : []))
-        let expected = visible == nil ? ["green", "bird", "last", "word"] : ["green", "bird"]
-        #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == expected)
-        #expect(requests.count == Set(requests).count)
+        #expect(requests == expected.map { document.range(of: $0) })
+        #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == Array(expected.dropFirst()))
+        #expect(passage.text == "green bird\nlast word")
     }
 }
 
-@Test func startingAtAWordRebasesUTF16OffsetsAndRetainsLaterLines() throws {
+@Test func startingAtAWordRebasesUTF16OffsetsAndRetainsTheLine() throws {
     let document = "Before\n   🦜 green café bird\r\n\nnext line" as NSString
     let row = document.range(of: "   🦜 green café bird\r\n")
     let point = CGPoint(x: document.range(of: "café").location + 2, y: 1)
-    var detail = CaptureDetail.words
-    detail.startAtWord = true
     let captured = try #require(CaptureLayout.pointed(
-        at: point, line: row, raw: document.substring(with: row), detail: detail,
-        textFrom: document.substring(from:), visible: nil, lineAt: { _ in nil }
+        at: point, line: row, raw: document.substring(with: row), detail: startingAtWord,
+        textFrom: document.substring(from:)
     ) { range in
         CGRect(x: range.location, y: NSLocationInRange(range.location, row) ? 0 : 20, width: range.length, height: 15)
     })
     let passage = captured.startingAtPointedWord()
     #expect(passage.text == "café bird\r\n\nnext line")
     let text = passage.text as NSString
-    #expect(passage.lines.map { text.substring(with: $0.range) } == ["café bird", "next line"])
-    #expect(passage.words.map { text.substring(with: $0.range) } == ["café", "bird", "next", "line"])
+    #expect(passage.lines.map { text.substring(with: $0.range) } == ["café bird"])
+    #expect(passage.words.map { text.substring(with: $0.range) } == ["café", "bird"])
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.lines.map(\.rect) == captured.lines.map(\.rect))
     let gap = captured.locatingWord(under: CGPoint(x: point.x - 3, y: 1))
@@ -147,13 +140,13 @@ import Vision
 @Test func wordStartUsesTheNativeHitWhenTheHostOnlyReturnsLineBounds() throws {
     let text = "one bird"
     let point = CGPoint(x: 55, y: 10)
-    var detail = CaptureDetail.none
+    var detail = CaptureDetail.lines
     detail.startAtWord = true
     let frame = CGRect(x: 0, y: 0, width: 80, height: 20)
     func read(character: Int, first: CGRect?, second: CGRect?) throws -> String {
         let captured = try #require(CaptureLayout.pointed(
             at: point, line: NSRange(location: 12, length: 8), raw: text, detail: detail, character: character,
-            textFrom: { _ in nil }, visible: nil, lineAt: { _ in nil }
+            textFrom: { _ in nil }
         ) { range in
             if range.length == 8 { return frame }
             return range.location == 12 ? first : second
@@ -189,7 +182,7 @@ import Vision
         ("A well-known fact", "known", "known fact"), ("Find x-5", "5", "5"), ("早安，朋友", "朋友", "朋友")
     ] {
         let frame = CGRect(x: 0, y: 0, width: text.utf16.count, height: 20)
-        let passage = CaptureLayout.singleLine(text: text, start: 0, frame: frame) { range in
+        let passage = CaptureLayout.singleLine(text: text, start: 0, frame: frame, detail: startingAtWord) { range in
             CGRect(x: range.location, y: 0, width: range.length, height: 20)
         }
         let point = CGPoint(x: (text as NSString).range(of: word).location, y: 10)
@@ -200,14 +193,12 @@ import Vision
     }
 }
 
-@Test func pointedWordsShareOneBudgetWithLaterLinesEvenWhenBoundsAreMissing() throws {
-    let first = "bird bird\n"
-    let text = first + String(repeating: "bird ", count: 600)
-    let row = NSRange(location: 0, length: first.utf16.count)
+@Test func findingTheWordInAVeryLongLineIsLimitedWithoutTruncatingSpeech() throws {
+    let text = String(repeating: "bird ", count: 10_000)
     var attempts = 0
     let passage = try #require(CaptureLayout.pointed(
-        at: .zero, line: row, raw: first, detail: .words, textFrom: { _ in text },
-        visible: nil, lineAt: { _ in nil }
+        at: .zero, line: NSRange(location: 0, length: text.utf16.count), raw: text, detail: startingAtWord,
+        textFrom: { _ in text }
     ) { range in
         if range.length == 4 { attempts += 1; return nil }
         return CGRect(x: 0, y: 0, width: 80, height: 16)
@@ -222,13 +213,10 @@ import Vision
     for suffix in [nil, "birdsong\nmore", "bird\nmore"] {
         var requests = 0
         func read(at point: CGPoint) -> Passage? {
-            CaptureLayout.pointed(at: point, line: row, raw: "bird\n", detail: .none, textFrom: { start in
+            CaptureLayout.pointed(at: point, line: row, raw: "bird\n", detail: .lines, textFrom: { start in
                 requests += 1
                 #expect(start == row.location)
                 return suffix
-            }, visible: nil, lineAt: { _ in
-                Issue.record("Highlighting is off")
-                return nil
             }) { range in
                 #expect(range == NSRange(location: 5, length: 4))
                 return frame
@@ -244,83 +232,9 @@ import Vision
     }
 }
 
-@Test func captureClipsSoftWrapsAndHardBreaksToTheSelection() {
-    // The selection starts partway through one visual line and ends partway through another.
-    let text = "one two three\r\nfour"
-    let selection = NSRange(location: 12, length: text.utf16.count)
-    let documentLines = [
-        NSRange(location: 0, length: 20),   // selected part is "one two "
-        NSRange(location: 20, length: 7),   // "three" followed by CRLF
-        NSRange(location: 27, length: 15),  // "four" plus unselected text
-    ]
-    let passage = CaptureLayout.selection(text: text, range: selection, visible: nil) { index in
-        documentLines.first { NSLocationInRange(index, $0) }
-    } bounds: { range in
-        CGRect(x: range.location, y: 0, width: range.length, height: 15)
-    }
-    #expect(passage.text == text)
-    #expect(passage.isSelection)
-    #expect(passage.lines.map { (text as NSString).substring(with: $0.range) } == ["one two ", "three", "four"])
-    #expect(passage.lines.map(\.rect.minX) == [12, 20, 27])
-    #expect(passage.lines.map(\.rect.width) == [8, 5, 4])
-    #expect(passage.words.map(\.rect.minX) == [12, 16, 20, 27])
-}
-
-@Test func captureUsesUTF16OffsetsAndSkipsInvisibleGeometry() {
-    let text = "🦜 one\nCafé bird\nthree"
-    let range = NSRange(location: 17, length: text.utf16.count)
-    let visible = NSRange(location: 24, length: 9)
-    let passage = CaptureLayout.selection(text: text, range: range, visible: visible, lineAt: { _ in nil }) { range in
-        #expect(NSIntersectionRange(visible, range) == range)
-        return CGRect(x: range.location, y: 1, width: range.length, height: 18)
-    }
-    #expect(passage.text == text)
-    #expect(passage.lines.map(\.range) == [NSRange(location: 7, length: 9)])
-    #expect(passage.words.map(\.range) == [NSRange(location: 7, length: 4), NSRange(location: 12, length: 4)])
-    #expect(passage.words.map(\.rect.minX) == [24, 29])
-}
-
-@Test func capturePreservesAnOffscreenSelectionWithoutMakingGeometryCalls() {
-    let passage = CaptureLayout.selection(text: "hello", range: NSRange(location: 10, length: 5),
-                                          visible: NSRange(location: 0, length: 4)) { _ in
-        Issue.record("Offscreen range requested")
-        return nil
-    } bounds: { _ in
-        Issue.record("Offscreen bounds requested")
-        return nil
-    }
-    #expect(passage == Passage(text: "hello", isSelection: true))
-}
-
-@Test func capturePreservesOnlySelectedTextWhenDocumentOffsetsAreUnreliable() {
-    let text = "one\ntwo"
-    for range in [nil, NSRange(location: 77, length: 8)] {
-        let passage = CaptureLayout.selection(text: text, range: range, visible: nil) { _ in
-            Issue.record("The document range is unknown")
-            return nil
-        } bounds: { _ in
-            Issue.record("The document bounds are unknown")
-            return nil
-        }
-        #expect(passage == Passage(text: text, isSelection: true))
-    }
-}
-
-@Test func captureLimitsGeometryWorkForLargeSelectionsWithoutTruncatingSpeech() {
-    let text = String(repeating: "bird ", count: 10_000)
-    let selection = NSRange(location: 0, length: text.utf16.count)
-    var requests = 0
-    let passage = CaptureLayout.selection(text: text, range: selection, visible: nil, lineAt: { _ in nil }) { _ in
-        requests += 1
-        return nil
-    }
-    #expect(passage.text == text)
-    #expect(requests <= 513)
-}
-
 @Test func captureUsesLineGeometryWhenTheHostDoesNotExposeWordBounds() {
     let frame = CGRect(x: -200, y: 70, width: 125, height: 20)
-    let passage = CaptureLayout.singleLine(text: "A label", start: 17, frame: frame) { _ in nil }
+    let passage = CaptureLayout.singleLine(text: "A label", start: 17, frame: frame, detail: startingAtWord) { _ in nil }
     #expect(passage.lines == [TextBox(range: NSRange(location: 0, length: 7), rect: frame)])
     #expect(passage.words.isEmpty)
     #expect(!passage.isSelection)
@@ -387,13 +301,13 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.words.last?.rect.contains(point) == false)
     let last = try #require(passage.words.last).rect
-    var detail = CaptureDetail.none
+    var detail = CaptureDetail.lines
     detail.startAtWord = true
     let target = CGPoint(x: last.midX, y: last.midY)
     let word = try #require(CaptureOCR.read(image: image, in: crop, at: target, detail: detail)).startingAtPointedWord()
     #expect(word.text == "parrot")
     #expect(word.words.first?.range == NSRange(location: 0, length: 6))
-    let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .none))
+    let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .lines))
     #expect(dwell.words.isEmpty)
     #expect(dwell.lines.first?.rect.contains(point) == true)
     #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
@@ -401,7 +315,7 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
 
 @Test func pointerPermissionDenialIsDistinctFromMissingTextAndTimeouts() throws {
     func hit(_ status: AXError) throws -> CaptureAccessibility.Attempt {
-        try CaptureAccessibility.pointed(at: .zero, hit: nil, detail: .none, status: status)
+        try CaptureAccessibility.pointed(at: .zero, hit: nil, detail: .lines, status: status)
     }
     guard case .complete(.pointAccessDenied) = try hit(.apiDisabled) else {
         Issue.record("Denied pointer access must be reported before OCR")
@@ -417,7 +331,7 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
 @Test func captureRequiresAccessibilityEvenWhenScreenCaptureIsAllowed() {
     // Only .unavailable may fall through to OCR. Missing general access
     // and failed selection/protection checks must take the .blocked path.
-    guard case .complete(.blocked) = CaptureAccessibility.read(at: .zero, detail: .none, trusted: false) else {
+    guard case .complete(.blocked) = CaptureAccessibility.read(at: .zero, detail: .lines, trusted: false) else {
         Issue.record("Reading without Accessibility must not proceed to OCR")
         return
     }
@@ -448,21 +362,8 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
 
 @Test func captureSkipsUnneededGeometryButRetainsHoverFrameForDwell() {
     let text = "green parrot"
-    let range = NSRange(location: 5, length: text.utf16.count)
     let frame = CGRect(x: 22, y: 70, width: 190, height: 22)
-    for detail in [CaptureDetail.none, .lines] {
-        var requests = [NSRange]()
-        let selection = CaptureLayout.selection(text: text, range: range, visible: nil, detail: detail) { _ in
-            #expect(detail == .lines)
-            return range
-        } bounds: { query in
-            requests.append(query)
-            return frame
-        }
-        #expect(selection.text == text)
-        #expect(selection.words.isEmpty)
-        #expect(requests == (detail == .none ? [] : [range]))
-        #expect(selection.lines.count == (detail == .none ? 0 : 1))
+    for detail in [CaptureDetail.lines, .words] {
         let hover = CaptureLayout.singleLine(text: text, start: 5, frame: frame, detail: detail) { _ in
             Issue.record("No word bounds should be requested")
             return nil
