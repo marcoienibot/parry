@@ -516,6 +516,46 @@ import Testing
     #expect(reader.notice.text == nil)
 }
 
+@Test @MainActor func shortcutShowsThatSpeechIsComingUntilItStarts() async throws {
+    _ = NSApplication.shared
+    let words = Passage(text: "One two three.")
+    func reader(_ script: String) throws -> (Reader, FakeHelper) {
+        let helper = try FakeHelper(script)
+        return (Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents)), helper)
+    }
+    let (waiting, silent) = try reader("cat > /dev/null")
+    defer { silent.remove() }
+    // It appears while looking for text or loading the voice, but not at once.
+    for found in [true, false] {
+        waiting.lookup(for: .shortcut) {
+            if !found { try? await Task.sleep(for: .seconds(5)) }
+            return .found(words)
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(waiting.active == .shortcut && waiting.notice.text == nil)
+        #expect(try await eventually { waiting.notice.text == L("reading") })
+        if found { waiting.stop() } else { waiting.pointerInteraction(.scrollWheel) }
+        #expect(waiting.notice.text == nil)
+    }
+    waiting.lookup(for: .hover) { .found(words) }
+    try await Task.sleep(for: .milliseconds(900))
+    #expect(waiting.active == .hover && waiting.notice.text == nil)
+    waiting.stop()
+
+    // Two seconds of silence, ready after a second
+    var wav = Data("RIFF".utf8)
+    func add(_ values: UInt32...) { for value in values { withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) } } }
+    add(96_036); wav.append(Data("WAVEfmt ".utf8)); add(16, 0x1_0001, 24_000, 48_000, 0x10_0002)
+    wav.append(Data("data".utf8)); add(96_000); wav.append(Data(count: 96_000))
+    let (slow, helper) = try reader("read request; sleep 1; printf '\\054\\167\\001\\0'; cat audio; cat > /dev/null")
+    defer { slow.stop(); helper.remove() }
+    try wav.write(to: helper.contents.appendingPathComponent("Resources/Kokoro/audio"))
+    slow.lookup(for: .shortcut) { .found(words) }
+    #expect(try await eventually { slow.notice.text == L("reading") })
+    #expect(try await eventually { slow.notice.text != L("reading") })
+    #expect(slow.active == .shortcut)
+}
+
 @Test @MainActor func noticeStaysOnTheScreenAndOffThePointer() {
     let screen = CGRect(x: -500, y: 100, width: 500, height: 400), size = CGSize(width: 160, height: 50)
     for x in [-500.0, -250, 0] { for y in [60.0, 100, 300, 500, 540] {
