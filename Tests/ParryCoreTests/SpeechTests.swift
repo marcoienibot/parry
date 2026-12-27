@@ -664,8 +664,26 @@ private let macVoiceReports: [(voice: String, text: String, reported: [ClosedRan
 
 @Test(arguments: macVoiceReports)
 func speechHighlightsWholeWordsWithMacVoices(voice: String, text: String, reported: [ClosedRange<Int>], expected: [String]) {
-    let ranges = SpeechRanges(text, voice: voice, language: String(voice.prefix(2)))
+    var ranges = SpeechRanges(text, voice: voice, language: String(voice.prefix(2)))
     #expect(reported.compactMap { ranges.words(at: NSRange($0)) }.map((text as NSString).substring) == expected)
+}
+
+private let restarts: [(voice: String, text: String, reported: [ClosedRange<Int>], expected: [Int])] = [
+    ("he-IL.Carmit", "הוא אמר (בוא נלך) הביתה.", [0...2, 4...6, 8...8, 11...11, 18...19, 23...23], [0, 4, 7, 8, 18, 24]),
+    // The space is reported as the first sentence ends.
+    ("ar-001.Maged", "هذا كتاب. هذه جملة أخرى.", [0...2, 4...5, 18...18, 19...20], [0, 4, 9, 19]),
+    ("fi-FI.Satu", "Maksa 12,50 euroa heti.", [17...21, 23...27], [0, 6]),
+    ("zh-CN.Tingting", "他来了。你好", [2...2, 3...3, 4...5], [2, 3, 4])
+]
+
+@Test(arguments: restarts)
+func speechContinuesFromTheLastReportedWord(voice: String, text: String, reported: [ClosedRange<Int>], expected: [Int]) {
+    var ranges = SpeechRanges(text, voice: voice, language: String(voice.prefix(2)))
+    #expect(ranges.next == nil)
+    for (range, next) in zip(reported, expected) {
+        _ = ranges.words(at: NSRange(range))
+        #expect(ranges.next == next)
+    }
 }
 
 @Test func speechRecordsWhereEachPhraseEnds() {
@@ -699,6 +717,8 @@ private func wav(_ runs: (Double, Int16)...) -> Data {
     #expect(timing.pause(at: .word, speed: 1) == 0.08)
     #expect(timing.pause(at: .clause, speed: 1) == 0.2)
     #expect(abs(timing.pause(at: .sentence, speed: 1) - 0.55) < 0.001)
+    // The silence at the end of the audio shortens when it plays faster.
+    #expect(abs(timing.pause(at: .sentence, speed: 1.25, rate: 1.25) - 0.5) < 0.001)
     #expect(timing.pause(at: .clause, speed: 1.6) < 0.2)
     #expect(timing.pause(at: .word, speed: 0.6) > 0.08)
     // Leave room for soft consonants even at full speed.

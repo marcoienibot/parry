@@ -134,6 +134,7 @@ struct Dwell {
                 stop()
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
+            if oldValue.speed != preferences.speed { speech.setSpeed(preferences.speed) }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
                 oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { highlight.hide() }
         }

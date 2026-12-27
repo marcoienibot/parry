@@ -4,8 +4,14 @@ import Foundation
 struct SpeechRanges {
     /// The text to give the voice.
     let text: String
+    /// Where to continue if the voice stops after its last report, or nil before the first one.
+    private(set) var next: Int?
+    /// Whether the reports don't tell where to continue. Voices report the whole text for each word
+    /// if it contains a sign such as “−”, and Satu loses its place around “%”.
+    private(set) var isLost = false
     private let isAhead: Bool
     private let isPartial: Bool
+    private var wordEnd = 0
 
     init(_ text: String = "", voice: String = "", language: String = "") {
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
@@ -16,10 +22,15 @@ struct SpeechRanges {
         isPartial = ["ar", "he"].contains(language.prefix(2))
     }
 
+    /// Spaces and marks whose name a voice could say at the start of a text, but not inside it.
+    static func isMark(_ character: Character) -> Bool {
+        character.isWhitespace || ".,:;!?…。，、：；！？।،؛؟\"'“”„‘’«»()[]（）「」『』".contains(character)
+    }
+
     /// The words to highlight, or nil to keep the current one.
-    func words(at range: NSRange) -> NSRange? {
-        guard isAhead || isPartial else { return range }
+    mutating func words(at range: NSRange) -> NSRange? {
         guard range.length > 0, let span = Range(range, in: text) else { return nil }
+        isLost = range.length == text.utf16.count || isAhead && text.utf8.contains(UInt8(ascii: "%"))
         var (start, end) = (span.lowerBound, span.upperBound)
         if isAhead {
             func back(_ index: String.Index) -> String.Index {
@@ -28,9 +39,20 @@ struct SpeechRanges {
             start = back(start)
             end = max(back(end), text.index(after: start))
         }
-        guard let first = text[start..<end].firstIndex(where: { !$0.isWhitespace }) else { return nil }
+        let words = isAhead || isPartial ? wholeWords(in: text[start..<end]) : range
+        if let words, !text[start..<end].allSatisfy(Self.isMark) {
+            next = words.location
+            wordEnd = NSMaxRange(words)
+        } else {
+            next = wordEnd
+        }
+        return words
+    }
+
+    private func wholeWords(in part: Substring) -> NSRange? {
+        guard let first = part.firstIndex(where: { !$0.isWhitespace }) else { return nil }
         let before = text[..<first].lastIndex(where: \.isWhitespace)
-        let last = text[first..<end].lastIndex { !$0.isWhitespace } ?? first
+        let last = part.lastIndex { !$0.isWhitespace } ?? first
         let after = text[last...].firstIndex(where: \.isWhitespace) ?? text.endIndex
         return NSRange((before.map(text.index(after:)) ?? text.startIndex)..<after, in: text)
     }
