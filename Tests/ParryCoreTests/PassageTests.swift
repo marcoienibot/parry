@@ -30,16 +30,11 @@ import Testing
     #expect(passage.bounds(for: NSRange(location: 3, length: 1), scope: .word) == nil)
 }
 
-@Test func highlightsJoinOnlyContiguousFragmentsInTheSpokenRange() {
-    let a = TextBox(range: NSRange(location: 0, length: 1), rect: CGRect(x: 0, y: 0, width: 15, height: 15))
-    let b = TextBox(range: NSRange(location: 1, length: 1), rect: CGRect(x: 15, y: 0, width: 15, height: 15))
-    let pair = Passage(text: "你好", words: [a, b])
-    #expect(pair.bounds(for: a.range, scope: .word) == a.rect)
-    #expect(pair.bounds(for: b.range, scope: .word) == b.rect)
-    for next in [b.rect.offsetBy(dx: 16, dy: 0), b.rect.offsetBy(dx: 0, dy: 20)] {
-        let split = Passage(text: "你好", words: [a, TextBox(range: b.range, rect: next)])
-        #expect(split.bounds(for: NSRange(location: 0, length: 2), scope: .word) == a.rect)
-    }
+@Test func highlightsCoverEveryWordInTheSpokenRange() {
+    let boxes = (0..<3).map { TextBox(range: NSRange(location: $0 * 2, length: 2), rect: CGRect(x: $0 * 30, y: 0, width: 30, height: 15)) }
+    let passage = Passage(text: "散歩行き天気", words: boxes)
+    #expect(passage.bounds(for: boxes[1].range, scope: .word) == boxes[1].rect)
+    #expect(passage.bounds(for: NSRange(location: 0, length: 4), scope: .word) == CGRect(x: 0, y: 0, width: 60, height: 15))
 }
 
 @Test func dwellFiltersJitterAndDoesNotRepeatTheSameLine() {

@@ -27,16 +27,15 @@ import Testing
     let selected = try #require(sample.passage(at: point, detail: .words))
     #expect(selected.isSelection)
     #expect(selected.text == "café and a 🦜")
-    #expect(selected.words.first?.range == NSRange(location: 0, length: 4))
-    #expect(selected.lines.count == 1)
-    #expect(selected.lines.first!.rect.minY > point.y)
-    #expect(sample.passage(at: nil, detail: .lines)?.words.isEmpty == true)
+    #expect(sample.range(of: selected) == selection)
+    #expect(try marked(NSRange(location: selection.location, length: 4), in: sample).minY > point.y)
     sample.setSelectedRange(NSRange(location: 0, length: 0))
     let hovered = try #require(sample.passage(at: point, detail: .words))
     #expect(!hovered.isSelection)
     #expect(hovered.text == text)
-    #expect(hovered.lines.count == 2)
-    #expect(hovered.words[1].rect.contains(point))
+    #expect(sample.range(of: hovered) == NSRange(location: 0, length: text.utf16.count))
+    #expect(hovered.lines.count == 1 && hovered.lines[0].rect.contains(point))
+    #expect(try marked(NSRange(location: 2, length: 4), in: sample).contains(point))
     for scope in Scope.allCases {
         var preferences = Preferences()
         preferences.scope = scope
@@ -44,9 +43,7 @@ import Testing
         let word = try #require(sample.passage(at: point, detail: shortcut))
         #expect(word.text == "bird flies past the window.\nA second line with café and a 🦜.")
         #expect(word.lines.first?.rect == hovered.lines.first?.rect)
-        if scope != .off {
-            #expect(word.lines.last?.range == (word.text as NSString).range(of: "A second line with café and a 🦜."))
-        }
+        #expect(sample.range(of: word) == (text as NSString).range(of: word.text))
         #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .hover))?.text == text)
         sample.setSelectedRange(selection)
         #expect(sample.passage(at: point, detail: shortcut)?.text == "café and a 🦜")
@@ -54,13 +51,27 @@ import Testing
         preferences.startReadingFrom = .line
         #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .shortcut))?.text == text)
     }
-    let secondLine = try #require(hovered.lines.last)
-    let secondPoint = CGPoint(x: secondLine.rect.midX, y: secondLine.rect.midY)
-    let suffix = try #require(sample.passage(at: secondPoint, detail: .none))
+    let secondLine = try marked((text as NSString).range(of: "A second"), in: sample, scope: .line)
+    let secondPoint = CGPoint(x: secondLine.midX, y: secondLine.midY)
+    let suffix = try #require(sample.passage(at: secondPoint, detail: .lines))
     #expect(suffix.text == "A second line with café and a 🦜.")
     #expect(suffix.lines.first?.rect.contains(secondPoint) == true)
     #expect(suffix.words.isEmpty)
+    #expect(sample.range(of: suffix) == (text as NSString).range(of: suffix.text))
+    let letter = try marked(NSRange(location: 30, length: 1), in: sample)
+    #expect(sample.passage(at: CGPoint(x: letter.midX, y: letter.midY), detail: .lines)?.text == suffix.text)
     #expect(sample.passage(at: .zero, detail: .words) == nil)
+}
+
+/// Where the sample's own marker is on the screen
+@MainActor private func marked(_ range: NSRange, in sample: SampleText, scope: Scope = .word) throws -> CGRect {
+    var preferences = Preferences()
+    preferences.scope = scope
+    sample.update(sample.string, preferences: preferences, range: range, isReading: true)
+    sample.layoutSubtreeIfNeeded()
+    let marker = try #require(sample.subviews.first { $0 is PreviewMarker && !$0.isHidden })
+    let rect = try #require(sample.window).convertToScreen(sample.convert(marker.frame, to: nil))
+    return CGRect(x: rect.minX, y: NSScreen.screens[0].frame.height - rect.maxY, width: rect.width, height: rect.height)
 }
 
 @MainActor private func sampleWindow() -> (NSWindow, SampleText) {
@@ -412,14 +423,20 @@ import Testing
         let text = try #require(translationTable(language)["sample"])
         sample.update(text, preferences: Preferences(), range: nil, isReading: false)
         window.layoutIfNeeded()
-        sample.setSelectedRange(NSRange(location: 0, length: text.utf16.count))
-        // Loading a language's dictionary can take longer than a capture is allowed to.
-        text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { _, _, _, _ in }
-        let words = try #require(sample.passage(at: nil, detail: .words)).words.map(\.rect).sorted { $0.minX < $1.minX }
-        #expect(zip(words, words.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 1 }, "\(language)")
         let marker = try #require(sample.subviews.first { $0 is PreviewMarker })
-        let marked = window.convertToScreen(sample.convert(marker.frame, to: nil)).insetBy(dx: 3, dy: 0)
-        #expect(!marker.isHidden && words.filter { $0.minX < marked.maxX && marked.minX < $0.maxX }.count == 1, "\(language)")
+        #expect(!marker.isHidden, "\(language)")
+        let example = marker.frame.insetBy(dx: 3, dy: 0)
+        var ranges = [NSRange](), words = [CGRect]()
+        (text as NSString).enumerateSubstrings(in: NSRange(location: 0, length: text.utf16.count),
+                                               options: .byWords) { _, word, _, _ in ranges.append(word) }
+        for range in ranges {
+            sample.update(text, preferences: Preferences(), range: range, isReading: true)
+            sample.layoutSubtreeIfNeeded()
+            words.append(marker.frame.insetBy(dx: 3, dy: 0))
+        }
+        words.sort { $0.minX < $1.minX }
+        #expect(zip(words, words.dropFirst()).allSatisfy { $0.maxX <= $1.minX }, "\(language)")
+        #expect(words.filter { $0.minX < example.maxX && example.minX < $0.maxX }.count == 1, "\(language)")
         sample.update(text, preferences: Preferences(), range: nil, isReading: true)
         sample.layoutSubtreeIfNeeded()
         #expect(marker.isHidden)

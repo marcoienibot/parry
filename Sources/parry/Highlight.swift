@@ -3,34 +3,15 @@ import ParryCore
 import SwiftUI
 
 extension Passage {
+    /// Text from an image is a single line, measured before reading. A Japanese voice can report several of its words at once.
     func bounds(for range: NSRange, scope: Scope) -> CGRect? {
-        guard scope != .off, range.location != NSNotFound else { return nil }
-        // A host can provide precise bounds for only some of the words.
-        if scope == .word, let word = bounds(for: range, in: words) { return word }
-        return bounds(for: range, in: lines)
-    }
-
-    private func bounds(for range: NSRange, in boxes: [TextBox]) -> CGRect? {
-        // Text boxes are sorted by UTF-16 offset, even in a right-to-left script.
-        var lower = 0, upper = boxes.count
-        while lower < upper {
-            let mid = (lower + upper) / 2
-            if NSMaxRange(boxes[mid].range) <= range.location { lower = mid + 1 }
-            else { upper = mid }
+        guard scope != .off else { return nil }
+        func box(in boxes: [TextBox]) -> CGRect? {
+            let spoken = boxes.filter { NSIntersectionRange($0.range, range).length > 0 }
+            return spoken.first.map { spoken.reduce($0.rect) { $0.union($1.rect) } }
         }
-        guard lower < boxes.count, NSIntersectionRange(boxes[lower].range, range).length > 0 else { return nil }
-        // A spoken word may straddle an inline link or a style change.
-        // Only join boxes covered by this callback, never a neighboring word.
-        var previous = boxes[lower]
-        var rect = previous.rect
-        for next in boxes.dropFirst(lower + 1) {
-            guard next.range.location == NSMaxRange(previous.range),
-                  NSIntersectionRange(next.range, range).length > 0,
-                  TextBox.areNeighbors(previous.rect, next.rect) else { break }
-            rect = rect.union(next.rect)
-            previous = next
-        }
-        return rect
+        // Vision can have boxes for only some of the words.
+        return (scope == .word ? box(in: words) : nil) ?? box(in: lines)
     }
 }
 
@@ -68,10 +49,19 @@ private final class OverlayPanel: NSPanel {
     private lazy var panel = OverlayPanel()
     private var current: CGRect?
     private var drawn: Preferences?
+    private var hiding: Task<Void, Never>?
 
-    func show(_ rect: CGRect, with preferences: Preferences) {
-        guard rect != current || preferences != drawn, !rect.isEmpty, !rect.isInfinite,
-              let height = NSScreen.screens.first?.frame.height else { return }
+    /// Hide it after a while unless it's shown again.
+    func show(_ rect: CGRect, with preferences: Preferences, lasting: Duration? = nil) {
+        guard !rect.isEmpty, !rect.isInfinite, let height = NSScreen.screens.first?.frame.height else { return hide() }
+        hiding?.cancel()
+        hiding = lasting.map { time in
+            Task { [weak self] in
+                try? await Task.sleep(for: time)
+                if !Task.isCancelled { self?.hide() }
+            }
+        }
+        guard rect != current || preferences != drawn else { return }
         let frame = CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
             .insetBy(dx: -2, dy: -1).integral
         if preferences != drawn {
@@ -84,6 +74,7 @@ private final class OverlayPanel: NSPanel {
     }
 
     func hide() {
+        hiding?.cancel()
         if current != nil { panel.orderOut(nil) }
         current = nil
     }

@@ -120,16 +120,20 @@ final class SampleText: NSTextView {
         }
         let range = accessibilitySelectedTextRange()
         if range.length > 0, let selected = accessibilitySelectedText(), !selected.isEmpty {
-            return CaptureLayout.selection(text: selected, range: range, visible: nil, detail: detail,
-                                           lineAt: line, bounds: frame)
+            return Passage(text: selected, isSelection: true)
         }
         guard let point else { return Passage(text: string) }
         let cursor = accessibilityRange(for: NSPoint(x: point.x, y: height - point.y))
         guard let row = line(cursor.location), let raw = accessibilityString(for: row) else { return nil }
         let passage = CaptureLayout.pointed(at: point, line: row, raw: raw, detail: detail, character: cursor.location,
-                                            textFrom: { (self.string as NSString).substring(from: $0) },
-                                            visible: nil, lineAt: line, bounds: frame)
+                                            textFrom: { (self.string as NSString).substring(from: $0) }, bounds: frame)
         return passage?.startingAtPointedWord()
+    }
+
+    /// A reading takes the selection, or everything from the pointed word on.
+    func range(of passage: Passage) -> NSRange {
+        let length = passage.text.utf16.count
+        return passage.isSelection ? selectedRange() : NSRange(location: string.utf16.count - length, length: length)
     }
 }
 
