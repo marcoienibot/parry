@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Testing
 @testable import ParryCore
 
@@ -165,6 +166,42 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
     #expect(try await eventually { helper.isRunning })
     #expect(try await eventually { !helper.isRunning })
     withExtendedLifetime(worker) {}
+}
+
+@Test @MainActor func speechStopsWhenItsOutputDeviceDisconnects() async throws {
+    let helper = try FakeHelper("cat > /dev/null"), system = AudioHardwareSystem.shared
+    let engine = SpeechEngine(contents: helper.contents)
+    defer {
+        engine.stop()
+        helper.remove()
+    }
+    // Only this process sees these devices, and nothing plays on them.
+    let devices = try (0..<3).map { _ in
+        try #require(try system.makeAggregateDevice(description: [
+            kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceIsPrivateKey: 1,
+        ]))
+    }
+    var current = 0, checks = 0, results = [SpeechResult]()
+    engine.device = { checks += 1; return devices[current] }
+    func use(_ device: Int, for count: Int) async throws {
+        current = device
+        let end = checks + count
+        try #require(try await eventually { checks >= end })
+    }
+    engine.speak("Hello.", provider: .kokoro, voice: "", speed: 1, onRange: { _ in }, completion: { results.append($0) })
+    try await use(0, for: 1)
+
+    // A second after a switch, the last device can go.
+    try await use(1, for: 11)
+    try system.destroyAggregateDevice(devices[0])
+    try await use(1, for: 3)
+    #expect(results.isEmpty)
+
+    // macOS can change the device before it reports that the last one is gone.
+    try await use(2, for: 1)
+    try system.destroyAggregateDevice(devices[1])
+    #expect(try await eventually { results == [.completed] })
+    try system.destroyAggregateDevice(devices[2])
 }
 
 /// Opt in by pointing PARRY_TEST_CONTENTS to an app built with prepare-speech.sh.
