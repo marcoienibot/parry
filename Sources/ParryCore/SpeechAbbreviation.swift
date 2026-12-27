@@ -51,6 +51,9 @@ enum SpeechAbbreviation {
         if connectors.contains(key) { return true }
         if !isWord, titles.contains(key) { return next == "He" || !opensSentence(next) }
         guard let first = next.first else { return false }
+        if key == "al.", previous.lowercased() == "et" {
+            return first.isLowercase || next.prefixMatch(of: #/[12][0-9]{3}(?![0-9])/#) != nil
+        }
         if first.isNumber { return !isWord && (numbered.contains(word) || numbered.contains(key)) }
         if first.isLowercase { return isInitials(word) || trailing.contains(key) || word.hasSuffix("...") }
         // “M.” is a French title.
