@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import SwiftUI
 import ParryCore
@@ -170,12 +171,14 @@ struct Settings: View {
             HStack {
                 Explanation("shortcut", "shortcutHelp")
                 Spacer(minLength: 12)
-                Button(reader.recording ? L("press") : reader.preferences.shortcut.description) {
+                let label = reader.recording ? L("press") : reader.preferences.shortcut.description
+                Button(label) {
                     if reader.recording { reader.finishRecording() } else { reader.beginRecording() }
                 }
                 .font(.system(size: 14, weight: .medium))
                 .accessibilityLabel(L("record"))
-                .accessibilityValue(reader.preferences.shortcut.description)
+                .accessibilityValue(label)
+                .onReceive(reader.shortcutPrompts) { AccessibilityNotification.Announcement($0).post() }
                 .help(L("record"))
                 if reader.preferences.shortcut != .standard {
                     Button { reader.finishRecording(.standard) } label: { Image(systemName: "arrow.counterclockwise") }
