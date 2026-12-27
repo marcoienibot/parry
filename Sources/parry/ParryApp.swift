@@ -119,7 +119,8 @@ struct MenuStatus {
     }
 
     @objc private func toggle() {
-        DispatchQueue.main.async { self.reader.toggle() }
+        // Opening the menu moves the pointer off the text to read.
+        DispatchQueue.main.async { self.reader.toggle(at: nil) }
     }
     @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }

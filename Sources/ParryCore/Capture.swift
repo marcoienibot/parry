@@ -58,9 +58,11 @@ public final class TextCapture: Sendable {
         return windows.first?[kCGWindowOwnerPID as String] as? pid_t
     }
 
-    package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail,
+    /// Without a point, only a selection can be read.
+    package func readResult(at point: CGPoint?, allowOCR: Bool, detail: CaptureDetail,
                             ignoringSelection: Int? = nil) async -> CaptureResult {
-        guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
+        if let point, !point.x.isFinite || !point.y.isFinite { return .blocked }
+        guard !Task.isCancelled else { return .blocked }
         let result = await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
         guard detail.startAtWord, case .found(let passage) = result else { return result }
         return .found(passage.startingAtPointedWord())
@@ -71,18 +73,19 @@ actor CaptureWorker {
     var positionRequests = [pid_t: ContinuousClock.Instant]()
     var unanswered: (chrome: ChromeCapture, time: ContinuousClock.Instant)?
 
-    func read(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail, ignoringSelection: Int?) async -> CaptureResult {
+    func read(at point: CGPoint?, allowOCR: Bool, detail: CaptureDetail, ignoringSelection: Int?) async -> CaptureResult {
         guard !Task.isCancelled else { return .blocked }
         let result = await accessibility(read: { previous in
             CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous,
                                       ignoringSelection: ignoringSelection)
         }, browser: {
-            await TextCapture.windowOwner(at: point).flatMap {
+            guard let point else { return nil }
+            return await TextCapture.windowOwner(at: point).flatMap {
                 ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0)?.bundleIdentifier) ? $0 : nil
             }
         })
         guard !Task.isCancelled else { return .blocked }
-        guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
+        guard case .unavailable = result, let point, allowOCR, CGPreflightScreenCaptureAccess() else { return result }
         var display = CGDirectDisplayID()
         var count: UInt32 = 0
         guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else { return .unavailable }

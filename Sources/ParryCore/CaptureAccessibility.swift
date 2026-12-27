@@ -15,7 +15,7 @@ enum CaptureAccessibility {
         case pending(ChromeCapture)
     }
 
-    static func read(at point: CGPoint, detail: CaptureDetail, trusted: Bool,
+    static func read(at point: CGPoint?, detail: CaptureDetail, trusted: Bool,
                      previous: ChromeCapture? = nil, ignoringSelection: Int? = nil,
                      system: AXUIElement = AXUIElementCreateSystemWide(),
                      hitTest: (AXUIElement, Float, Float, UnsafeMutablePointer<AXUIElement?>) -> AXError = AXUIElementCopyElementAtPosition,
@@ -25,7 +25,7 @@ enum CaptureAccessibility {
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
         var hit: AXUIElement?
-        let status = hitTest(system, Float(point.x), Float(point.y), &hit)
+        let status = point.map { hitTest(system, Float($0.x), Float($0.y), &hit) } ?? .success
         var chrome: ChromeCapture
         do {
             let attempt = try checkedRead(at: point, hit: hit, status: status, detail: detail, previous: previous,
@@ -46,7 +46,7 @@ enum CaptureAccessibility {
         return .pending(chrome)
     }
 
-    private static func checkedRead(at point: CGPoint, hit: AXUIElement?, status: AXError, detail: CaptureDetail,
+    private static func checkedRead(at point: CGPoint?, hit: AXUIElement?, status: AXError, detail: CaptureDetail,
                                     previous: ChromeCapture?, ignoringSelection: Int?, system: AXUIElement,
                                     isBrowser: (pid_t) -> Bool) throws -> Attempt {
         // Another app, tab or window under the pointer must not be read. Until the hit confirms
@@ -80,6 +80,7 @@ enum CaptureAccessibility {
             }
         }
 
+        guard let point else { return .complete(.unavailable) }
         return try pointed(at: point, hit: hit, detail: detail, status: status, isBrowser: isBrowser)
     }
 
