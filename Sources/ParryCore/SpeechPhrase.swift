@@ -13,6 +13,7 @@ struct SpeechPhrase {
     var speed = 1.0
     /// Whether a long sentence was cut right before or after this part.
     var isCut = (start: false, end: false)
+    var itemNumber: Int?
 
     /// Flatten hard wraps and rewrite what eSpeak misreads only for synthesis. Highlight offsets
     /// stay relative to the original text, including both UTF-16 units of a CRLF.
@@ -36,6 +37,9 @@ struct SpeechPhrase {
             }.joined(separator: " ")
         }
         var spoken = lines.joined(separator: " ")
+        // Keep the marker out of the body's number rules, especially in Mandarin.
+        let number = itemNumber.map(String.init)
+        if let number { spoken = String(spoken.dropFirst(number.count + 2)) }
         // eSpeak drops an ellipsis and a long dash along with the space around them.
         if voice.language == "zh-CN" {
             // Mandarin needs its own comma. A mark beside a curly quote is read as an English word, like “colon”.
@@ -47,6 +51,10 @@ struct SpeechPhrase {
             // Without a space, as in “1...5” or a URL, the dots aren't a pause.
             spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
             spoken = SpeechNumber.spoken(spoken, in: language, isCut: isCut)
+        }
+        if let number {
+            let prefix = voice.language == "zh-CN" ? SpeechMandarin.spoken("第" + number, isCut: (false, false)) + "，" : number + ", "
+            spoken = prefix + spoken
         }
         return spoken.utf8.count > limit ? original : spoken
     }
@@ -88,6 +96,8 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     private var wordTarget = 80
     private let language: String
     private var isCut = false
+    private var nextItem: Int?
+    private static let number = #/([1-9][0-9]{0,2})[.)]\h/#
 
     /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
     init(_ text: String = "", language: String = "en") {
@@ -101,7 +111,9 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 offset += remaining.removeFirst().utf16.count
                 continue
             }
-            let wasCut = isCut, end = boundary()
+            let item = itemNumber(in: remaining)
+            if let item { nextItem = item + 1 }
+            let wasCut = isCut, end = boundary(item: item)
             var piece = remaining[..<end]
             let start = offset
             offset += piece.utf16.count
@@ -116,9 +128,10 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 // Shorter playback leaves less time to prepare the next phrase.
                 let length = text.reduce(0) { $0 + measure($1).weight }
                 wordTarget = Swift.min(96, Swift.max(48, length + 24))
+                let pause = newlines == 1 && !isCut ? SpeechBreak.clause : punctuation(endingAt: text)
                 return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count),
-                                    end: newlines > 1 ? .sentence : punctuation(endingAt: text),
-                                    isCut: (wasCut, isCut))
+                                    end: newlines > 1 ? .sentence : pause,
+                                    isCut: (wasCut, isCut), itemNumber: item)
             }
         }
         return nil
@@ -159,7 +172,27 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return wrapped && word.first?.isLowercase != true ? "" : word
     }
 
-    private mutating func boundary() -> String.Index {
+    /// “See Figure\n1.” is a hard wrap. After a blank line, a numbered list goes on only with its next item.
+    private mutating func itemNumber(in line: Substring) -> Int? {
+        let before = line.base[..<line.startIndex]
+        func nonblank(_ c: Character) -> Bool { !c.isWhitespace || c.isNewline }
+        let last = before.lastIndex(where: nonblank)
+        if let last, !before[last].isNewline { return nil }
+        let previous = last.flatMap { before[..<$0].last(where: nonblank) }
+        let n = line.first?.isNumber == true ? line.prefixMatch(of: Self.number).flatMap { Int($0.1) } : nil
+        if previous?.isNewline == true, n != nextItem { nextItem = nil }
+        guard let n else { return nil }
+        return previous == nil || n == nextItem || n == 1 && (previous == ":" || previous?.isNewline == true) ? n : nil
+    }
+
+    private mutating func startsItem(_ rest: Substring) -> Bool {
+        let line = rest.drop { $0 == " " || $0 == "\t" }
+        guard let first = line.first else { return false }
+        if "•◦‣▪●*-".contains(first), let next = line.dropFirst().first { return next.isWhitespace && !next.isNewline }
+        return first.isNumber && itemNumber(in: line) != nil
+    }
+
+    private mutating func boundary(item: Int?) -> String.Index {
         isCut = false
         var end = remaining.startIndex
         var sentence: String.Index?
@@ -175,7 +208,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             let (weight, isIdeographic) = measure(current)
             length += weight
             if isSpace(current) {
-                if current.isNewline && lineBreak { return end }
+                if current.isNewline, lineBreak || startsItem(remaining[end...]) { return end }
                 if current.isNewline, let last = remaining[..<end].dropLast().last, "-\u{2010}\u{AD}".contains(last) {
                     keepTogether = true
                 }
@@ -190,8 +223,8 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 if "。！？।".contains(current) { return end }
                 let atSpace = end == remaining.endIndex || isSpace(remaining[end])
                 if atSpace, current.isPunctuation, let (previous, token) = sentenceWords(endingAt: end) {
-                    keepTogether = SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end),
-                                                               in: language)
+                    keepTogether = item.map { token == "\($0)." && remaining[..<end] == token } == true
+                        || SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end), in: language)
                     if !keepTogether {
                         if end == remaining.endIndex { return end }
                         if ".!?".contains(current) && (length >= 10 || remaining[end].isNewline) { return end }

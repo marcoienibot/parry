@@ -531,6 +531,45 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechPhrases(long).map(spoken).contains { $0.contains("government") })
 }
 
+@Test func speechPausesBetweenListItems() throws {
+    let source = "1. Open Settings\n2. Click General\n3. Turn on updates"
+    #expect(SpeechPhrases(source).map(spoken) == ["1, Open Settings", "2, Click General", "3, Turn on updates"])
+    #expect(SpeechPhrases(source).map(\.end) == [.clause, .clause, .word])
+    #expect(highlighted(source) == ["1", "Open", "Settings", "2", "Click", "General", "3", "Turn", "on", "updates"])
+    let bullets = "• Read this\r\n  • then that\n  • and this"
+    #expect(SpeechPhrases(bullets).map(\.text) == ["• Read this", "• then that", "• and this"])
+    #expect(SpeechPhrases(bullets).map(\.end) == [.clause, .clause, .word])
+    #expect(highlighted(bullets) == ["Read", "this", "then", "that", "and", "this"])
+    #expect(SpeechPhrases("1) first\n2) next").map(spoken) == ["1, first", "2, next"])
+    #expect(SpeechPhrases("The value is\n3.14 and the year is\n2025.").map(spoken) == ["The value is 3.14 and the year is 2025."])
+    let long = "1. Open Settings " + String(repeating: "then scroll down ", count: 8)
+    #expect(SpeechPhrases(long).map(spoken).first?.hasPrefix("1, Open Settings") == true)
+    #expect(SpeechPhrases("3").map(spoken) == ["3"])
+    #expect(SpeechPhrases("See Figure\n2. It shows the result.").map(spoken) == ["See Figure 2.", "It shows the result."])
+    #expect(SpeechPhrases("The average age was\n42. Most agree.").map(spoken) == ["The average age was 42.", "Most agree."])
+    #expect(SpeechPhrases("(see page\n12) is good").map(spoken) == ["(see page 12) is good"])
+    #expect(SpeechPhrases("The DOI is long. 88. hdl:20.500").map(spoken) == ["The DOI is long.", "88. hdl:20.500"])
+    let tuple = String(repeating: "word ", count: 14) + "(4, 5) first evaluates " + String(repeating: "x ", count: 30)
+    #expect(SpeechPhrases(tuple).map(spoken).last?.hasPrefix("5) first") == true)
+    #expect(SpeechPhrases("3. Start\n4. Finish").map(spoken) == ["3, Start", "4, Finish"])
+    #expect(SpeechPhrases("\n3. Start\n4. Finish").map(spoken) == ["3, Start", "4, Finish"])
+    #expect(SpeechPhrases("1. End.\n\nSee Figure\n2. Next.").map(spoken) == ["1, End.", "See Figure 2.", "Next."])
+    #expect(SpeechPhrases("1. Start\n\n2. Go on\n\n3. Finish").map(spoken) == ["1, Start", "2, Go on", "3, Finish"])
+    #expect(SpeechPhrases("* first\n* second").map(\.end) == [.clause, .word])
+    let mandarin = try #require(SpeechVoice.kokoro.first { $0.id == "45" })
+    #expect(SpeechPhrases("See Figure\n1. It shows the pattern.").map(spoken) == ["See Figure 1.", "It shows the pattern."])
+    #expect(SpeechPhrases("(see page\n1) is good").map(spoken) == ["(see page 1) is good"])
+    #expect(SpeechPhrases("Steps:\n  1. Open Settings.\nThen wait.\n2. Close it.").map(spoken)
+        == ["Steps:", "1, Open Settings.", "Then wait.", "2, Close it."])
+    #expect(SpeechPhrases("Intro.\n\n1. Start\n2. Finish").map(spoken) == ["Intro.", "1, Start", "2, Finish"])
+    #expect(SpeechPhrases("1. End\n\nSee Figure\n2. Next.").map(spoken) == ["1, End", "See Figure 2.", "Next."])
+    let value = "该数值为\n1. 其他值均为零。"
+    #expect(SpeechPhrases(value).map { $0.spokenText(for: mandarin) }.allSatisfy { !$0.contains("第一") })
+    let chinese = "2. 保存2个文件"
+    #expect(SpeechPhrases(chinese).map { $0.spokenText(for: mandarin) } == ["第二，保存两个文件"])
+    #expect(highlighted(chinese).filter { $0 == "2" }.count == 2)
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
