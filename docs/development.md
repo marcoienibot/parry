@@ -18,12 +18,12 @@ For pages that expose paragraphs separately, capture starts at the pointed text 
 ## Verify
 
 ```sh
-swift test
-PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
+swift test --no-parallel
+PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test --no-parallel
 python3 scripts/check-voices.py
 ```
 
-GitHub Actions runs `swift test --no-parallel` on pull requests and pushes to `main`. Running the tests serially reduces contention on the hosted Mac during the 300 ms that capture allows for measuring text. This suite needs no model downloads.
+Some tests check timing, such as the hover delay or the 300 ms that capture allows for measuring text, and can fail when all tests run at once. Use `--no-parallel` to run them one at a time. GitHub Actions runs the first command on pull requests and pushes to `main`. That command needs no model downloads.
 
 Setting `PARRY_TEST_CONTENTS` adds helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
@@ -32,7 +32,7 @@ The raster test runs Vision on an image drawn in memory and needs no Screen Reco
 For an additional integration test, run the following from a terminal that already has Screen Recording permission on a logged-in desktop. It captures the test process's own window through ScreenCaptureKit, checks its text with Vision and verifies the floating panel's position and behavior.
 
 ```sh
-PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test
+PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test --no-parallel
 ```
 
 ## Manual checks
