@@ -15,7 +15,7 @@ import Testing
     sample.isEditable = false
     sample.isSelectable = true
     let text = "A bird flies past the window.\nA second line with café and a 🦜."
-    sample.update(text, preferences: Preferences(), range: nil, externalMarker: true)
+    sample.update(text, preferences: Preferences(), range: nil, isReading: true)
     window.contentView = sample
     window.orderFrontRegardless()
     defer { window.close() }
@@ -53,7 +53,7 @@ import Testing
     window.isReleasedWhenClosed = false
     window.alphaValue = 0
     let sample = SampleText(frame: CGRect(origin: .zero, size: frame.size))
-    sample.update("The parrot is green.", preferences: Preferences(), range: nil, externalMarker: true)
+    sample.update("The parrot is green.", preferences: Preferences(), range: nil, isReading: true)
     window.contentView = sample
     window.orderFrontRegardless()
     return (window, sample)
@@ -159,7 +159,7 @@ import Testing
     sample.setSelectedRange((sample.string as NSString).range(of: "."))
     listen()
     window.makeFirstResponder(nil)
-    sample.update("Another sample.", preferences: Preferences(), range: nil, externalMarker: true)
+    sample.update("Another sample.", preferences: Preferences(), range: nil, isReading: true)
     #expect(reader.feedback == L("empty"))
     #expect(reader.accessWarning == L("missing"))
 }
@@ -171,7 +171,7 @@ import Testing
     defer { window.close() }
     for language in folders.map({ $0.deletingPathExtension().lastPathComponent }) {
         let text = try #require(translationTable(language)["sample"])
-        sample.update(text, preferences: Preferences(), range: nil, externalMarker: false)
+        sample.update(text, preferences: Preferences(), range: nil, isReading: false)
         window.layoutIfNeeded()
         sample.setSelectedRange(NSRange(location: 0, length: text.utf16.count))
         let words = try #require(sample.passage(at: nil, detail: .words)).words.map(\.rect).sorted { $0.minX < $1.minX }
@@ -179,5 +179,8 @@ import Testing
         let marker = try #require(sample.subviews.first { $0 is PreviewMarker })
         let marked = window.convertToScreen(sample.convert(marker.frame, to: nil)).insetBy(dx: 3, dy: 0)
         #expect(!marker.isHidden && words.filter { $0.minX < marked.maxX && marked.minX < $0.maxX }.count == 1, "\(language)")
+        sample.update(text, preferences: Preferences(), range: nil, isReading: true)
+        sample.layoutSubtreeIfNeeded()
+        #expect(marker.isHidden)
     }
 }

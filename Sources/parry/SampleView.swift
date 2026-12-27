@@ -21,7 +21,7 @@ struct SampleView: NSViewRepresentable {
     func updateNSView(_ view: SampleText, context: Context) {
         reader.sampleView = view
         view.update(reader.sample, preferences: reader.preferences, range: reader.previewRange,
-                    externalMarker: reader.active == .shortcut || reader.active == .hover)
+                    isReading: reader.active != nil)
     }
 }
 
@@ -55,7 +55,7 @@ final class SampleText: NSTextView {
         if window?.firstResponder === self { reader?.clearPlaybackFeedback() }
     }
 
-    func update(_ text: String, preferences: Preferences, range: NSRange?, externalMarker: Bool) {
+    func update(_ text: String, preferences: Preferences, range: NSRange?, isReading: Bool) {
         guard let storage = textStorage else { return }
         if storage.string != text {
             let style = NSMutableParagraphStyle()
@@ -68,7 +68,8 @@ final class SampleText: NSTextView {
         }
         if marker.superview == nil { addSubview(marker) }
         follow = preferences.scope
-        target = externalMarker || storage.length == 0 ? nil : (range ?? storage.previewWord)
+        // The example would look like the wrong word while the voice loads.
+        target = range ?? (isReading || storage.length == 0 ? nil : storage.previewWord)
         marker.rootView = Marker(preferences: preferences)
         needsLayout = true
     }
