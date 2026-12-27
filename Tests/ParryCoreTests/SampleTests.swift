@@ -111,6 +111,16 @@ import Testing
     #expect(starts == [.hover, .shortcut])
 }
 
+@Test @MainActor func shortcutWithoutASampleShowsTheRelevantMessage() {
+    _ = NSApplication.shared
+    for allowed in [false, true] {
+        let reader = Reader(store: TestDefaults(), checkAccess: { _ in allowed })
+        reader.toggle(at: .zero, local: true)
+        #expect(reader.notice.text == L(allowed ? "empty" : "missing"))
+        reader.stop()
+    }
+}
+
 @Test @MainActor func shortcutAwayFromSamplePreviewsOnlyVisibleTextAndRespectsSelection() {
     let (window, sample) = sampleWindow()
     defer { window.close() }
