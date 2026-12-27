@@ -127,6 +127,26 @@ For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer 
 
 **Language** follows your Mac. To use a different interface language, go to **System Settings → General → Language & Region → Applications** and add parry. The 53 interface localizations cover 51 languages. Voice support depends on the provider.
 
+## Compare with macOS Read & Speak
+
+macOS can also read text aloud. Try both and keep the one that suits you.
+
+| | parry | macOS Read & Speak |
+| --- | --- | --- |
+| **Start** | Point to a line or select text, then press **⌥⌘R**. | Select text, then press **⌥Esc**. |
+| **Without a selection** | Starts at the line you point to and continues from there. | [Reads the text items in the current window](https://support.apple.com/guide/mac-help/mh27448/mac). |
+| **Without a shortcut** | **Read on hover** starts at the line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
+| **Highlight** | Current word or line, as a fill, outline or underline. | Words, sentences or both, each in its own color. Sentences can be underlined. Chrome didn't show it when we tried. |
+| **Controls** | Stop with the shortcut. Set the speed in Settings. You can't pause or skip. | Pause, change speed or move by sentence with the on-screen controller. |
+| **Voices** | Kokoro and installed Mac voices, except Siri voices. | Mac voices, including [Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). |
+| **Permissions** | Accessibility, plus Screen Recording to read text in images. | None. |
+
+To set up Read & Speak:
+
+1. Open **System Settings → Accessibility → Read & Speak** and turn on **Speak selection**.
+2. Click ⓘ beside it to choose what **Highlight content** marks and when the controller appears.
+3. Select some text and press **⌥Esc**. Press it again to stop.
+
 ## What to expect
 
 - Text, image regions and synthesized speech stay on this Mac. parry doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
