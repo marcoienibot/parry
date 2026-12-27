@@ -55,6 +55,9 @@ enum Page: String, CaseIterable {
     @Published var page = Page.general
     @Published var query = ""
     @Published var confirmingReset = false
+    @Published var choosingVoice = false
+
+    var findTarget: Notification.Name { choosingVoice ? .findVoice : .findSettings }
     var results: [Page] { Page.allCases.filter { $0.matches(query) } }
 
     func show(_ destination: Page) {
@@ -229,7 +232,7 @@ struct Settings: View {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
             }
-            VoicePicker(reader: reader)
+            VoicePicker(reader: reader, choosing: $navigation.choosingVoice)
             if reader.preferences.provider == .kokoro {
                 Picker(L("quality"), selection: $reader.preferences.quality) {
                     Text(L("fullPrecision")).tag(KokoroQuality.full)
@@ -347,6 +350,7 @@ struct Settings: View {
 
 extension Notification.Name {
     static let findSettings = Notification.Name("findSettings")
+    static let findVoice = Notification.Name("findVoice")
 }
 
 private struct Explanation: View {

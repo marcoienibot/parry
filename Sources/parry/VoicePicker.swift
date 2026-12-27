@@ -118,7 +118,7 @@ struct VoicePicker: View {
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?TextToSpeech")!
 
     @ObservedObject var reader: Reader
-    @ViewState private var choosing = false
+    @Binding var choosing: Bool
 
     var body: some View {
         let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
@@ -145,6 +145,7 @@ struct VoicePicker: View {
                 .popover(isPresented: $choosing) {
                     VoicePopover(reader: reader, groups: groups, current: current)
                 }
+                .onDisappear { choosing = false }
                 .accessibilityLabel(L("voice"))
                 .accessibilityValue(value)
                 .accessibilityHint(L("siriHelp"), isEnabled: showSiriHelp)
@@ -274,6 +275,7 @@ private struct VoicePopover: View {
         }
         .frame(width: 400, height: 380)
         .onAppear { searching = true }
+        .onReceive(NotificationCenter.default.publisher(for: .findVoice)) { _ in searching = true }
         .onChange(of: group.id) { query = ""; highlightedID = nil; stopPreview() }
         .onChange(of: query) { stopPreview() }
         .onExitCommand { dismiss() }

@@ -128,7 +128,7 @@ struct MenuStatus {
     @objc private func showSettings() { openSettings(navigation.page, userInitiated: true) }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func findSettings() {
-        NotificationCenter.default.post(name: .findSettings, object: self)
+        NotificationCenter.default.post(name: navigation.findTarget, object: self)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
