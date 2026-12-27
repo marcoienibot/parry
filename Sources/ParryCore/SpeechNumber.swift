@@ -35,8 +35,30 @@ enum SpeechNumber {
 
     /// `isCut` says whether the sentence goes on before or after `text`.
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
-        let text = language == "en" ? years(in: text, isCut: isCut) : text
+        let ranged = ranges(in: text, language: language, isCut: isCut)
+        let text = language == "en" ? years(in: ranged, isCut: isCut) : ranged
         return times(in: amounts(in: text, language: language, isCut: isCut), language: language)
+    }
+
+    private static let durations: [String: (to: String, and: String, units: Set<String>)] = [
+        "en": ("to", "and", ["seconds", "minutes", "hours", "days", "weeks", "months", "years"]),
+        "es": ("a", "y", ["segundos", "minutos", "horas", "días", "semanas", "meses", "años"]),
+        "fr": ("à", "et", ["secondes", "minutes", "heures", "jours", "semaines", "mois", "ans"]),
+        "hi": ("से", "और", ["सेकंड", "मिनट", "घंटे", "दिन", "सप्ताह", "महीने", "साल"]),
+        "it": ("a", "e", ["secondi", "minuti", "ore", "giorni", "settimane", "mesi", "anni"]),
+        "pt": ("a", "e", ["segundos", "minutos", "horas", "dias", "semanas", "meses", "anos"]),
+    ]
+
+    /// Only durations and percentages. Scores, prices and codes also use dashes.
+    private static func ranges(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
+        guard text.contains("–"), let words = durations[language] else { return text }
+        let range = #/(^|[^\p{N}\p{Sc}–+−-] |[(\[])([0-9०-९]{1,3})–([0-9०-९]{1,3})( ?%| \p{L}+\b)/#
+        return text.replacing(range) { match in
+            guard !(isCut.start && match.range.lowerBound == text.startIndex), match.4.last == "%" || words.units.contains(String(match.4.dropFirst()))
+            else { return String(match.0) }
+            let between = text[..<match.2.startIndex].contains(#/\b(?:between|entre|tra|fra) [(\[]?$/#.ignoresCase())
+            return "\(match.1)\(match.2) \(between ? words.and : words.to) \(match.3)\(match.4)"
+        }
     }
 
     /// Avoid amounts, codes and measures. A bare year must fill an uncut phrase.

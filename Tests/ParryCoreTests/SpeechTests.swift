@@ -467,6 +467,41 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechNumber.spoken("in 1889", in: "en", isCut: (false, true)) == "in 1889")
 }
 
+@Test func speechReadsRangesOfTimeAndPercentages() throws {
+    let source = "Shipping takes 3–5 days and costs 10–15% less."
+    #expect(SpeechPhrases(source).map(spoken) == ["Shipping takes 3 to 5 days and costs 10 to 15% less."])
+    #expect(highlighted(source) == ["Shipping", "takes", "3", "5", "days", "and", "costs", "10", "15", "less"])
+    for (id, source, expected) in [("28", "de 3–5 días", "de 3 a 5 días"), ("30", "10–15 %", "10 à 15 %"),
+                                   ("30", "10 – 15 %", "10 – 15 %"),
+                                   ("31", "३–५ दिन", "३ से ५ दिन"), ("35", "da 3–5 giorni", "da 3 a 5 giorni"),
+                                   ("42", "3–5 dias", "3 a 5 dias"), ("45", "3–5 days", "3–5 days")] {
+        let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+        #expect(SpeechPhrases(source).map { $0.spokenText(for: voice) } == [expected])
+        #expect(highlighted(source) == source.split { $0.isWhitespace || "–%".contains($0) }.map(String.init))
+    }
+    let bracketed = "It takes (3–5 days) or [2–3 weeks]."
+    #expect(SpeechPhrases(bracketed).map(spoken) == ["It takes (3 to 5 days) or [2 to 3 weeks]."])
+    #expect(highlighted(bracketed) == ["It", "takes", "3", "5", "days", "or", "2", "3", "weeks"])
+    #expect(SpeechNumber.spoken("3–5 days", in: "en", isCut: (true, false)) == "3–5 days")
+    for (language, source, expected) in [("en", "Between 3–5 days", "Between 3 and 5 days"),
+                                          ("es", "entre 3–5 días", "entre 3 y 5 días"), ("es", "3–5 horas", "3 a 5 horas"),
+                                          ("fr", "entre 3–5 jours", "entre 3 et 5 jours"), ("fr", "3–5 mois", "3 à 5 mois"),
+                                          ("it", "tra 3–5 giorni", "tra 3 e 5 giorni"), ("it", "3–5 anni", "3 a 5 anni"),
+                                          ("pt", "entre 3–5 semanas", "entre 3 e 5 semanas"), ("pt", "3–5 anos", "3 a 5 anos"),
+                                          ("hi", "३–५ घंटे", "३ से ५ घंटे")] {
+        #expect(SpeechNumber.spoken(source, in: language, isCut: (false, false)) == expected)
+    }
+    let cut = String(repeating: "word ", count: 13) + "between (3–5 days) " + String(repeating: "word ", count: 12)
+    #expect(SpeechPhrases(cut).map(spoken).last?.hasPrefix("(3–5 days)") == true)
+    #expect(SpeechNumber.spoken("[3–5 days]", in: "en", isCut: (true, false)) == "[3–5 days]")
+    #expect(SpeechPhrases("Chapter 3—20 minutes").map(spoken) == ["Chapter 3 – 20 minutes"])
+    for other in ["Day 3 – 5 hours of hiking", "Module 1 – 45 minutes", "3– 5 days", "3 –5 days",
+                  "Won 3–1", "3-5 days", "5−3 days", "1.3–5 days", "9:30–10:15", "3–5 million",
+                  "$4 – 5 million", "2–4–5 days", "3"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
