@@ -1,6 +1,6 @@
 import Foundation
 
-/// Rewrites amounts and times that eSpeak reads in the wrong order. Anything unclear stays as written.
+/// Rewrites numbers that eSpeak misreads. Anything unclear stays as written.
 enum SpeechNumber {
     /// What to say for one unit, and after any other amount, by two-letter language.
     /// French isn't here because it writes the symbol after the number.
@@ -35,7 +35,35 @@ enum SpeechNumber {
 
     /// `isCut` says whether the sentence goes on before or after `text`.
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
-        times(in: amounts(in: text, language: language, isCut: isCut), language: language)
+        let text = language == "en" ? years(in: text, isCut: isCut) : text
+        return times(in: amounts(in: text, language: language, isCut: isCut), language: language)
+    }
+
+    /// Avoid amounts, codes and measures. A bare year must fill an uncut phrase.
+    private static func years(in text: String, isCut: (start: Bool, end: Bool)) -> String {
+        let decades = ["hundreds", "tens", "twenties", "thirties", "forties", "fifties", "sixties", "seventies", "eighties", "nineties"]
+        let text = text.replacing(#/(^|[\s(\[“"‘'«–]|\p{L}-)(1[0-9]|20)([0-9])0s\b/#) { decade in
+            let isRange = decade.1 == "–" && text[..<decade.range.lowerBound].last?.isNumber == true // “1200–1440s”
+            if isRange || ["10", "20"].contains(decade.2) && decade.3 == "0" { return String(decade.0) }
+            return "\(decade.1)\(decade.2) \(decades[Int(decade.3)!])"
+        }
+        func say(_ year: Substring) -> String {
+            let last = year.suffix(2)
+            if ["10", "20"].contains(year.prefix(2)), last.first == "0" { return String(year) }
+            let tail = last == "00" ? "hundred" : last.first == "0" ? "oh \(last.last!)" : String(last)
+            return "\(year.prefix(2)) \(tail)"
+        }
+        // Check what follows the whole pair, as in “from 1024 to 2048 bytes”.
+        let pair = #/\b((?:1[0-9]|20)[0-9]{2})(?:( to | and | or | ?[-–] ?)((?:1[0-9]|20)[0-9]{2}))?\b/#
+        let lead = #/\b(?:in|by|since|from|until|during|before|after|around|January|February|March|April|May|June|July|August|September|October|November|December) $/#.ignoresCase()
+        return text.replacing(pair) { match in
+            let before = text[..<match.range.lowerBound], after = text[match.range.upperBound...]
+            if before.isEmpty && after.isEmpty && !isCut.start && !isCut.end && match.2 == nil { return say(match.1) }
+            guard before.contains(lead), !before.contains(#/\d by $/#.ignoresCase()), !(isCut.end && after.isEmpty),
+                  after.isEmpty || after.prefixMatch(of: #/[.,!?;](?!\d)| (?:(?:by|and|or)(?! \d)|was|is|when|the|we|he|she|they|it)\b/#) != nil
+            else { return String(match.0) }
+            return say(match.1) + (match.3.map { String(match.2!) + say($0) } ?? "")
+        }
     }
 
     /// Whether a scale or a currency follows, as in “million” or “de pesos”.
