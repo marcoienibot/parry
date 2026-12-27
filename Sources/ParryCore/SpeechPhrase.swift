@@ -88,6 +88,8 @@ struct SpeechPhrase {
 /// allocate an array of every phrase. Indices always advance by a whole character.
 struct SpeechPhrases: Sequence, IteratorProtocol {
     static let delimiters = CharacterSet(charactersIn: "\"'“”‘’«»()[]")
+    private static let citations = #/(?:\[[1-9][0-9]{0,2}\]){1,8}(?=\s|$)/#
+    private static let labels = #/(?:ref|réf|eq|fig|sec|vol|no|ch)s?|pp?|cf|vs|g/#
     private var remaining: Substring
     private var offset = 0
     // Keep ordinary sentences intact. Only use the shorter, adaptive word
@@ -101,8 +103,30 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
 
     /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
     init(_ text: String = "", language: String = "en") {
-        remaining = text[...]
+        remaining = Self.hidingCitations(in: text, with: "\u{2028}")[...]
         self.language = language
+    }
+
+    /// Keep word offsets in UTF-16 and Mac voice offsets in UTF-8. A line separator also
+    /// keeps Kokoro from treating “Saturn V.[45] Seeing this” as the name “V. Seeing”.
+    static func hidingCitations(in text: String, with first: String = " ") -> String {
+        var result = "", start = text.startIndex
+        let bytes = text.utf8
+        for i in bytes.indices where bytes[i] == UInt8(ascii: "[") && i > start {
+            let last = bytes[bytes.index(before: i)], next = bytes.index(after: i)
+            guard last == UInt8(ascii: ".") || last >= 128, next < bytes.endIndex,
+                  (UInt8(ascii: "1")...UInt8(ascii: "9")).contains(bytes[next]) else { continue }
+            let stop = text.index(before: i)
+            guard ".。।".contains(text[stop]), let mark = text[i...].prefixMatch(of: citations)?.0,
+                  let c = text[..<stop].last(where: { !"\"'”’)%»]".contains($0) }), c.isLetter || c.isNumber else { continue }
+            // In “see Fig.[2]” or “e.g.[2]” the number is part of the sentence.
+            let word = text[..<stop].reversed().prefix(5).prefix { $0.isLetter }
+            if String(word.reversed()).lowercased().wholeMatch(of: labels) != nil { continue }
+            result += text[start..<i]
+            result += first + String(repeating: " ", count: mark.utf8.count - 1)
+            start = mark.endIndex
+        }
+        return start == text.startIndex ? text : result + text[start...]
     }
 
     mutating func next() -> SpeechPhrase? {
@@ -126,7 +150,9 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             let text = String(piece)
             if text.rangeOfCharacter(from: .alphanumerics) != nil {
                 // Shorter playback leaves less time to prepare the next phrase.
-                let length = text.reduce(0) { $0 + measure($1).weight }
+                // Count about two letters per hidden character, so a cut doesn't move into a name.
+                let extra = remaining.first == "\u{2028}" ? remaining.dropFirst().prefix(40).prefix { $0 == " " }.count * 2 : 0
+                let length = text.reduce(extra) { $0 + measure($1).weight }
                 wordTarget = Swift.min(96, Swift.max(48, length + 24))
                 let pause = newlines == 1 && !isCut ? SpeechBreak.clause : punctuation(endingAt: text)
                 return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count),
@@ -175,7 +201,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     /// “See Figure\n1.” is a hard wrap. After a blank line, a numbered list goes on only with its next item.
     private mutating func itemNumber(in line: Substring) -> Int? {
         let before = line.base[..<line.startIndex]
-        func nonblank(_ c: Character) -> Bool { !c.isWhitespace || c.isNewline }
+        func nonblank(_ c: Character) -> Bool { !c.isWhitespace || c.isNewline && c != "\u{2028}" }
         let last = before.lastIndex(where: nonblank)
         if let last, !before[last].isNewline { return nil }
         let previous = last.flatMap { before[..<$0].last(where: nonblank) }

@@ -19,7 +19,7 @@ struct SpeechRanges {
         // Without spaces at the end, macOS would drop the last words.
         isAhead = voice.hasSuffix(".Satu")
         hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
-        self.text = text + (isAhead ? String(repeating: " ", count: 24) : "")
+        self.text = SpeechPhrases.hidingCitations(in: text) + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
         isPartial = ["ar", "he"].contains(language.prefix(2))
     }

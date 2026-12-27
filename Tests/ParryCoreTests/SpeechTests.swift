@@ -601,6 +601,50 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechNumber.spoken("Louis XIV", in: "fr", isCut: (false, false)) == "Louis XIV")
 }
 
+@Test func speechSkipsOnlyCitationsAttachedToSentenceEndings() {
+    let source = "💡 Most users agree.[12] More details follow.[3][4] Why.[1]"
+    let phrases = Array(SpeechPhrases(source))
+    #expect(phrases.map(spoken) == ["💡 Most users agree.", "More details follow.", "Why."])
+    #expect(phrases.allSatisfy { $0.end == .sentence && (source as NSString).substring(with: $0.range) == $0.text })
+    #expect(highlighted(source) == ["Most", "users", "agree", "More", "details", "follow", "Why"])
+    var mac = SpeechRanges(source)
+    #expect(mac.text == "💡 Most users agree.     More details follow.       Why.   ")
+    #expect(mac.text.utf16.count == source.utf16.count)
+    for word in ["Most", "agree", "More", "Why"] {
+        let report = (mac.text as NSString).range(of: word)
+        #expect(mac.words(at: report).map { (source as NSString).substring(with: $0) } == word)
+    }
+    let cut = String(repeating: "A", count: 43) + ".[12]x"
+    #expect(SpeechPhrases(cut).map(\.text).joined() == cut)
+    #expect(highlighted(cut).contains("12"))
+    #expect(SpeechRanges(cut).text == cut)
+    let subscriptCut = String(repeating: "A", count: 51) + "?.[1] next"
+    #expect(SpeechPhrases(subscriptCut).map(spoken).joined() == subscriptCut)
+    #expect(SpeechPhrases("It matched the Saturn V.[45] Seeing this helped.").map(spoken)
+        == ["It matched the Saturn V.", "Seeing this helped."])
+    let long = "Most users approved it last week.[137]\n\nControversy erupted in June 1965 when Queen Elizabeth II appointed all four Beatles Members of the Order of the British Empire."
+    #expect(SpeechPhrases(long).map(spoken).joined(separator: " ").contains("Queen Elizabeth the second"))
+    let cited = "Smith et al.[12] found it in the U.S.[2] and Canada."
+    #expect(SpeechPhrases(cited).map(spoken) == ["Smith et al. found it in the U.S. and Canada."])
+    #expect(highlighted(cited) == highlighted(cited.replacing(#/\[[0-9]+\]/#, with: "")))
+    let list = "1. Open it.[3] Then go.\n2. Close it."
+    #expect(SpeechPhrases(list).map(spoken) == ["1, Open it.", "Then go.", "2, Close it."])
+    #expect(highlighted(list) == ["1", "Open", "it", "Then", "go", "2", "Close", "it"])
+    #expect(SpeechPhrases("1. Open it.[3]\n2. Close it.").map(spoken) == ["1, Open it.", "2, Close it."])
+    #expect(SpeechPhrases("He said “yes”.[1] Next.").map(spoken) == ["He said “yes”.", "Next."])
+    let items = String(repeating: "a", count: 52) + "Items?[1] next"
+    #expect(SpeechPhrases(items).map(spoken).joined() == items)
+    #expect(highlighted(items).contains("1"))
+    for other in ["matrix?[1][2]", "matrix![1][2]", "Why?[1]", "More details follow![3][4]",
+                  "jq '.[1] | .name' records.json", "Ref.[12]", "Refs.[3][4]", "Eq.[3]", "Fig.[2]",
+                  "See Eqs.[3][4] for details.", "Réf.[2]", "cf.[12] and e.g.[13] for a review", "Sec.[3]", "Vol.[2]", "No.[1]", "p.[24]", "pp.[24]", "items?.[0]", "items?[0]", "items![0]", "items?.[1]", "items?[1]", "items![1]", "Values.[0]",
+                  "Read pair[1], see [12] for details.", "The count was [12].", "Value.[12]x", "[12]", "12"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+        #expect(SpeechRanges(other).text == other)
+    }
+    #expect(highlighted("[12]") == ["12"])
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
