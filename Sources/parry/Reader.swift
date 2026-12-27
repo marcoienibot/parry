@@ -409,7 +409,8 @@ struct Dwell {
 
     func settingsPageChanged() {
         finishRecording()
-        resetHover()
+        // Another app's selection may still be read aloud.
+        resetHover(keepingSelection: true)
         if playing == .sample { stop() }
         clearPlaybackFeedback()
     }

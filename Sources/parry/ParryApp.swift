@@ -24,7 +24,7 @@ struct MenuStatus {
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
-    private let reader = Reader()
+    let reader = Reader()
     private let navigation = Navigation()
     private var item: NSStatusItem!
     private var shownStatus: MenuStatus?
@@ -172,8 +172,7 @@ struct MenuStatus {
     }
     func windowDidResignKey(_ notification: Notification) { reader.finishRecording() }
     func windowWillClose(_ notification: Notification) {
-        reader.finishRecording()
-        reader.stop()
+        reader.settingsPageChanged()
         NSColorPanel.closeIfCreated()
         if NSApp.isActive { previousApp?.activate() }
         previousApp = nil

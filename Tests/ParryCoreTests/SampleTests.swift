@@ -145,6 +145,54 @@ import Testing
     #expect(reader.active == .shortcut)
 }
 
+@Test @MainActor func closingSettingsStopsTheSampleButNotAReadingFromAnotherApp() throws {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    let app = AppDelegate()
+    let reader = app.reader
+    reader.sampleView = sample
+    defer { reader.stop() }
+    func close() { app.windowWillClose(Notification(name: NSWindow.willCloseNotification)) }
+
+    reader.preview()
+    #expect(reader.active == .preview)
+    close()
+    #expect(reader.active == nil)
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.active == .shortcut)
+    close()
+    #expect(reader.active == nil)
+    reader.refreshVoices()
+    reader.preview(try #require(reader.voices.first))
+    #expect(reader.previewVoice != nil)
+    close()
+    #expect(reader.previewVoice == nil)
+    #expect(reader.active == nil)
+
+    reader.lookup(for: .shortcut) { .found(Passage(text: "From another app.")) }
+    close()
+    #expect(reader.active == .shortcut)
+}
+
+@Test @MainActor func leavingSettingsKeepsHoverFromRepeatingASelectionInAnotherApp() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { reader.stop() }
+    func hover() async throws {
+        reader.lookup(for: .hover) { .found(Passage(text: "From another app.", isSelection: true)) }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+    try await hover()
+    reader.settingsPageChanged()
+    #expect(reader.active == .hover)
+    reader.stop()
+    try await hover()
+    #expect(reader.active == nil)
+}
+
 @Test @MainActor func punctuationFeedbackFollowsTheSelectionAndVoiceSettings() throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
