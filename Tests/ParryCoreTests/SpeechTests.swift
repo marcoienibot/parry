@@ -668,6 +668,18 @@ func speechHighlightsWholeWordsWithMacVoices(voice: String, text: String, report
     #expect(reported.compactMap { ranges.words(at: NSRange($0)) }.map((text as NSString).substring) == expected)
 }
 
+@Test func speechSatuDoesNotRescanTheSelectionForEveryWord() {
+    let text = String(repeating: "Aloita luku heti. ", count: 50_000)
+    var ranges = SpeechRanges(text, voice: "fi-FI.Satu")
+    let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+    for _ in 0..<100 { _ = ranges.words(at: NSRange(17...22)) }
+    #expect(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start < 100_000_000)
+    #expect(!ranges.isLost)
+    ranges = SpeechRanges(text + "5 %", voice: "fi-FI.Satu")
+    #expect(ranges.words(at: NSRange(17...22)) == NSRange(0...5))
+    #expect(ranges.isLost)
+}
+
 private let restarts: [(voice: String, text: String, reported: [ClosedRange<Int>], expected: [Int])] = [
     ("he-IL.Carmit", "הוא אמר (בוא נלך) הביתה.", [0...2, 4...6, 8...8, 11...11, 18...19, 23...23], [0, 4, 7, 8, 18, 24]),
     // The space is reported as the first sentence ends.
