@@ -37,8 +37,13 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     // target when a long run has no sentence or clause break.
     private let sentenceLimit = 120
     private var wordTarget = 80
+    private let language: String
 
-    init(_ text: String = "") { remaining = text[...] }
+    /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
+    init(_ text: String = "", language: String = "en") {
+        remaining = text[...]
+        self.language = language
+    }
 
     mutating func next() -> SpeechPhrase? {
         while let initial = remaining.first {
@@ -74,11 +79,23 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return (Swift.max(weight, character.unicodeScalars.count), isIdeographic)
     }
 
-    private func sentenceToken(endingAt end: String.Index) -> String? {
-        let token = remaining[..<end].split(whereSeparator: isSpace).last?
-            .trimmingCharacters(in: Self.delimiters).lowercased() ?? ""
-        guard let mark = token.last, ".!?".contains(mark) else { return nil }
-        return token
+    /// The word ending a possible sentence, and the one before it. A word on the line above
+    /// isn't a first name: “A. Paris” and “B. London” can be items in a list.
+    private func sentenceWords(endingAt end: String.Index) -> (previous: String, last: String)? {
+        let line = remaining[..<end].split(whereSeparator: \.isNewline).last ?? ""
+        let words = line.split(whereSeparator: isSpace).suffix(2)
+            .map { $0.trimmingCharacters(in: Self.delimiters) }
+        guard let last = words.last, let mark = last.last, ".!?".contains(mark) else { return nil }
+        return (words.count > 1 ? words[0] : "", last)
+    }
+
+    /// Hard wraps continue in lowercase. A capital or a number on a new line is more likely a new item.
+    private func word(after end: String.Index) -> String {
+        // One character can hold thousands of combining marks, so count scalars.
+        let rest = Substring(remaining[end...].unicodeScalars.prefix(48))
+        let word = rest.drop(while: isSpace).prefix { !isSpace($0) }.trimmingCharacters(in: Self.delimiters)
+        let wrapped = rest.prefix(while: isSpace).contains { $0.isNewline }
+        return wrapped && word.first?.isLowercase != true ? "" : word
     }
 
     private func boundary() -> String.Index {
@@ -89,7 +106,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         var length = 0
         var tokenLength = 0
         var lineBreak = false
-        var afterTitle = false
+        var abbreviated = false
         while end < remaining.endIndex {
             let current = remaining[end]
             end = remaining.index(after: end)
@@ -99,24 +116,24 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 if current.isNewline && lineBreak { return end }
                 lineBreak = lineBreak || current.isNewline
                 tokenLength = 0
-                if !afterTitle && (word == nil || length <= wordTarget) { word = end }
+                if !abbreviated && (word == nil || length <= wordTarget) { word = end }
             } else {
                 lineBreak = false
-                afterTitle = false
+                abbreviated = false
                 // Mandarin uses no spaces between words. Bound it by sentence length.
                 tokenLength = isIdeographic ? 0 : tokenLength + weight
                 if "。！？।".contains(current) { return end }
                 let atSpace = end == remaining.endIndex || isSpace(remaining[end])
-                if atSpace, current.isPunctuation, let token = sentenceToken(endingAt: end) {
-                    afterTitle = ["dr.", "mr.", "mrs.", "ms.", "prof.", "st.", "e.g.", "i.e."].contains(token)
-                    if !afterTitle {
+                if atSpace, current.isPunctuation, let (previous, token) = sentenceWords(endingAt: end) {
+                    abbreviated = SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end),
+                                                               in: language)
+                    if !abbreviated {
                         if end == remaining.endIndex { return end }
                         if ".!?".contains(current) && (length >= 10 || remaining[end].isNewline) { return end }
                         // Keep short openings and quoted dialogue together when they fit.
                         // A lowercase continuation can be a dialogue tag or follow an initialism.
                         let next = remaining[end...].prefix(8).first { !isSpace($0) }
-                        let initials = token.wholeMatch(of: #/(?:\p{L}\.)+/#) != nil
-                        if next?.isLowercase == false && !initials { sentence = end }
+                        if next?.isLowercase == false && !SpeechAbbreviation.isInitials(token) { sentence = end }
                     }
                 }
                 if "，；—".contains(current) || (atSpace && ",;:".contains(current)) {
