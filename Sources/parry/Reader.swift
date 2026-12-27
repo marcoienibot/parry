@@ -215,9 +215,17 @@ struct Dwell {
     var voice: String {
         get {
             let saved = preferences.voices[preferences.providerID]
-            return availableVoice(saved) ?? voices.first?.id ?? ""
+            return availableVoice(saved) ?? initialVoice?.id ?? ""
         }
         set { preferences.voices[preferences.providerID] = newValue }
+    }
+
+    /// The first Mac voice is the one chosen in System Settings. Without a choice, macOS returns a compact voice
+    /// even if a better one is installed for that language and region.
+    private var initialVoice: SpeechVoice? {
+        guard let first = voices.first, first.id.contains("compact.") else { return voices.first }
+        let region = voices.filter { $0.language == first.language }
+        return VoiceGroup(id: first.language, title: "", voices: region).upgrade(for: first) ?? first
     }
 
     /// macOS can replace a Basic voice after its first use, which only changes the size in its ID.

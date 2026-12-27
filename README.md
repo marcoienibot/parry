@@ -112,7 +112,7 @@ To undo your changes, choose **General → Restore Defaults** and confirm. This 
 
 Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside Heart. Search for `Default` in US English to find it. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
 
-Click the play button next to a voice to hear a sample at your reading speed without changing your selection. Click the name to use that voice, or press Return when your search has one result. From the keyboard, press Down to move into the list, Space to hear the highlighted voice and Return to use it. parry remembers a separate voice per provider. The speed slider runs from 0.6× to 1.6×. You can move it during a reading. Closing Settings doesn’t stop a reading in another app.
+Click the play button next to a voice to hear a sample at your reading speed without changing your selection. Click the name to use that voice, or press Return when your search has one result. From the keyboard, press Down to move into the list, Space to hear the highlighted voice and Return to use it. parry remembers a separate voice per provider. Until you choose a Mac voice, parry uses the best one installed for your Mac’s language and region, unless you picked a different **System voice** in macOS. The speed slider runs from 0.6× to 1.6×. You can move it during a reading. Closing Settings doesn’t stop a reading in another app.
 
 ### Find a more natural Mac voice
 
@@ -120,7 +120,7 @@ If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest q
 
 1. In **Voice → Mac voices**, choose **Open System Settings**. If the instructions are collapsed, click the arrow below the current voice first.
 2. In **Accessibility → Read & Speak**, click ⓘ beside **System voice**. Choose your language and use the play button to preview a voice. Click its name to download it. Downloads can take hundreds of megabytes.
-3. When the [download finishes](https://support.apple.com/guide/mac-help/mchlp2290/27/mac/27), return to parry. Select the new voice in the picker or use the suggested voice button. You can leave your system voice unchanged.
+3. When the [download finishes](https://support.apple.com/guide/mac-help/mchlp2290/27/mac/27), return to parry. If you never chose a Mac voice and the new one is better, parry already uses it. Otherwise, select it in the picker or use the suggested voice button. You can leave your system voice unchanged.
 
 **Why don’t I see Siri voices?** [macOS doesn't let third-party apps use Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). Choose another voice in your language and click **Listen** to try it.
 
