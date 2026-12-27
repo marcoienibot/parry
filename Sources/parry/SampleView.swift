@@ -129,7 +129,7 @@ final class SampleText: NSTextView {
         let passage = CaptureLayout.pointed(at: point, line: row, raw: raw, detail: detail, character: cursor.location,
                                             textFrom: { (self.string as NSString).substring(from: $0) },
                                             visible: nil, lineAt: line, bounds: frame)
-        return detail.startAtWord ? passage?.startingAtWord(under: point) : passage
+        return passage?.startingAtPointedWord()
     }
 }
 

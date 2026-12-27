@@ -43,9 +43,10 @@ public struct Passage: Equatable, Sendable {
 
     /// Prefer an exact box to a caret at a word boundary. Overlapping boxes or
     /// a host returning the whole line for a partial range need a native hit.
-    func character(under point: CGPoint) -> Int? {
-        if let pointedCharacter { return pointedCharacter }
-        guard let line = lines.first else { return nil }
+    func locatingWord(under point: CGPoint, fallback: Int? = nil) -> Passage {
+        guard let line = lines.first else { return self }
+        var result = self
+        result.pointedCharacter = fallback.flatMap { NSLocationInRange($0, line.range) ? $0 : nil }
         var hit: Int?
         for word in words where NSLocationInRange(word.range.location, line.range) {
             // A glyph at a web wrap can span two rows. Allow the same vertical
@@ -53,16 +54,17 @@ public struct Passage: Equatable, Sendable {
             guard word.rect.height <= line.rect.height * 1.5,
                   word.rect.insetBy(dx: 0, dy: -3).contains(point) else { continue }
             if word.range != line.range, word.rect.contains(line.rect) { continue }
-            guard hit == nil else { return nil }
+            guard hit == nil else { return result }
             hit = word.range.location
         }
-        return hit
+        if let hit { result.pointedCharacter = hit }
+        return result
     }
 
     /// Resolve the word after joining web runs. A style change can split one
     /// word into several boxes, and a preceding link can shift all the offsets.
-    package func startingAtWord(under point: CGPoint) -> Passage {
-        guard !isSelection, let line = lines.first, let index = character(under: point),
+    package func startingAtPointedWord() -> Passage {
+        guard !isSelection, let line = lines.first, let index = pointedCharacter,
               NSLocationInRange(index, line.range) else { return self }
         let source = text as NSString
         var start = 0
@@ -72,6 +74,10 @@ public struct Passage: Equatable, Sendable {
         }
         // Keep signs in “−5” and “$100”, but leave the hyphen in “well-known” behind.
         var prefix = String.Index(utf16Offset: start, in: text)
+        if text[prefix...].first?.isNumber == true,
+           let currency = ["US$", "R$"].first(where: { text[..<prefix].hasSuffix($0) }) {
+            text.formIndex(&prefix, offsetBy: -currency.count)
+        }
         while let c = text[..<prefix].last, c.isPunctuation || c.isMathSymbol || c.isCurrencySymbol {
             text.formIndex(before: &prefix)
         }

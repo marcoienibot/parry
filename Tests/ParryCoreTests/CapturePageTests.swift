@@ -331,7 +331,7 @@ import Testing
             let detail = preferences.captureDetail(for: .shortcut)
             let result = try CaptureAccessibility.pointed(at: point, hit: coarse, detail: detail)
             guard case .complete(.found(let passage)) = result else { Issue.record("Missing web row"); continue }
-            #expect(passage.startingAtWord(under: point).text.hasPrefix("bird "))
+            #expect(passage.startingAtPointedWord().text.hasPrefix("bird "))
         }
         let last = (areas.last?.value(kAXChildrenAttribute) as? [AXUIElement])?.first
         _ = try CaptureAccessibility.pointed(at: CGPoint(x: 330, y: 209), hit: last, detail: .lines)
@@ -342,6 +342,76 @@ import Testing
     // Measuring every row must fit in the time for highlights, even in a long paragraph.
     #expect(views[3].requests < 1500)
     #expect(views[4].requests < 450) // 750 ms
+}
+
+@Test @MainActor func captureResolvesWordHitsBeforeJoiningLabels() async throws {
+    final class Label: NSView {
+        var text = ""
+        var hasHit = true
+        override func accessibilityValue() -> Any? { text }
+        override func accessibilityRange(for point: NSPoint) -> NSRange {
+            hasHit ? NSRange(location: 5, length: 1) : NSRange(location: NSNotFound, length: 0)
+        }
+        override func accessibilityLine(for index: Int) -> Int { 0 }
+        override func accessibilityRange(forLine line: Int) -> NSRange {
+            NSRange(location: 0, length: text.utf16.count)
+        }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            if hasHit { return .zero } // Native character, no range bounds.
+            // Only “bird” reports bounds, and they cover the whole run.
+            return range.location == 4 || text == "The " ? accessibilityFrame() : .zero
+        }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    let root = try #require(window.contentView)
+    func add(_ text: String, to parent: NSView, x: Int, hit: Bool) {
+        let label = Label(frame: CGRect(x: x, y: 200, width: text.utf16.count * 10, height: 18))
+        label.hasHit = hit
+        label.setAccessibilityElement(true)
+        label.setAccessibilityRole(.staticText)
+        label.text = text
+        parent.addSubview(label)
+    }
+    add("one bird", to: root, x: 60, hit: true)
+    for hit in [true, false] {
+        let area = NSView(frame: root.bounds)
+        area.setAccessibilityElement(true)
+        area.setAccessibilityRole(NSAccessibility.Role(rawValue: "AXWebArea"))
+        root.addSubview(area)
+        add("The ", to: area, x: 20, hit: false)
+        add("one bird", to: area, x: 60, hit: hit)
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let title = window.title
+    try await Task.detached {
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        let children = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
+        try #require(children.count == 3)
+        let cases = [(295, "bird"), (295, "bird"), (255, "The one bird")]
+        for (child, (x, expected)) in zip(children, cases) {
+            let hit = child.role == kAXStaticTextRole ? child
+                : try #require((child.value(kAXChildrenAttribute) as? [AXUIElement])?.last)
+            let point = CGPoint(x: x, y: 191)
+            for scope in Scope.allCases {
+                var preferences = Preferences()
+                preferences.scope = scope
+                let detail = preferences.captureDetail(for: .shortcut)
+                let result = try CaptureAccessibility.pointed(at: point, hit: hit, detail: detail)
+                guard case .complete(.found(let passage)) = result else { Issue.record("Missing label"); continue }
+                #expect(passage.startingAtPointedWord().text == expected)
+            }
+        }
+    }.value
 }
 
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
@@ -542,7 +612,7 @@ import Testing
             for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
                                               (8, 1, 215, "The end")] {
                 let point = CGPoint(x: x, y: 190)
-                let passage = try #require(try read(run, of: page, at: point, detail)).startingAtWord(under: point)
+                let passage = try #require(try read(run, of: page, at: point, detail)).startingAtPointedWord()
                 #expect(passage.text == expected)
             }
         }

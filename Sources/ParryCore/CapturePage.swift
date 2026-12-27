@@ -52,7 +52,7 @@ enum CapturePage {
         }
     }
 
-    static func read(path: [AXUIElement], at point: CGPoint, detail: CaptureDetail) -> Passage? {
+    static func read(path: [AXUIElement], at point: CGPoint, character: Int?, detail: CaptureDetail) -> Passage? {
         guard let hit = path.first, hit.role == kAXStaticTextRole else { return nil }
         var ancestors = [(element: AXUIElement, role: String)]()
         for ancestor in path.dropFirst() {
@@ -62,9 +62,8 @@ enum CapturePage {
             guard containers.contains(role) else { return nil }
         }
         guard let root = ancestors.last, documents.contains(root.role) else { return nil }
-        let character = hit.character(at: point)
         guard let first = CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
-                ?? CaptureAccessibility.label(in: hit, at: point, detail: detail)
+                ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
                 ?? staticText(in: hit, at: point, character: character, detail: detail) else { return nil }
 
         // Collect speech before measuring any more words. A long or offscreen
@@ -154,8 +153,8 @@ enum CapturePage {
         var lines = Array(first.lines.prefix(1)) // The hit confirms this row even when the host clips it.
         func finish(words: [TextBox] = [], viewport: CGRect = .infinite) -> Passage {
             var passage = Passage(text: text, words: words, lines: lines)
-            // The pointed word can be clipped out of the visible highlights.
-            if detail.startAtWord { passage.pointedCharacter = first.character(under: point) }
+            // Joining runs changes the line's frame. Never retry a missed hit against it.
+            passage.pointedCharacter = first.pointedCharacter
             return wholeLine(of: passage, first: first, hit: hit, levels: levels, detail: detail, viewport: viewport)
         }
         guard detail.measureLines, !Task.isCancelled, var viewport = page.frame else {

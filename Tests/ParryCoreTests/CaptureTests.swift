@@ -68,15 +68,17 @@ import Vision
     ) { range in
         CGRect(x: range.location, y: NSLocationInRange(range.location, row) ? 0 : 20, width: range.length, height: 15)
     })
-    let passage = captured.startingAtWord(under: point)
+    let passage = captured.startingAtPointedWord()
     #expect(passage.text == "café bird\r\n\nnext line")
     let text = passage.text as NSString
     #expect(passage.lines.map { text.substring(with: $0.range) } == ["café bird", "next line"])
     #expect(passage.words.map { text.substring(with: $0.range) } == ["café", "bird", "next", "line"])
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.lines.map(\.rect) == captured.lines.map(\.rect))
-    #expect(captured.startingAtWord(under: CGPoint(x: point.x - 3, y: 1)) == captured)
-    #expect(Passage(text: captured.text, lines: captured.lines).startingAtWord(under: point).text == captured.text)
+    let gap = captured.locatingWord(under: CGPoint(x: point.x - 3, y: 1))
+    #expect(gap.startingAtPointedWord().text == captured.text)
+    let noWords = Passage(text: captured.text, lines: captured.lines)
+    #expect(noWords.locatingWord(under: point).startingAtPointedWord() == noWords)
 }
 
 @Test func wordStartUsesTheNativeHitWhenTheHostOnlyReturnsLineBounds() throws {
@@ -93,7 +95,7 @@ import Vision
             if range.length == 8 { return frame }
             return range.location == 12 ? first : second
         })
-        return captured.startingAtWord(under: point).text
+        return captured.startingAtPointedWord().text
     }
     #expect(try read(character: 17, first: nil, second: nil) == "bird")
     #expect(try read(character: 17, first: frame, second: frame) == "bird")
@@ -109,15 +111,17 @@ import Vision
     let bird = TextBox(range: NSRange(location: 6, length: 4), rect: CGRect(x: 60, y: 20, width: 40, height: 18))
     let passage = Passage(text: "A red bird", words: [wrap, bird], lines: [row])
     for y in [18, 30, 40] {
-        #expect(passage.startingAtWord(under: CGPoint(x: 70, y: y)).text == "bird")
+        #expect(passage.locatingWord(under: CGPoint(x: 70, y: y)).startingAtPointedWord().text == "bird")
     }
-    #expect(passage.startingAtWord(under: CGPoint(x: 59, y: 30)) == passage)
+    #expect(passage.locatingWord(under: CGPoint(x: 59, y: 30)).startingAtPointedWord() == passage)
 }
 
 @Test func wordStartKeepsAttachedSignsAtTokenBoundaries() {
     for (text, word, expected) in [
         ("🦜 costs $100 today", "100", "$100 today"), ("Low of -5 degrees", "5", "-5 degrees"),
         ("Temp −5°C", "5", "−5°C"), ("Lost -€42", "42", "-€42"), ("$12 each", "12", "$12 each"),
+        ("Costs US$100 today", "100", "US$100 today"), ("Valor R$42", "42", "R$42"),
+        ("OTHER$42", "42", "42"), ("NOTUS$100", "100", "100"),
         ("A well-known fact", "known", "known fact"), ("Find x-5", "5", "5"), ("早安，朋友", "朋友", "朋友")
     ] {
         let frame = CGRect(x: 0, y: 0, width: text.utf16.count, height: 20)
@@ -125,9 +129,10 @@ import Vision
             CGRect(x: range.location, y: 0, width: range.length, height: 20)
         }
         let point = CGPoint(x: (text as NSString).range(of: word).location, y: 10)
-        let result = passage.startingAtWord(under: point)
+        let result = passage.locatingWord(under: point).startingAtPointedWord()
         #expect(result.text == expected)
-        #expect(result.words.first?.range.location == (expected as NSString).range(of: word).location)
+        let pointed = result.words.first { $0.rect.contains(point) }
+        #expect(pointed?.range == (expected as NSString).range(of: word))
     }
 }
 
@@ -318,7 +323,10 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.words.last?.rect.contains(point) == false)
     let last = try #require(passage.words.last).rect
-    let word = passage.startingAtWord(under: CGPoint(x: last.midX, y: last.midY))
+    var detail = CaptureDetail.none
+    detail.startAtWord = true
+    let target = CGPoint(x: last.midX, y: last.midY)
+    let word = try #require(CaptureOCR.read(image: image, in: crop, at: target, detail: detail)).startingAtPointedWord()
     #expect(word.text == "parrot")
     #expect(word.words.first?.range == NSRange(location: 0, length: 6))
     let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .none))

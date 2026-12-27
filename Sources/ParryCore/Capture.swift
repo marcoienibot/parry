@@ -44,7 +44,7 @@ public final class TextCapture: Sendable {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
         let result = await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
         guard detail.startAtWord, case .found(let passage) = result else { return result }
-        return .found(passage.startingAtWord(under: point))
+        return .found(passage.startingAtPointedWord())
     }
 }
 
@@ -136,6 +136,7 @@ enum CaptureOCR {
                 words.append(TextBox(range: NSRange(range, in: text), rect: screenRect(observation.boundingBox, in: crop)))
             }
         }
-        return Passage(text: text, words: words, lines: lines)
+        let passage = Passage(text: text, words: words, lines: lines)
+        return detail.startAtWord ? passage.locatingWord(under: point) : passage
     }
 }
