@@ -254,7 +254,7 @@ struct Settings: View {
             Picker(L("scope"), selection: $reader.preferences.scope) {
                 ForEach(Scope.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
             }.pickerStyle(.segmented)
-            if reader.preferences.scope != .off {
+            Group {
                 Picker(L("style"), selection: $reader.preferences.style) {
                     ForEach(Mark.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
                 }
@@ -278,10 +278,11 @@ struct Settings: View {
                                 set: { reader.preferences.tint = Tint(color: $0) }), supportsOpacity: false)
                         .labelsHidden().frame(width: 48)
                         .onDisappear(perform: NSColorPanel.closeIfCreated)
+                        .onChange(of: reader.preferences.scope == .off, NSColorPanel.closeIfCreated)
                 }.accessibilityElement(children: .contain)
                 Level("opacity", value: $reader.preferences.effectiveOpacity,
                       range: reader.preferences.opacityRange, step: 0.02, suffix: "%")
-            }
+            }.disabled(reader.preferences.scope == .off)
         }
     }
 
@@ -374,6 +375,7 @@ private struct Level: View {
     let range: ClosedRange<Double>
     let step: Double
     let suffix: String
+    @Environment(\.isEnabled) private var isEnabled
     init(_ key: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, suffix: String) {
         self.key = key; _value = value; self.range = range; self.step = step; self.suffix = suffix
     }
@@ -385,7 +387,8 @@ private struct Level: View {
             Spacer()
             Slider(value: $value, in: range, step: step).frame(maxWidth: 220)
                 .accessibilityLabel(L(key)).accessibilityValue(display)
-            display.monospacedDigit().frame(minWidth: 51, alignment: .trailing).accessibilityHidden(true)
+            display.monospacedDigit().foregroundStyle(isEnabled ? .primary : .tertiary)
+                .frame(minWidth: 51, alignment: .trailing).accessibilityHidden(true)
         }.accessibilityElement(children: .contain)
     }
 }
