@@ -18,6 +18,7 @@ struct Tint: Codable, Equatable {
         self.init(rgb.redComponent, rgb.greenComponent, rgb.blueComponent)
     }
     var color: Color { Color(red: r, green: g, blue: b) }
+    static let checkmark = Color.black
     static let palette = [
         Tint(1, 0.75, 0.03), Tint(0.06, 0.77, 0.54), Tint(0.04, 0.66, 1),
         Tint(0.57, 0.35, 1), Tint(1, 0.25, 0.41)

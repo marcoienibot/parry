@@ -264,7 +264,7 @@ struct Settings: View {
                             Circle().fill(tint.color).frame(width: 19, height: 19)
                                 .overlay {
                                     if reader.preferences.tint == tint {
-                                        Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                                        Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Tint.checkmark)
                                     }
                                 }
                         }.buttonStyle(.plain)
