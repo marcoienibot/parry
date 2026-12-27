@@ -168,20 +168,158 @@ import Testing
     let source = "First 🦜second last" as NSString
     let rows = ["First ", "🦜second ", "last"].map { source.range(of: $0) }
     func glyph(_ range: NSRange) -> CGRect? {
-        #expect(source.rangeOfComposedCharacterSequence(at: range.location) == range)
-        guard let index = rows.firstIndex(where: { NSLocationInRange(range.location, $0) }) else { return nil }
-        return CGRect(x: range.location, y: index * 24, width: range.length, height: 18)
+        #expect(source.rangeOfComposedCharacterSequences(for: range) == range)
+        return rows.enumerated().reduce(nil) { box, row in
+            let part = NSIntersectionRange(range, row.element)
+            guard part.length > 0 else { return box }
+            let rect = CGRect(x: part.location, y: row.offset * 24, width: part.length, height: 18)
+            return box?.union(rect) ?? rect
+        }
     }
     #expect(CapturePage.line(at: 27, text: source, bounds: glyph) == rows[1])
     #expect(CapturePage.line(at: 21, text: source, bounds: glyph) == nil)
     #expect(CapturePage.line(at: 60, text: source, bounds: glyph) == rows[2])
     #expect(CapturePage.line(at: 27, text: source, bounds: { _ in nil }) == nil)
+    // A request can also fail when the app is busy.
+    #expect(CapturePage.line(at: 27, text: source, bounds: { $0.length > 6 ? nil : glyph($0) }) == nil)
     let spaced = "one two" as NSString
     let wrapped = CapturePage.line(at: 25, text: spaced) { range in
         if range.location == 3 { return .zero }
-        return CGRect(x: range.location, y: range.location < 3 ? 0 : 20, width: 1, height: 15)
+        let rows = range.location < 3 && NSMaxRange(range) > 4 ? 2 : 1
+        return CGRect(x: range.location, y: range.location < 3 ? 0 : 20, width: 1, height: rows * 20 - 5)
     }
     #expect(wrapped == spaced.range(of: "two"))
+    let indented = CapturePage.line(at: 9, text: " one") { _ in CGRect(x: 0, y: 0, width: 1, height: 18) }
+    #expect(indented == NSRange(location: 0, length: 4))
+    // Without bounds for the first letter, the row can't start at the next one.
+    for text in ["I agree", "Not this"] {
+        for length in 1...text.count {
+            let row = CapturePage.line(at: 9, text: text as NSString) {
+                $0 == NSRange(location: 0, length: length) ? nil : CGRect(x: $0.location, y: 0, width: $0.length, height: 18)
+            }
+            #expect(row == nil || row == NSRange(location: 0, length: text.count))
+        }
+    }
+}
+
+/// Boxes as Safari reports them. Later columns are in their real position.
+@Test func captureFindsRowsBySafariBounds() {
+    let text = "Tall pines sway in the wind" as NSString
+    let rows = ["Tall ", "pines ", "sway ", "in ", "the ", "wind"].map { text.range(of: $0) }
+    // Two columns of three rows. The first letter is a drop cap of two rows.
+    func safari(_ range: NSRange) -> CGRect? {
+        rows.enumerated().reduce(nil) { box, row in
+            let part = NSIntersectionRange(range, row.element)
+            guard part.length > 0 else { return box }
+            var rect = CGRect(x: row.offset / 3 * 100 + part.location, y: row.offset % 3 * 24, width: part.length, height: 18)
+            if range.location == 0 { rect = rect.union(CGRect(x: 0, y: -6, width: 1, height: 48)) }
+            // A whole row is a point shorter than its letters.
+            if part.length > 1, NSMaxRange(part) >= NSMaxRange(row.element) - 1 { rect.size.height -= 1 }
+            // Alone, the space or the letter before a wrap spans both rows.
+            if range.length == 1, NSMaxRange(range) == NSMaxRange(row.element) || range.location == text.range(of: "y").location {
+                rect.size.height += 24
+            }
+            return box?.union(rect) ?? rect
+        }
+    }
+    #expect(CapturePage.line(at: -3, text: text, bounds: safari) == rows[0])
+    for (y, columns) in [(9, [0, 3]), (33, [1, 4]), (41.5, [1, 4]), (57, [2, 5])] {
+        #expect(CapturePage.line(at: CGFloat(y), text: text, bounds: safari) == rows[columns[0]])
+        #expect(CapturePage.line(at: CGFloat(y), from: NSMaxRange(rows[columns[0]]), text: text, bounds: safari) == rows[columns[1]])
+    }
+    // A range can leave out the first letter of the next row.
+    let late = CapturePage.line(at: 33, text: text) { safari($0 == NSRange(location: 3, length: 3) ? NSRange(location: 3, length: 1) : $0) }
+    #expect(late == rows[1])
+}
+
+/// Chrome measures any range of a text element. It leaves out a space
+/// collapsed after a link, and places later columns over the first one.
+@Test @MainActor func captureReadsThePointedRowOfWebText() async throws {
+    final class Text: NSView {
+        var glyphs = [CGRect]()
+        var requests = 0
+        var onRequest: (NSRange) -> Void = { _ in }
+        override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            requests += 1
+            onRequest(range)
+            return glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
+        }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 400, width: 700, height: 300),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    let columns = ["The lighthouse shone ", "A green parrot flew ", "A silver river ran ",
+                   "A coral parrot sang ", "A golden parrot rose ", "Tall pines swayed. "]
+    let long = (0..<200).map { "row \($0) of a long paragraph " }
+    // The rows of each text, their positions, and what to read at x 330 and each y.
+    let texts: [(rows: [String], y: [Int], hits: [(y: Int, text: String?)])] = [
+        (columns, [0, 22, 44, 0, 22, 44], [(9, columns[0]), (31, columns[1]), (53, columns[2])]),
+        ([" "] + columns, [0, 0, 22, 44, 66, 88, 110], [(31, columns[1]), (75, columns[3])]),
+        (["One two ", "three four five "], [0, 14], [(16, "three")]),
+        (long, long.indices.map { $0 * 22 }, [(9, long[0])]),
+        // The pointer is past the end of the second row of 60 overlapping columns.
+        ((0..<120).map { $0 % 2 == 0 ? "A longer title " : "end " }, (0..<120).map { $0 % 2 * 22 }, [(31, nil)]),
+        (["A drop cap ", "end "], [0, 22], [(31, "A drop")]),
+        (["Found too late "], [0], [(9, nil)]),
+        (["Cancelled reading "], [0], [])
+    ]
+    let views = texts.map { rows, y, _ in
+        let area = NSView(), view = Text(), next = Text() // The same text follows.
+        for (view, role, parent) in [(area, "AXWebArea", window.contentView), (view, kAXStaticTextRole, area),
+                                     (next, kAXStaticTextRole, area)] {
+            view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+            view.setAccessibilityElement(true)
+            view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+            parent?.addSubview(view)
+        }
+        for (row, y) in zip(rows, y) where row != " " {
+            // The space collapsed at a wrap has no bounds in Chrome, and spans both rows in Safari.
+            let space = rows.count == long.count ? CGRect(x: 240, y: Int(top) - 240 - y, width: 300, height: 40) : .null
+            view.glyphs += (0..<row.utf16.count - 1).map {
+                CGRect(x: 240 + $0 * 10, y: Int(top) - 218 - y, width: 10, height: 18)
+            } + [space]
+        }
+        view.glyphs += Array(repeating: .null, count: rows.joined().utf16.count - view.glyphs.count)
+        next.glyphs = view.glyphs
+        for view in [view, next] { view.setAccessibilityValue(rows.joined()) }
+        return view
+    }
+    views[4].onRequest = { _ in Thread.sleep(forTimeInterval: 0.002) }
+    views[5].glyphs[0] = CGRect(x: 240, y: top - 240, width: 100, height: 40)
+    views[6].onRequest = { if NSMaxRange($0) == 14 { Thread.sleep(forTimeInterval: 0.8) } }
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    let title = window.title
+    let reading = Task.detached {
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        let areas = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
+        for (text, area) in zip(texts, areas) {
+            let hit = (area.value(kAXChildrenAttribute) as? [AXUIElement])?.first
+            for (y, start) in text.hits {
+                let result = try CaptureAccessibility.pointed(at: CGPoint(x: 330, y: 200 + y), hit: hit, detail: .lines)
+                guard case .complete(.found(let passage)) = result else { #expect(start == nil); continue }
+                #expect(start.map(passage.text.hasPrefix) == true)
+                #expect(passage.lines.dropFirst().allSatisfy { $0.rect.height == 18 })
+            }
+        }
+        let last = (areas.last?.value(kAXChildrenAttribute) as? [AXUIElement])?.first
+        _ = try CaptureAccessibility.pointed(at: CGPoint(x: 330, y: 209), hit: last, detail: .lines)
+    }
+    views[7].onRequest = { _ in reading.cancel() }
+    try await reading.value
+    #expect(views[7].requests == 1)
+    // Measuring every row must fit in the time for highlights, even in a long paragraph.
+    #expect(views[3].requests < 1500)
+    #expect(views[4].requests < 450) // 750 ms
 }
 
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
