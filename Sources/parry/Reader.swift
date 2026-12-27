@@ -95,13 +95,13 @@ func previewRangeInSample(_ range: NSRange, selection: NSRange?) -> NSRange? {
 /// delay the dwell forever nor start the same line again.
 struct Dwell {
     private var anchor: CGPoint?
-    private var lastLine: CGRect?
+    private var lastLine: (rect: CGRect, isSilenced: Bool)?
     private var lastSelection: Int?
 
     mutating func moved(to point: CGPoint) -> Bool {
         if let lastLine {
-            if lastLine.insetBy(dx: -3, dy: -3).contains(point) { return false }
-            self.lastLine = nil
+            if !lastLine.rect.insetBy(dx: -3, dy: -3).contains(point) { self.lastLine = nil }
+            else if !lastLine.isSilenced { return false }
         }
         if let anchor, hypot(anchor.x - point.x, anchor.y - point.y) < 5 { return false }
         anchor = point
@@ -113,6 +113,13 @@ struct Dwell {
         lastLine = nil
     }
 
+    /// After a click stops a line, only a selection is read there until the pointer leaves.
+    mutating func silence(keepingSelection: Bool) {
+        anchor = nil
+        lastLine?.isSilenced = true
+        if !keepingSelection { lastSelection = nil }
+    }
+
     func selectionToSkip(for trigger: Trigger) -> Int? {
         trigger == .hover ? lastSelection : nil
     }
@@ -121,7 +128,11 @@ struct Dwell {
     /// fingerprint only, so a long selection isn't held after reading ends.
     @discardableResult
     mutating func remember(_ passage: Passage, trigger: Trigger = .hover) -> Bool {
-        lastLine = passage.isSelection ? nil : passage.lines.first?.rect
+        if trigger == .hover, lastLine?.isSilenced == true {
+            guard passage.isSelection else { lastSelection = nil; return false }
+        } else {
+            lastLine = passage.isSelection ? nil : passage.lines.first.map { ($0.rect, false) }
+        }
         let key = passage.isSelection ? passage.text.hashValue : nil
         defer { lastSelection = key }
         return trigger == .shortcut || key == nil || key != lastSelection
@@ -387,22 +398,30 @@ struct Dwell {
         guard interactionMonitors.isEmpty else { return }
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         let external = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
-            self?.pointerInteraction(event.type)
+            self?.pointerInteraction(event)
         }
         let local = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
             // The Settings button must see the active session on mouse-up
             // so that clicking Stop doesn't start another preview.
-            self?.pointerInteraction(event.type, local: true)
+            self?.pointerInteraction(event, local: true)
             return event
         }
         interactionMonitors = [external, local].compactMap { $0 }
     }
 
+    func pointerInteraction(_ event: NSEvent, local: Bool = false) {
+        // Two fingers resting on a trackpad, as for a right-click, send a scroll without any movement.
+        if event.type == .scrollWheel, event.scrollingDeltaX == 0, event.scrollingDeltaY == 0 { return }
+        pointerInteraction(event.type, local: local)
+    }
+
     func pointerInteraction(_ event: NSEvent.EventType, local: Bool = false) {
+        let stops = active == .hover && playing != nil && !(local && event == .leftMouseDown)
         // Scrolling and interacting with our own menu leave the app's selection intact.
-        resetHover(keepingSelection: local || event == .scrollWheel)
+        if stops && event != .scrollWheel { dwell.silence(keepingSelection: event != .leftMouseDown) }
+        else { resetHover(keepingSelection: local || event == .scrollWheel) }
         cancelLookup()
-        if active == .hover && !(local && event == .leftMouseDown) { stop() }
+        if stops { stop() }
         invalidateGeometry()
     }
 

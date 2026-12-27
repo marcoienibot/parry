@@ -121,6 +121,150 @@ import Testing
     }
 }
 
+/// The helper never answers, so a hover reading lasts until something stops it.
+@MainActor private final class HoveredSample {
+    let window: NSWindow, sample: SampleText, reader: Reader, point: CGPoint
+    let helper: FakeHelper
+
+    init(_ text: String = "The parrot is green.") throws {
+        (window, sample) = sampleWindow()
+        sample.update(text, preferences: Preferences(), range: nil, isReading: true)
+        helper = try FakeHelper("cat > /dev/null")
+        reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+        reader.sampleView = sample
+        reader.preferences.delay = 0.05
+        reader.preferences.hover = true
+        let rect = sample.accessibilityFrame(for: NSRange(location: 4, length: 6))
+        point = CGPoint(x: rect.minX, y: try #require(NSScreen.screens.first).frame.height - rect.midY)
+    }
+
+    func reads(at x: CGFloat) async throws -> Bool {
+        reader.sampleMoved(to: CGPoint(x: point.x + x, y: point.y))
+        for _ in 0..<500 where reader.active != .hover { try await Task.sleep(for: .milliseconds(10)) }
+        return reader.active == .hover
+    }
+
+    func staysQuiet(at x: CGFloat) async throws -> Bool {
+        reader.sampleMoved(to: CGPoint(x: point.x + x, y: point.y))
+        try await Task.sleep(for: .milliseconds(250))
+        return reader.active == nil
+    }
+
+    func close() {
+        reader.stop()
+        helper.remove()
+        window.close()
+    }
+}
+
+@Test(arguments: [(NSEvent.EventType.leftMouseDown, false), (.rightMouseDown, true)])
+@MainActor func aClickThatStopsHoverKeepsTheLineQuietUntilThePointerLeavesIt(click: NSEvent.EventType, local: Bool) async throws {
+    let hover = try HoveredSample(), reader = hover.reader
+    defer { hover.close() }
+    #expect(try await hover.reads(at: 0))
+    reader.pointerInteraction(click, local: local)
+    #expect(reader.active == nil)
+    #expect(try await hover.staysQuiet(at: 8))
+    #expect(try await hover.staysQuiet(at: 20))
+    reader.sampleMoved(to: .zero)
+    #expect(try await hover.reads(at: 8))
+    // The text has moved, so the pointer is on another line.
+    reader.pointerInteraction(.scrollWheel)
+    #expect(reader.active == nil)
+    #expect(try await hover.reads(at: 9))
+    // The shortcut can start partway through the line.
+    reader.pointerInteraction(click, local: local)
+    reader.toggle(at: hover.point, local: true)
+    #expect(reader.active == .shortcut)
+    reader.stop()
+    #expect(try await hover.staysQuiet(at: 20))
+    // With nothing being read, a click makes the line new again.
+    reader.pointerInteraction(.leftMouseDown)
+    #expect(try await hover.reads(at: 21))
+}
+
+@Test @MainActor func hoverReadsWordsSelectedInTheLineAClickStopped() async throws {
+    let hover = try HoveredSample("One parrot, two parrots."), reader = hover.reader, sample = hover.sample
+    defer { hover.close() }
+    #expect(try await hover.reads(at: 0))
+    reader.pointerInteraction(.leftMouseDown)
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    #expect(try await hover.reads(at: 1))
+    reader.pointerInteraction(.rightMouseDown)
+    #expect(reader.active == nil)
+    #expect(try await hover.staysQuiet(at: 40))
+    reader.stop()
+    reader.sampleMoved(to: .zero)
+    #expect(try await hover.staysQuiet(at: 20))
+}
+
+@Test @MainActor func clearingAReadSelectionKeepsTheStoppedLineQuiet() async throws {
+    let hover = try HoveredSample("One parrot, two parrots."), reader = hover.reader, sample = hover.sample
+    defer { hover.close() }
+    #expect(try await hover.reads(at: 0))
+    reader.pointerInteraction(.leftMouseDown)
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    #expect(try await hover.reads(at: 1))
+    reader.stop()
+    // An arrow key clears the selection without another click.
+    sample.setSelectedRange(NSRange(location: 4, length: 0))
+    #expect(try await hover.staysQuiet(at: 20))
+    // Selecting the same words again is a new selection.
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    #expect(try await hover.reads(at: 30))
+    reader.stop()
+    sample.setSelectedRange(NSRange(location: 4, length: 0))
+    reader.sampleMoved(to: .zero)
+    #expect(try await hover.reads(at: 20))
+}
+
+@Test @MainActor func fingersRestingOnATrackpadDoNotScroll() async throws {
+    let hover = try HoveredSample(), reader = hover.reader
+    defer { hover.close() }
+    func scroll(_ distance: Int32) throws -> NSEvent {
+        try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: distance, wheel2: 0, wheel3: 0)
+            .flatMap(NSEvent.init(cgEvent:)))
+    }
+    #expect(try await hover.reads(at: 0))
+    reader.pointerInteraction(try scroll(0))
+    #expect(reader.active == .hover)
+    reader.pointerInteraction(.rightMouseDown)
+    reader.pointerInteraction(try scroll(0))
+    #expect(try await hover.staysQuiet(at: 8))
+    reader.pointerInteraction(try scroll(5))
+    #expect(try await hover.reads(at: 9))
+}
+
+@Test @MainActor func hoverReadsTheSameWordSelectedElsewhere() async throws {
+    let hover = try HoveredSample("One parrot, two parrots."), reader = hover.reader, sample = hover.sample
+    defer { hover.close() }
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    #expect(try await hover.reads(at: 0))
+    reader.pointerInteraction(.leftMouseDown)
+    sample.setSelectedRange(NSRange(location: 16, length: 6))
+    #expect(try await hover.reads(at: 1))
+}
+
+@Test @MainActor func aStoppedLineStaysQuietWhenItsTextChanges() async throws {
+    let hover = try HoveredSample(), reader = hover.reader
+    defer { hover.close() }
+    func find(_ text: String, shift: CGFloat = 0) {
+        let rect = CGRect(x: 100 - shift, y: 100 + shift, width: 400 + 2 * shift, height: 20)
+        let line = TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: rect)
+        reader.lookup(for: .hover) { .found(Passage(text: text, lines: [line])) }
+    }
+    find("Closed Mondays, but open late")
+    try #require(try await eventually { hover.helper.launches.count == 1 })
+    reader.pointerInteraction(.leftMouseDown)
+    #expect(reader.active == nil)
+    // A link on the web and text recognition can both give a slightly different line.
+    for text in ["Closed", "Closed Mondavs. but open late"] {
+        find(text, shift: 2)
+        for _ in 0..<200 where reader.active != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(reader.active == nil)
+    }
+}
+
 @Test @MainActor func shortcutAwayFromSamplePreviewsOnlyVisibleTextAndRespectsSelection() {
     let (window, sample) = sampleWindow()
     defer { window.close() }
