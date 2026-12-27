@@ -410,9 +410,82 @@ func speechRewritesPunctuationOnlyForSynthesis(id: String, source: String, expec
 }
 
 @Test func speechSendsTheOriginalWhenARewriteIsTooLong() {
-    let source = "a—b" + String(repeating: "\u{301}", count: 2045)
+    for start in ["a—b", "$1;a"] {
+        let source = start + String(repeating: "\u{301}", count: 2045)
+        let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+        #expect(spoken(phrase) == source)
+    }
+}
+
+@Test(arguments: [
+    ("3", "It raised $42 million, £5m and €3bn.", "It raised 42 million dollars, 5 million pounds and 3 billion euros."),
+    ("3", "He paid $1 for a $5 bill, not $1,234.50.", "He paid 1 dollar for a 5 dollar bill, not 1,234.50 dollars."),
+    ("3", "The change is in the $42 million deal.", "The change is in the 42 million dollars deal."),
+    ("3", "From $5 million to $10 million, or $5 and 10 cents", "From 5 million dollars to 10 million dollars, or 5 dollars and 10 cents"),
+    ("3", "Sizes: $5 $7 $9, or $5 + $1 tax", "Sizes: 5 dollars 7 dollars 9 dollars, or 5 dollars + 1 dollar tax"),
+    ("20", "At 10:00 a.m. or 9:05 pm, US$5.", "At 10 a.m. or 9 oh 5 pm, 5 US dollars."),
+    ("28", "US$5 mil millones a las 10:30 o a la 1:05.", "5 mil millones de dólares a las 10 30 o a la 1 05."),
+    ("28", "Cuesta €1 y £1. Ganó $1 millón o US$1 billón.", "Cuesta un euro y una libra. Ganó un millón de dólares o un billón de dólares."),
+    ("30", "De 9h-17h, à 1h, 10h30 ou 10 h 05, vers 21:00.", "De 9 heures-17 heures, à 1 heure, 10 heures 30 ou 10 heures 05, vers 21."),
+    ("30", "Voir la vidéo à 3:45, départ à 18:30 h.", "Voir la vidéo à 3 45, départ à 18 30 h."),
+    ("31", "₹500 दिए और ₹5 लाख करोड़ मिले, $5 मिलियन और ₹१", "500 रुपये दिए और 5 लाख करोड़ रुपये मिले, 5 मिलियन डॉलर और 1 रुपया"),
+    ("35", "Costa $42 milioni o €3 mila, dalle 08:05 all'1:30.", "Costa 42 milioni di dollari o 3 mila euro, dalle 08 05 all'1 30."),
+    ("35", "Costa €1 e £1. Vale $1 miliardo.", "Costa un euro e una sterlina. Vale un miliardo di dollari."),
+    ("42", "R$ 20 às 14:30, R$ 3 bilhões às 2h, £1 às 2:30 h.", "20 reais às 14 30, 3 bilhões de reais às 2 horas, uma libra às 2 30 h."),
+    ("42", "A empresa lucrou R$ 1 trilhão no ano.", "A empresa lucrou um trilhão de reais no ano."),
+    // Shared scales, fractions, currencies that follow, other languages' scales, signs and codes.
+    ("3", "We raised $10 to 20 million, $4 – 5 million, or $5, $6 or $7 million.", nil),
+    ("3", "Between $5 and $10 million, $2½ million, $5 1/2", nil),
+    ("3", "It cost $5 to nearly $10 million, or $5 to as much as 10 million.", nil), ("35", "da €5 fino a €10 milioni", nil), ("31", "₹5 से लेकर 10 लाख रुपये तक", nil),
+    ("28", "de $5 a más de $10 millones", nil), ("42", "de R$ 5 a quase R$ 10 milhões", nil),
+    ("3", "Grants go from $5 up to $10 million.", nil), ("3", "Pay $5 up front and $10 later.", "Pay 5 dollars up front and 10 dollars later."),
+    ("3", "A $5 bill or the $42 million deal", "A 5 dollar bill or the 42 million dollars deal"),
+    ("28", "entre $2 y 3 millones, o $1 millón de pesos", nil), ("28", "$500 pesos, $100 MXN o $5 dólares", nil),
+    ("31", "₹5 से 10 लाख, ₹500 रुपये, ₹125 रु.", nil), ("3", "$5 dollars, $20 (USD), $5 Canadian dollars", nil),
+    ("35", "Margherita 6 €\n4 formaggi 8 €", nil), ("35", "€1 mln, €3 mld, $42 million", nil), ("42", "R$ 1 mi, R$ 3 bi", nil),
+    ("3", "A$5, -$5, $5-10, $5–$10, $10-$20 million, $5k-a-year, $5 M, $5.x, €", nil),
+    ("3", "x=$5, [$5], $1$2, $2 + 2, https://a.b/?q=$10&r=$5", nil), ("30", "€5 milliards, £1 ou 5 €", nil),
+    // Seconds, ranges, ratios, paces and other notations.
+    ("3", "[12:35:00 AM] [10:00 AM] 10:30:05 PM, 10:30 a.m., 10:00, 3:2, 2019, 3.14, 1,234, ¥5", nil),
+    ("28", "3,5 y 1.234,50 € el 12.05.2019 a las 10:30:15 o 1:500", nil), ("31", "10:30 बजे 3:2", nil),
+    ("28", "Sesiones: 16:00 18:30 21:00", nil), ("28", "A las 10:00 20 personas", nil),
+    ("30", "https://ex.fr/?t=2:00 ou ?t=2h30", nil), ("30", "Courez à 4:30 min/km, 90 km/h, 1,5 h, 10h30min, 10:30h, 1 234,50 €", nil),
+    ("35", "valori[1:20], 3:2, 10:30-12:00, delle 10:30 200 persone", nil),
+    ("45", "I have 3 cats, $5 and 5% in 2019.", nil),
+] as [(String, String, String?)])
+func speechRewritesOnlyClearNumbers(id: String, source: String, expected: String?) throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
     let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
-    #expect(spoken(phrase) == source)
+    #expect(phrase.spokenText(for: voice) == expected ?? source.replacingOccurrences(of: "\n", with: " "))
+}
+
+@Test(arguments: [
+    ("3", "At a meeting of the finance committee directors approved a bid of $42 million for a controlling interest in the holding company."),
+    ("3", "At a meeting of the finance committee directors approved a bid of $42 to 45 million for a controlling interest in the holding company."),
+    ("3", "The cost of the project is expected to increase from $5 to more than $10 million before construction is finished in September."),
+    ("3", "The finance committee has now approved a total investment of $5 1/2 million for a controlling interest in the holding company and all of its subsidiaries."),
+    ("28", "El Gobierno anunció este martes una nueva inversión de $42 millones de pesos para construir una nueva línea de trenes entre las dos ciudades."),
+    ("35", "Pizzeria da Mario\nCapricciosa 9 €\nProsciutto e funghi 12 €\nMargherita 6 €\n4 formaggi 8 €\nDiavola 9 €\nPizza al prosciutto 10 €\nQuattro stagioni 11 €\nPizza vegetariana 8 €"),
+])
+func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+    let phrases = Array(SpeechPhrases(source, language: String(voice.phonemizer.prefix(2))))
+    #expect(phrases.count > 1)
+    #expect(phrases.map { $0.spokenText(for: voice) } == phrases.map { $0.text.replacingOccurrences(of: "\n", with: " ") })
+}
+
+@Test func speechRewritesAmountsAwayFromACut() {
+    let phrases = Array(SpeechPhrases("""
+        The board spent $5 million on offices last year and now wants a mill for $42 to 45 million \
+        without a loan of about £30 million from the bank it has used for years.
+        """))
+    #expect(phrases.map(spoken) == [
+        "The board spent 5 million dollars on offices last year and now wants a mill for",
+        "$42 to 45 million without a loan of about 30 million pounds from the bank it has used for years.",
+    ])
+    // A long list of numbers without a scale takes no longer.
+    let list = "$5 or 1" + String(repeating: ",1", count: 200)
+    #expect(spoken(SpeechPhrase(text: list, range: NSRange(location: 0, length: list.utf16.count))).hasPrefix("5 dollars or 1,1"))
 }
 
 @Test func speechKeepsAnEllipsisWithinASentence() {

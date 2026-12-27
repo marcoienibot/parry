@@ -3,6 +3,8 @@ import Foundation
 struct SpeechPhrase {
     let text: String
     let range: NSRange
+    /// Whether a long sentence was cut right before or after this part.
+    var isCut = (start: false, end: false)
 
     /// Flatten hard wraps and rewrite what eSpeak misreads only for synthesis. Highlight offsets
     /// stay relative to the original text, including both UTF-16 units of a CRLF.
@@ -29,6 +31,7 @@ struct SpeechPhrase {
         } else {
             // Without a space, as in “1...5” or a URL, the dots aren't a pause.
             spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
+            spoken = SpeechNumber.spoken(spoken, in: language, isCut: isCut)
         }
         return spoken.utf8.count > limit ? original : spoken
     }
@@ -63,6 +66,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     private let sentenceLimit = 120
     private var wordTarget = 80
     private let language: String
+    private var isCut = false
 
     /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
     init(_ text: String = "", language: String = "en") {
@@ -76,7 +80,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 offset += remaining.removeFirst().utf16.count
                 continue
             }
-            let end = boundary()
+            let wasCut = isCut, end = boundary()
             var piece = remaining[..<end]
             let start = offset
             offset += piece.utf16.count
@@ -87,7 +91,8 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 // Shorter playback leaves less time to prepare the next phrase.
                 let length = text.reduce(0) { $0 + measure($1).weight }
                 wordTarget = Swift.min(96, Swift.max(48, length + 24))
-                return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count))
+                return SpeechPhrase(text: text, range: NSRange(location: start, length: text.utf16.count),
+                                    isCut: (wasCut, isCut))
             }
         }
         return nil
@@ -123,7 +128,8 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return wrapped && word.first?.isLowercase != true ? "" : word
     }
 
-    private func boundary() -> String.Index {
+    private mutating func boundary() -> String.Index {
+        isCut = false
         var end = remaining.startIndex
         var sentence: String.Index?
         var clause: String.Index?
@@ -167,6 +173,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             }
             // Keep the tighter bound on unbroken input, including long numbers.
             if (length >= sentenceLimit || tokenLength >= 52) && end != remaining.endIndex {
+                isCut = sentence == nil
                 return sentence ?? clause ?? word ?? end
             }
         }
