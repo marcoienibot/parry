@@ -138,6 +138,22 @@ private let element = ChromeCapture(pid: 17, need: .element)
     }
 }
 
+@Test func chromeIsAskedAgainWhenAReadOutlastsTheSharedRequest() async {
+    let worker = CaptureWorker()
+    let row = Passage(text: "First row.")
+    let start = ContinuousClock.now
+    var time = start, requests = 0
+    _ = await worker.accessibility(read: { _ in .pending(positions) }, request: { _ in requests += 1; return .success },
+                                   now: { time }, wait: { _ in throw CancellationError() })
+    time = start + .milliseconds(2900)
+    let result = await worker.accessibility(read: { previous in
+        if previous == nil { time += .milliseconds(1130) }
+        return time - start < .seconds(5) ? .pending(positions) : .complete(.found(row))
+    }, request: { _ in requests += 1; return .success }, now: { time }, wait: { time += $0 })
+    guard case .found(row) = result else { Issue.record("Gave up without a wait"); return }
+    #expect(requests == 2)
+}
+
 @Test func cancelledChromeReadSharesItsActivationWithTheNextRequest() async {
     let worker = CaptureWorker()
     let start = ContinuousClock.now
@@ -189,6 +205,10 @@ private let element = ChromeCapture(pid: 17, need: .element)
     #expect(!ChromeCapture.supports("com.google.Chrome.helper"))
     #expect(!ChromeCapture.supports("com.apple.Safari"))
     #expect(!ChromeCapture.supports(nil))
+    // A refusal only passes for a browser that parry may read.
+    for (bundle, allowed) in [("com.google.Chrome", true), ("com.google.Chrome", false), ("com.apple.Safari", true)] {
+        #expect(ChromeCapture.mayRead(bundle, checkAccess: { $0 != bundle || allowed }) == (allowed && bundle != "com.apple.Safari"))
+    }
 }
 
 @Test func chromeStopsWaitingForAnEmptyDocument() async {

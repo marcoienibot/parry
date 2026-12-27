@@ -40,6 +40,7 @@ enum CaptureAccessibility {
             }
             chrome = ChromeCapture(pid: pid, need: .answer)
         }
+        chrome.refused = status == .apiDisabled
         chrome.pointed = previous?.pointed ?? hit?.pid
         chrome.page = previous?.page ?? (try? ChromeCapture.page(in: ancestry(of: hit)))
         return .pending(chrome)
@@ -48,12 +49,15 @@ enum CaptureAccessibility {
     private static func checkedRead(at point: CGPoint, hit: AXUIElement?, status: AXError, detail: CaptureDetail,
                                     previous: ChromeCapture?, ignoringSelection: Int?, system: AXUIElement,
                                     isBrowser: (pid_t) -> Bool) throws -> Attempt {
-        // Another app, tab or window under the pointer must not be read, not even its selection.
-        if let app = previous?.pointed, (try? check(status)) != nil {
+        // Another app, tab or window under the pointer must not be read. Until the hit confirms
+        // that it's still the same one, the selection could belong to another page too.
+        if let app = previous?.pointed {
+            try check(status)
             guard let hit, hit.pid == app else { return .complete(.blocked) }
             if let page = previous?.page {
                 let current = try ChromeCapture.page(in: ancestry(of: hit))
-                guard current == page || current == nil && hit.role == kAXScrollAreaRole else { return .complete(.blocked) }
+                if current == nil, hit.role == kAXScrollAreaRole { throw NoAnswer() }
+                guard current == page else { return .complete(.blocked) }
             }
         }
         var focused = try system.element(kAXFocusedUIElementAttribute)

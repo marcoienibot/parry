@@ -39,19 +39,10 @@ enum ReadingPermission: String {
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
     }
 
-    static func checkAccess(to bundleID: String?, prompt: Bool = false) -> Bool {
-        var options: [String: Any] = [:]
-        if #available(macOS 27.3, *), let bundleID {
-            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = bundleID
-        }
-        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
-        return AXIsProcessTrustedWithOptions(options as CFDictionary)
-    }
-
     func request(for target: ReadingTarget?) {
         switch self {
         case .access:
-            _ = Self.checkAccess(to: target?.bundleID, prompt: true)
+            _ = TextCapture.checkAccess(to: target?.bundleID, prompt: true)
         case .screen:
             _ = CGRequestScreenCaptureAccess()
         }
@@ -187,7 +178,7 @@ struct Dwell {
     private var generation = 0
 
     init(store: UserDefaults = .standard,
-         checkAccess: @escaping (String?) -> Bool = { ReadingPermission.checkAccess(to: $0) },
+         checkAccess: @escaping (String?) -> Bool = { TextCapture.checkAccess(to: $0) },
          speech: SpeechEngine? = nil) {
         self.store = store
         self.checkAccess = checkAccess

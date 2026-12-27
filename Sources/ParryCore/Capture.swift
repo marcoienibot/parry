@@ -39,6 +39,15 @@ public final class TextCapture: Sendable {
         return nil
     }
 
+    package static func checkAccess(to bundleID: String?, prompt: Bool = false) -> Bool {
+        var options: [String: Any] = [:]
+        if #available(macOS 27.3, *), let bundleID {
+            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = bundleID
+        }
+        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
     /// Accessibility doesn't name the app that denies a hit.
     @MainActor package static func windowOwner(at point: CGPoint) -> pid_t? {
         guard let height = NSScreen.screens.first?.frame.height else { return nil }
@@ -68,7 +77,9 @@ actor CaptureWorker {
             CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous,
                                       ignoringSelection: ignoringSelection)
         }, browser: {
-            await TextCapture.windowOwner(at: point).flatMap { ChromeCapture.isBrowser($0) ? $0 : nil }
+            await TextCapture.windowOwner(at: point).flatMap {
+                ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0)?.bundleIdentifier) ? $0 : nil
+            }
         })
         guard !Task.isCancelled else { return .blocked }
         guard case .unavailable = result, allowOCR, CGPreflightScreenCaptureAccess() else { return result }

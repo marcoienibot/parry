@@ -391,7 +391,11 @@ import Testing
         (["birds guess", "scroll", "birds"], "The birds", 3),
         (["refused", "birds"], "The birds", 2),
         (["refused"], "denied", 7),
+        (["birds guess", "refused"], "denied", 8),
         (["denied by another app"], "denied", 1),
+        (["denied, no focus"], "denied", 7),
+        (["denied, no focus", "denied, selected"], "Selection", 2),
+        (["no focus"], "blocked", 7),
         (["no focus", "birds"], "The birds", 2),
         (["birds guess", "no focus"], "blocked", 8),
         (["another app", "birds"], "blocked", 2),
@@ -401,7 +405,13 @@ import Testing
         (["birds guess", "scroll", "boats"], "blocked", 3),
         (["birds guess", "refused", "boats"], "blocked", 3),
         (["birds guess", "birds selected"], "Selection", 2),
-        (["birds guess", "boats selected"], "blocked", 2)
+        (["birds guess", "boats selected"], "blocked", 2),
+        // The selection can only be read once the page under the pointer is still the same.
+        (["busy, selected"], "Selection", 1),
+        (["birds guess", "busy, selected", "boats"], "blocked", 3),
+        (["birds guess", "refused, selected", "boats"], "blocked", 3),
+        (["birds guess", "scroll, selected", "boats"], "blocked", 3),
+        (["birds guess", "scroll, selected"], "blocked", 8)
     ]
     let title = window.title
     try await Task.detached {
@@ -413,7 +423,7 @@ import Testing
         }
         let views = try children(target), system = views[0], pages = try children(views[2])
         let birds = try children(pages[0]), boats = try children(pages[1])
-        let elements = ["scroll": views[2], "birds": birds[2], "birds guess": birds[0], "birds early": birds[1],
+        let elements = ["scroll": views[2], "scroll, selected": views[2], "birds": birds[2], "birds guess": birds[0], "birds early": birds[1],
                         "birds selected": birds[2], "boats": boats[2], "boats selected": boats[2],
                         "no focus": birds[2], "another app": AXUIElementCreateApplication(1)]
         for (answers, expected, count) in cases {
@@ -422,16 +432,16 @@ import Testing
                 answer = answers[min(attempts, answers.count - 1)]
                 attempts += 1
                 DispatchQueue.main.sync {
-                    focus.element = answer == "no focus" ? nil : answer.hasSuffix("selected") ? editor : scroll
+                    focus.element = answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor : scroll
                     focus.app = NSApp
                 }
                 return CaptureAccessibility.read(
                     at: CGPoint(x: 300, y: 250), detail: .none, trusted: true, previous: previous, system: system,
                     hitTest: { _, _, _, hit in
                         hit.pointee = elements[answer]
-                        return hit.pointee != nil ? .success : answer == "busy" ? .cannotComplete : .apiDisabled
+                        return hit.pointee != nil ? .success : answer.hasPrefix("busy") ? .cannotComplete : .apiDisabled
                     }, front: getpid(), isBrowser: { $0 == getpid() })
-            }, browser: { answer == "refused" ? getpid() : nil }, request: { _ in .success }, wait: { _ in })
+            }, browser: { answer.hasPrefix("refused") ? getpid() : nil }, request: { _ in .success }, wait: { _ in })
             let text = switch result {
             case .found(let passage): passage.text
             case .pointAccessDenied: "denied"

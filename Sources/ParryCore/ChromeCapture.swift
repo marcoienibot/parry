@@ -17,6 +17,8 @@ struct ChromeCapture: Equatable {
     /// The app and the page under the pointer, once known. Others can take their place during a wait.
     var pointed: pid_t?
     var page: URL?
+    /// Another app under the pointer can deny access while Chrome's selection is still unknown.
+    var refused = false
 
     static func supports(_ bundle: String?) -> Bool {
         switch bundle {
@@ -28,6 +30,11 @@ struct ChromeCapture: Equatable {
 
     static func isBrowser(_ pid: pid_t) -> Bool {
         supports(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
+    }
+
+    /// Without access to the browser, a refusal doesn't pass.
+    static func mayRead(_ bundle: String?, checkAccess: (String?) -> Bool = { TextCapture.checkAccess(to: $0) }) -> Bool {
+        supports(bundle) && checkAccess(bundle)
     }
 
     /// The address of the outermost document. Chrome can replace its elements during a wait.
@@ -74,10 +81,7 @@ extension CaptureWorker {
         var previous: ChromeCapture?
         var documentDelays: [Duration] = [80, 150, 300, 600, 900, 1000].map { .milliseconds($0) }
         var checkpoints: [Duration] = [.milliseconds(150), .milliseconds(2100), .milliseconds(2350), .milliseconds(2800), .milliseconds(4000)]
-        // After three seconds, Chrome had its time. Text without positions then needs a wait of its own,
-        // but not for every hover over a page that never gets them.
-        positionRequests = positionRequests.filter { now() - $0.value < .seconds(3) }
-        if let last = unanswered?.time, now() - last >= .seconds(10) { unanswered = nil }
+        var requested: ContinuousClock.Instant?
         while !Task.isCancelled {
             let attempt = read(previous)
             guard !Task.isCancelled else { return .blocked }
@@ -99,7 +103,9 @@ extension CaptureWorker {
                 guard previous?.need != .element else { return .unavailable }
                 delay = .milliseconds(80)
             case .focus, .answer, .document:
-                guard !documentDelays.isEmpty else { return chrome.need == .document ? .unavailable : .blocked }
+                guard !documentDelays.isEmpty else {
+                    return chrome.refused ? .pointAccessDenied : chrome.need == .document ? .unavailable : .blocked
+                }
                 if previous?.pid != chrome.pid || previous?.need == .answer {
                     let status = request(chrome)
                     if status == .apiDisabled, chrome.need != .answer { return .pointAccessDenied }
@@ -110,10 +116,13 @@ extension CaptureWorker {
                 // Chrome enables inline text boxes two seconds after the last request.
                 // Keep the start time across cancelled hovers. Let a later read recover
                 // if another accessibility client has since disabled the mode.
-                guard unanswered?.chrome != chrome else { return .unavailable }
                 let time = now()
-                let started = positionRequests[chrome.pid] ?? time
-                if positionRequests[chrome.pid] == nil {
+                // Don't wait again for every hover over a page that never gets positions.
+                if let unanswered, unanswered.chrome == chrome, time - unanswered.time < .seconds(10) { return .unavailable }
+                // After three seconds, Chrome had its time. Text without positions then needs a wait of its own.
+                if requested == nil, let last = positionRequests[chrome.pid], time - last < .seconds(3) { requested = last }
+                let started = requested ?? time
+                if requested == nil {
                     let status = request(chrome)
                     if status == .apiDisabled { return .pointAccessDenied }
                     // Chrome 159 returns notImplemented after accepting this request.
@@ -121,6 +130,7 @@ extension CaptureWorker {
                     guard status == .success || status == .notImplemented || status == .attributeUnsupported
                     else { return .blocked }
                     positionRequests[chrome.pid] = started
+                    requested = started
                 }
                 let elapsed = time - started
                 checkpoints.removeAll { $0 <= elapsed }
