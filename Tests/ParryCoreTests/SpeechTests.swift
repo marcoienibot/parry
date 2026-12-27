@@ -276,6 +276,26 @@ func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) thr
     }
 }
 
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
+      arguments: KokoroQuality.allCases)
+func speechHighlightsTheWordAfterAPauseWhenTheVoiceResumes(quality: KokoroQuality) throws {
+    let contents = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
+    let filter = try SpeechFilter(contents: URL(fileURLWithPath: contents).standardizedFileURL, quality: quality)
+    let text = "Yes, the boat left in 1912, before we came."
+    let phrase = SpeechPhrase(text: text, range: NSRange(location: 0, length: text.utf16.count))
+    let data = try filter.render(phrase.spokenText(for: SpeechVoice.kokoro[0]), voice: SpeechVoice.kokoro[0], speed: 1)
+    let timing = SpeechTiming(wav: data)
+    let times = timing.times(at: phrase.onsets.map(\.fraction), language: "en-US")
+    // The two longest silences are at the commas.
+    let loud = data.dropFirst(44).prefix(Int(timing.duration * 48000)).withUnsafeBytes { bytes in
+        bytes.bindMemory(to: Int16.self).enumerated().filter { $0.element.magnitude > 327 }.map { Double($0.offset) / 24000 }
+    }
+    let pauses = zip(loud, loud.dropFirst()).sorted { $0.1 - $0.0 > $1.1 - $1.0 }.prefix(2).map(\.1).sorted()
+    for (word, resumed) in zip([1, 6], pauses) {
+        #expect(abs(times[word] - resumed) < 0.08, "\(times) \(pauses)")
+    }
+}
+
 /// Link to the built app's speech files, leaving one out.
 private func speechContents(without missing: String) throws -> URL {
     let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
@@ -1285,11 +1305,18 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     #expect(SpeechPhrases(chinese.joined()).map(\.end) == [.clause, .sentence])
 }
 
-/// 24 kHz samples, given as (seconds, level) runs, after an empty header.
+/// 24 kHz samples, given as (seconds, level) runs, after a header that only has their size.
 private func wav(_ runs: (Double, Int16)...) -> Data {
     let samples = runs.flatMap { run in (0..<Int(run.0 * 24000)).map { $0.isMultiple(of: 2) ? run.1 : -run.1 } }
-    return Data(count: 44) + samples.withUnsafeBytes { Data($0) }
+    return Data(count: 40) + bytes([Int32(samples.count * 2)]) + samples.withUnsafeBytes { Data($0) }
 }
+
+/// Spoken words as the helper writes them, given as (first second, number of sounds).
+private func spoken(_ words: (Double, Int32)...) -> Data {
+    bytes(words.flatMap { [Int32($0.0 * 24000), $0.1] })
+}
+
+private func bytes(_ values: [Int32]) -> Data { values.withUnsafeBytes { Data($0) } }
 
 @Test func speechTimingFindsTheVoiceBetweenQuietEdges() {
     let timing = SpeechTiming(wav: wav((0.25, 0), (0.25, 9000), (0.5, 0), (0.25, 400), (0.25, 200)))
@@ -1312,6 +1339,31 @@ private func wav(_ runs: (Double, Int16)...) -> Data {
     #expect(timing.pause(at: .word, speed: 0.6) > 0.08)
     // Leave room for soft consonants even at full speed.
     #expect(timing.pause(at: .word, speed: 1.6) == 0.06)
+}
+
+@Test func speechMatchesTheWordsOfTheTextWithTheSpokenOnes() {
+    let audio = wav((0.25, 0), (2, 9000), (0.25, 0))
+    let text = [0, 0.1, 0.4, 0.7] // Such as “In 1912, half of”, with fractions of the length.
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 7), (1, 7), (2, 7))).times(at: text, language: "en-US") == [0.25, 0.5, 1, 2])
+    // The second word was split.
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 3), (0.75, 3), (1, 7), (2, 7))).times(at: text, language: "en-US")
+            == [0.25, 0.5, 1, 2])
+    // The last word was too soft to count as voice.
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 7), (1, 7), (2.3, 7))).times(at: text, language: "en-US") == [0.25, 0.5, 1, 2.25])
+    // The last two words were joined.
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 7), (1.25, 14))).times(at: text, language: "en-US") == [0.25, 0.5, 1.25, 1.75])
+}
+
+@Test func speechEstimatesWordsWithoutUsefulTiming() {
+    let audio = wav((0.25, 0), (1, 9000), (0.25, 0))
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 2))).times(at: [0, 0.5], language: "en-US") == [0.25, 0.5])
+    let many = (0..<5).reduce(into: Data()) { data, _ in data += spoken((0.25, 2)) }
+    for words in [Data(), spoken((0.5, 2), (0.25, 2)), spoken((0.25, 2), (9, 2)), spoken((-1, 2), (0.5, 2)),
+                  spoken((0.25, 2), (0.5, -2)), spoken((0.25, 2), (0.5, 2)).dropLast(), many] {
+        #expect(SpeechTiming(wav: audio + words).times(at: [0, 0.5], language: "en-US") == [0.25, 0.75])
+    }
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2))).times(at: [], language: "en-US") == [])
+    #expect(SpeechTiming(wav: audio + spoken((0.25, 2), (0.5, 2))).times(at: [0, 0.5], language: "zh-CN") == [0.25, 0.75])
 }
 
 @Test func speechSpreadsWordsOverTheVoiceOnly() {

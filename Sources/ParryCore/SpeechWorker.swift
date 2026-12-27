@@ -135,7 +135,7 @@ final class SpeechFilter {
         let header = "\(voice.id) \(rate) \(voice.phonemizer) \(body.count)\n"
         try input.fileHandleForWriting.write(contentsOf: Data(header.utf8) + body)
         let size = try readExactly(4).withUnsafeBytes { Int($0.loadUnaligned(as: UInt32.self)) }
-        guard (44...4_320_044).contains(size) else { throw CocoaError(.fileReadCorruptFile) }
+        guard (44...4_348_844).contains(size) else { throw CocoaError(.fileReadCorruptFile) }
         return try readExactly(size)
     }
 

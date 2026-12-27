@@ -290,7 +290,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
             finish(.failed)
             return
         }
-        var cues: [(time: TimeInterval, range: NSRange?)] = phrase.onsets.map { (timing.time(at: $0.fraction), $0.range) }
+        let onsets = phrase.onsets
+        let times = timing.times(at: onsets.map(\.fraction), language: speaker.language)
+        var cues: [(time: TimeInterval, range: NSRange?)] = Array(zip(times, onsets.map(\.range)))
         // Schedule the next phrase once this voice ends. Any earlier, and an interruption
         // that only pauses this phrase could make both speak at once.
         cues.append((timing.voice.upperBound, nil))

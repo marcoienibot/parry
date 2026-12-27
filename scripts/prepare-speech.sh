@@ -46,6 +46,8 @@ tar xjf "$cache/sherpa.tar.bz2" -C "$temp"
 tar xjf "$cache/kokoro.tar.bz2" -C "$temp"
 # Both v1.0 archives have identical voices, language data and licenses.
 tar xjf "$cache/kokoro-full.tar.bz2" -C "$temp" "$full/model.onnx"
+scripts/add-word-timing.py "$temp/$weights/model.int8.onnx"
+scripts/add-word-timing.py "$temp/$full/model.onnx"
 cp "$temp/$lib/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$frameworks/"
 rm -rf "$model"
 mkdir "$model"
@@ -79,7 +81,7 @@ if [[ ${2-} == --sources ]]; then
     fetch espeak.zip e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd "https://github.com/${espeak%/*}/archive/${espeak##*/}.zip"
     fetch piper.zip d9cca4e2bdc7d6dd8dffb96a4668283dbd3f77a9c194a3e530c1e8eba9406a5d "https://github.com/${piper%/*}/archive/${piper##*/}.zip"
     fetch sherpa.zip b63b7613812346f2d1396a3a7f94accd47539e3dadc3ea385ba6474c70ab9897 https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v1.13.8.zip
-    zip -q "$temp/parry-speech-sources.zip" Sources/CSherpa/main.c scripts/prepare-speech.sh docs/speech.md
+    zip -q "$temp/parry-speech-sources.zip" Sources/CSherpa/main.c scripts/{prepare-speech.sh,add-word-timing.py} docs/speech.md
     zip -qj0 "$temp/parry-speech-sources.zip" "$cache/"{espeak,piper,sherpa}.zip
     mv "$temp/parry-speech-sources.zip" "$cache/"
 fi
