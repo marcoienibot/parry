@@ -8,6 +8,7 @@
 "stop" = "Pārtraukt lasīšanu";
 "pause" = "Pauzēt";
 "resume" = "Turpināt";
+"paused" = "Pauzēts";
 "settings" = "Iestatījumi…";
 "quit" = "Aizvērt parry";
 "hover" = "Lasīt, novietojot rādītāju";

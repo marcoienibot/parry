@@ -8,6 +8,7 @@
 "stop" = "Stop reading";
 "pause" = "Pause";
 "resume" = "Resume";
+"paused" = "Paused";
 "settings" = "Settings…";
 "quit" = "Quit parry";
 "hover" = "Read on hover";

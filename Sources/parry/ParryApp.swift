@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuStatus {
     let reading: Bool
+    var paused = false
     let recording: Bool
     let accessWarning: String?
     let shortcut: String?
@@ -11,20 +12,23 @@ struct MenuStatus {
     var shortcutUnavailable: Bool { !reading && !recording && shortcut == nil }
     var needsAccess: Bool { !reading && !recording && shortcut != nil && accessWarning != nil }
 
-    var title: String {
-        let message = if reading { L("reading") }
-            else if recording { L("press") }
-            else if shortcutUnavailable { L("taken") }
-            else { accessWarning ?? feedback ?? L("ready") }
-        return "parry · " + message
+    var message: String {
+        if paused { L("paused") }
+        else if reading { L("reading") }
+        else if recording { L("press") }
+        else if shortcutUnavailable { L("taken") }
+        else { accessWarning ?? feedback ?? L("ready") }
     }
+    var title: String { "parry · " + message }
+    /// Shown in the menu bar instead of the parrot
+    var symbol: String? { paused ? "pause.fill" : reading ? "waveform" : nil }
 
     var toolTip: String { title + (shortcut.map { " · " + $0 } ?? "") }
     var readNow: String { L("readNow") + (shortcut.map { "    " + $0 } ?? "") }
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
-    let reader = Reader()
+    let reader: Reader
     private let navigation = Navigation()
     private var item: NSStatusItem!
     private var shownStatus: MenuStatus?
@@ -37,6 +41,8 @@ struct MenuStatus {
         image?.size = NSSize(width: 21, height: 21)
         return image
     }()
+
+    init(reader: Reader? = nil) { self.reader = reader ?? Reader() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -83,18 +89,18 @@ struct MenuStatus {
     }
 
     @discardableResult private func updateStatus() -> MenuStatus {
-        let status = MenuStatus(reading: reader.active != nil && !reader.isPaused, recording: reader.recording,
+        let status = MenuStatus(reading: reader.active != nil, paused: reader.isPaused, recording: reader.recording,
                                 accessWarning: reader.accessWarning, shortcut: reader.registeredShortcut?.description,
                                 feedback: reader.feedback)
-        if status.reading != shownStatus?.reading {
-            item.button?.image = status.reading ? NSImage(systemSymbolName: "waveform", accessibilityDescription: nil) : parrot
+        if shownStatus == nil || status.symbol != shownStatus?.symbol {
+            item?.button?.image = status.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) } ?? parrot
         }
         if status.toolTip != shownStatus?.toolTip {
-            item.button?.toolTip = status.toolTip
+            item?.button?.toolTip = status.toolTip
             // Without explicit help, VoiceOver repeats the label as part of the tooltip.
-            item.button?.setAccessibilityHelp(status.shortcut ?? "")
+            item?.button?.setAccessibilityHelp(status.shortcut ?? "")
         }
-        if status.title != shownStatus?.title { item.button?.setAccessibilityLabel(status.title) }
+        if status.title != shownStatus?.title { item?.button?.setAccessibilityLabel(status.title) }
         shownStatus = status
         return status
     }
@@ -109,16 +115,24 @@ struct MenuStatus {
             entry.target = self
             return entry
         }
-        let action: Selector? = if status.shortcutUnavailable { #selector(showShortcutSettings) }
-            else if status.needsAccess { #selector(showPermissions) }
-            else { nil }
-        _ = add(status.title, action)
-        menu.addItem(.separator())
-        if reader.active == nil {
+        func button(_ symbol: String, _ title: String, _ action: Selector, key: String) -> MenuButton {
+            let shortcut = add(L(title), action, key: key)
+            shortcut.isHidden = true
+            shortcut.allowsKeyEquivalentWhenHidden = true
+            return MenuButton(symbol, for: shortcut)
+        }
+        if status.shortcutUnavailable || status.needsAccess {
+            _ = add(status.title, status.needsAccess ? #selector(showPermissions) : #selector(showShortcutSettings))
+            menu.addItem(.separator())
             _ = add(status.readNow, #selector(toggle))
         } else {
-            if reader.canPause { _ = add(L(reader.isPaused ? "resume" : "pause"), #selector(togglePause)) }
-            _ = add(L("stop"), #selector(stopReading))
+            let row = add(status.message, nil)
+            var buttons = [MenuButton]()
+            if !status.reading { buttons.append(button("play.fill", "readNow", #selector(toggle), key: "p")) }
+            else if status.paused { buttons.append(button("play.fill", "resume", #selector(togglePause), key: "p")) }
+            else if reader.canPause { buttons.append(button("pause.fill", "pause", #selector(togglePause), key: "p")) }
+            if status.reading { buttons.append(button("stop.fill", "stop", #selector(stopReading), key: "s")) }
+            row.view = StatusRow(status.message, shortcut: status.message == L("ready") ? status.shortcut : nil, buttons: buttons)
         }
         add(L("hover"), #selector(toggleHover)).state = reader.preferences.hover ? .on : .off
         menu.addItem(.separator())
@@ -127,9 +141,11 @@ struct MenuStatus {
     }
 
     @objc private func toggle() {
-        // Opening the menu moves the pointer off the text to read.
-        DispatchQueue.main.async { self.reader.toggle(at: nil) }
+        // Until the menu has closed, it has the keyboard focus instead of the text to read.
+        perform(#selector(readSelection), with: nil, afterDelay: 0)
     }
+    /// Opening the menu moves the pointer off the text to read.
+    @objc private func readSelection() { reader.toggle(at: nil) }
     @objc private func togglePause() { reader.togglePause() }
     @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }

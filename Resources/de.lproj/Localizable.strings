@@ -8,6 +8,7 @@
 "stop" = "Vorlesen stoppen";
 "pause" = "Pausieren";
 "resume" = "Fortsetzen";
+"paused" = "Pausiert";
 "settings" = "Einstellungen…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";

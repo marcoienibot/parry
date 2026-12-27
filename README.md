@@ -84,7 +84,7 @@ After replacing the app, macOS may require you to remove and re-add it in Privac
 
 ### Add Safari or another app
 
-If you used **Choose Apps**, add each app you want parry to read from. On macOS 27.3 or later, press **⌥⌘R** or choose **Read now** with Safari in front. If parry needs permission, it opens **Permissions** and names Safari. With **Read on hover**, Safari keeps focus. Click the warning in the parrot menu to open **Permissions**.
+If you used **Choose Apps**, add each app you want parry to read from. On macOS 27.3 or later, press **⌥⌘R** or click the play button in the parrot menu with Safari in front. If parry needs permission, it opens **Permissions** and names Safari. With **Read on hover**, Safari keeps focus. Click the warning in the parrot menu to open **Permissions**.
 
 Click **Open System Settings** under **Accessibility**. If Safari is set to **Ask First**, approve temporary access when macOS prompts you. To check the setting, click the [Info button ⓘ next to parry](https://support.apple.com/en-us/149699) in **System & App Protection Override**. If Safari is missing, click **+** to add it. Choose when parry can access Safari, click **Done**, then return to Safari and try again.
 
@@ -92,8 +92,8 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 
 - In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines.
 - **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. If parry can only locate the line, it starts there.
-- **Read now** in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
-- To take a break, choose **Pause** in the parrot menu. **Resume** goes on from the same place. If you press the shortcut instead, parry starts a new reading.
+- The play button in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
+- To take a break, click the pause button in the parrot menu. The play button then goes on from the same place, and the stop button ends the reading. With the menu open, you can also press **⌘P** and **⌘S**. If you press the shortcut instead, parry starts a new reading.
 - To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Rest on a different line to restart there. A reading that you paused goes on until it ends or you stop it, even if you move to another line. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Shortcuts used by parry’s menus, such as **⌘C** or **⌘F**, are unavailable for new recordings. Press Escape to cancel.
 

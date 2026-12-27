@@ -8,6 +8,7 @@
 "stop" = "Zaustavi čitanje";
 "pause" = "Pauziraj";
 "resume" = "Nastavi";
+"paused" = "Pauzirano";
 "settings" = "Postavke…";
 "quit" = "Zatvori parry";
 "hover" = "Čitaj pri zadržavanju pokazivača";

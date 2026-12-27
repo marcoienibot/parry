@@ -8,6 +8,7 @@
 "stop" = "Parar leitura";
 "pause" = "Pausar";
 "resume" = "Retomar";
+"paused" = "Em pausa";
 "settings" = "Definições…";
 "quit" = "Sair de parry";
 "hover" = "Ler ao passar o cursor";

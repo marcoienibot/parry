@@ -8,6 +8,7 @@
 "stop" = "Stabdyti skaitymą";
 "pause" = "Pristabdyti";
 "resume" = "Tęsti";
+"paused" = "Pristabdyta";
 "settings" = "Nustatymai…";
 "quit" = "Baigti darbą su „parry“";
 "hover" = "Skaityti užvedus žymiklį";

@@ -8,6 +8,7 @@
 "stop" = "Zastaviť čítanie";
 "pause" = "Pozastaviť";
 "resume" = "Pokračovať";
+"paused" = "Pozastavené";
 "settings" = "Nastavenia…";
 "quit" = "Ukončiť parry";
 "hover" = "Čítať pri ukázaní";

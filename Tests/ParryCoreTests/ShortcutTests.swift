@@ -129,6 +129,11 @@ import Testing
     #expect(reading.title == "parry · " + L("reading"))
     #expect(reading.toolTip == reading.title)
 
+    let paused = MenuStatus(reading: true, paused: true, recording: false, accessWarning: L("missing"), shortcut: nil, feedback: nil)
+    #expect(!paused.shortcutUnavailable && !paused.needsAccess)
+    #expect(paused.title == "parry · " + L("paused"))
+    #expect([failure, reading, paused].map(\.symbol) == [nil, "waveform", "pause.fill"])
+
     let ready = MenuStatus(reading: false, recording: false, accessWarning: nil, shortcut: keys, feedback: nil)
     #expect(ready.title == "parry · " + L("ready"))
     #expect(!ready.needsAccess)

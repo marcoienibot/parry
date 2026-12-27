@@ -8,6 +8,7 @@
 "stop" = "停止朗讀";
 "pause" = "暫停";
 "resume" = "繼續";
+"paused" = "已暫停";
 "settings" = "設定…";
 "quit" = "結束 parry";
 "hover" = "游標停留時朗讀";

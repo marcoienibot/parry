@@ -8,6 +8,7 @@
 "stop" = "Atura la lectura";
 "pause" = "Posa en pausa";
 "resume" = "Reprèn";
+"paused" = "En pausa";
 "settings" = "Configuració…";
 "quit" = "Surt de parry";
 "hover" = "Llegeix en passar-hi el punter";

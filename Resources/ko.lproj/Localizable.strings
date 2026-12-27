@@ -8,6 +8,7 @@
 "stop" = "읽기 중단";
 "pause" = "일시 정지";
 "resume" = "재개";
+"paused" = "일시 정지됨";
 "settings" = "설정…";
 "quit" = "parry 종료";
 "hover" = "포인터를 올려 읽기";
