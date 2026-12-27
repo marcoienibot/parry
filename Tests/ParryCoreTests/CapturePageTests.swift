@@ -482,7 +482,9 @@ import Testing
         ([([], "Change"), ([], "_-10%")], "Change\n\n-10%"),
         ([([], "Run ("), ([code], "_let"), ([], "_) now")], "Run ( let) now"),
         ([([], "#Zoomed"), ([], "#_text")], "Zoomed text"),
-        ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too")
+        ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too"),
+        ([([], "A long text /here"), ([], "\u{A0}"), ([], ": it goes /on.")], "A long text here\u{A0}: it goes on."),
+        ([([link], "A wrapped /link"), ([], "\u{A0}and what /follows.")], "A wrapped link\u{A0}and what follows.")
     ]
     // Everything is visible, the edge is in the second row, or the first block is above it.
     let edges = [1000, 130, 122]

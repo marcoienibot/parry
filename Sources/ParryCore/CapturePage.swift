@@ -49,7 +49,9 @@ enum CapturePage {
                 let continues = last?.isNewline != true && space == ""
                 // In a group, list item or table cell, a link can also wrap onto
                 // the next row. A larger vertical gap starts a new paragraph.
-                guard !apart, !dash, !indented, continues || linked || previous.linked else { return "\n\n" }
+                // Text that spans several rows can start in the last row of the text before.
+                let below = old.flatMap { old in next.map { $0.minY > old.maxY - 6 } } ?? true
+                guard !apart, !(below && (dash || indented)), continues || linked || previous.linked else { return "\n\n" }
                 if let old, let next {
                     if max(old.minY - next.maxY, next.minY - old.maxY) > (continues ? 24 : 8) { return "\n\n" }
                 } else if !continues { return "\n\n" }
