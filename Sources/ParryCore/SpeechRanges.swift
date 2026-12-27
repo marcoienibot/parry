@@ -26,7 +26,40 @@ struct SpeechRanges {
 
     /// Spaces and marks whose name a voice could say at the start of a text, but not inside it.
     static func isMark(_ character: Character) -> Bool {
-        character.isWhitespace || ".,:;!?…。，、：；！？।،؛؟\"'“”„‘’«»()[]（）「」『』".contains(character)
+        character.isWhitespace || ".,:;!?…。，、：；！？।،؛؟\"'“”„‘’«»()[]（）「」『』•·—".contains(character)
+    }
+
+    /// Drops the marks at the start, but not the decimal mark in “.5”.
+    static func withoutMarks(_ text: Substring) -> Substring {
+        let rest = text.drop(while: isMark)
+        guard rest.first?.isNumber == true, let mark = text[..<rest.startIndex].last, ".,".contains(mark) else { return rest }
+        return text[text.index(before: rest.startIndex)...]
+    }
+
+    /// Where to end the part of a long text that starts here. Voices pause between two parts,
+    /// so choose a place where they would pause anyway, if there is one.
+    static func partEnd(in text: NSString, from start: Int, limit: Int = 50_000) -> Int {
+        guard text.length - start > limit else { return text.length }
+        let window = NSRange(location: start, length: limit)
+        // A sentence can continue on the next line.
+        let lines = text.replacingOccurrences(of: "\\v", with: " ", options: .regularExpression, range: window) as NSString
+        for unit in [NSString.EnumerationOptions.bySentences, .byParagraphs, .byWords, .byComposedCharacterSequences] {
+            var end = start
+            // The last one may be incomplete, so leave it for the next part.
+            (unit == .bySentences ? lines : text).enumerateSubstrings(
+                in: window, options: [unit, .reverse, .substringNotRequired]) { _, last, _, stop in
+                end = last.location
+                stop.pointee = true
+            }
+            if unit == .byWords {
+                // Keep a sign, a currency symbol and a decimal mark with their number.
+                let before = NSRange(max(start, end - 16)..<end)
+                let sign = text.range(of: "\\S*([\\p{S}\\p{Pd}]\\s?[.,]?|[.,])$", options: .regularExpression, range: before)
+                if sign.length > 0 { end = text.rangeOfComposedCharacterSequence(at: sign.location).location }
+            }
+            if end > start { return end }
+        }
+        return start + limit
     }
 
     /// The words to highlight, or nil to keep the current one.

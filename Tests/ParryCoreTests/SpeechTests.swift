@@ -740,6 +740,139 @@ func speechContinuesFromTheLastReportedWord(voice: String, text: String, reporte
     }
 }
 
+@Test func macVoicesGetALongTextInPartsThatEndWhereTheyPause() {
+    func parts(_ text: String) -> [String] {
+        var parts = [String](), start = 0
+        while start < text.utf16.count {
+            let end = SpeechRanges.partEnd(in: text as NSString, from: start, limit: 40)
+            parts.append((text as NSString).substring(with: NSRange(start..<end)))
+            start = end
+        }
+        return parts
+    }
+    #expect(parts("A short text.\n\nIt has two parts.") == ["A short text.\n\nIt has two parts."])
+    #expect(parts("A heading\r\nIt rained. The river rose.\r\nWe left.") == ["A heading\r\nIt rained. The river rose.\r\n", "We left."])
+    #expect(parts("It rained all day. The river rose. Then we left the town.") == ["It rained all day. The river rose. ", "Then we left the town."])
+    #expect(parts("今天天气很好，我们打算一起去附近的公园散步。我们打算在今天下午一起去附近的公园散步。") ==
+            ["今天天气很好，我们打算一起去附近的公园散步。", "我们打算在今天下午一起去附近的公园散步。"])
+    // A line break is only a good place in a text without punctuation.
+    #expect(parts("It rained all day\nand the river rose. Then we\nleft the town.") == ["It rained all day\nand the river rose. ", "Then we\nleft the town."])
+    #expect(parts("Green parrots\nOld bridges\nWide rivers\nLong roads") == ["Green parrots\nOld bridges\nWide rivers\n", "Long roads"])
+    for number in ["-12345", "$12345", "€ 12345", "2026-12-27", "-.12345", ".12345"] {
+        #expect(parts(String(repeating: "wave ", count: 7) + number).last == number)
+    }
+    for flags in 4...7 {
+        let text = "wave wave " + String(repeating: "🇮🇹", count: flags) + "-1234567890"
+        #expect(parts(text).allSatisfy { !$0.contains("\u{FFFD}") } && parts(text).joined() == text)
+    }
+    let words = String(repeating: "wave ", count: 20)
+    #expect(parts(words).allSatisfy { $0.hasPrefix("wave") && $0.hasSuffix("wave ") } && parts(words).joined() == words)
+    let flags = String(repeating: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", count: 10)
+    #expect(parts(flags).count > 1 && parts(flags).joined() == flags)
+    #expect(parts(flags).allSatisfy { !$0.contains("\u{FFFD}") && $0.allSatisfy { $0 == "🏴󠁧󠁢󠁥󠁮󠁧󠁿" } })
+}
+
+/// Records what a Mac voice would say. The test reports its progress.
+private final class SilentSynthesizer: AVSpeechSynthesizer {
+    var queue = [AVSpeechUtterance]()
+    var stops = [AVSpeechBoundary]()
+    override func speak(_ utterance: AVSpeechUtterance) { queue.append(utterance) }
+    override func stopSpeaking(at boundary: AVSpeechBoundary) -> Bool {
+        stops.append(boundary)
+        return true
+    }
+}
+
+@Test @MainActor func macVoicesReadEveryPartOfALongTextAtTheChosenSpeed() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let paragraph = "The parrot flew over the “old” bridge and followed the river home.\n\n"
+    let text = String(repeating: paragraph, count: 2500) as NSString
+    var spoken = [NSRange](), results = [SpeechResult]()
+    engine.speak(text as String, provider: .system, voice: "", speed: 1) { spoken.append($0) } completion: { results.append($0) }
+    /// The engine handles each report on the main actor, in order.
+    func finish(_ part: AVSpeechUtterance) async {
+        engine.speechSynthesizer(voice, didFinish: part)
+        await Task { @MainActor in }.value
+    }
+    /// A word in a part has to match the same word in the whole text.
+    func say(_ word: String, in part: AVSpeechUtterance) async {
+        engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: (part.speechString as NSString).range(of: word), utterance: part)
+        await Task { @MainActor in }.value
+        #expect(spoken.last.map(text.substring) == word)
+    }
+    // Only two parts wait in the queue, however long the text is.
+    try #require(voice.queue.count == 2)
+    #expect(voice.queue.allSatisfy { $0.speechString.utf16.count <= 50_000 && $0.speechString.hasPrefix("The parrot") })
+    let (first, second) = (voice.queue[0], voice.queue[1])
+    await say("parrot", in: first)
+    await finish(first)
+    #expect(voice.queue.count == 3)
+    await say("bridge", in: second)
+    let bridge = try #require(spoken.last).location
+    #expect(bridge > first.speechString.utf16.count)
+
+    // Stopping at a word also cancels the next part. Both start over at the new speed.
+    engine.setSpeed(1.5)
+    try #require(try await eventually { voice.stops == [.word] })
+    for part in voice.queue.dropFirst() {
+        engine.speechSynthesizer(voice, didCancel: part)
+        await finish(part)
+    }
+    try #require(voice.queue.count == 5)
+    #expect(voice.queue[3...].allSatisfy { $0.rate == first.rate * 1.5 })
+    await say("river", in: voice.queue[3])
+    #expect(try (bridge..<bridge + paragraph.utf16.count).contains(#require(spoken.last).location))
+
+    // The last word of a part ends it before the stop, which would skip the first word of the next one.
+    engine.setSpeed(1)
+    try #require(try await eventually { voice.stops.count == 2 })
+    await finish(voice.queue[3])
+    #expect(voice.stops == [.word, .word, .immediate])
+    let rest = voice.queue.dropFirst(5)
+    #expect(rest.allSatisfy { $0.rate == first.rate } && rest.first?.speechString == voice.queue[4].speechString)
+
+    var index = 5
+    while index < voice.queue.count {
+        #expect(results.isEmpty)
+        await finish(voice.queue[index])
+        index += 1
+    }
+    #expect(results == [.completed])
+    #expect((voice.queue[3...3] + voice.queue[5...]).map(\.speechString).joined() == text.substring(from: bridge))
+}
+
+@Test(arguments: [(" • .5 mg", ".5 mg"), (", ,5 mg", ",5 mg"), (". 5 mg", "5 mg"), ("... So", "So"), (" −.5", "−.5"), (" …”", "")])
+func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
+    #expect(SpeechRanges.withoutMarks(text[...]) == spoken)
+}
+
+@Test @MainActor func macVoicesStartThePartThatFollowsAtTheLatestSpeed() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let line = "• · — .5 parrots flew home at −5 degrees.\n"
+    engine.speak(String(repeating: line, count: 6000), provider: .system, voice: "", speed: 1) { _ in } completion: { _ in }
+    try #require(voice.queue.count == 2)
+    #expect(voice.queue[1].speechString.hasPrefix(".5 parrots"))
+    let rate = voice.queue[0].rate
+    // Because of the “−”, the voice can't tell where to continue at a new speed.
+    engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: NSRange(location: 0, length: voice.queue[0].speechString.utf16.count),
+                             utterance: voice.queue[0])
+    engine.setSpeed(1.5)
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(voice.stops.isEmpty)
+    engine.speechSynthesizer(voice, didFinish: voice.queue[0])
+    try #require(try await eventually { voice.queue.count == 4 })
+    #expect(voice.queue[2].speechString == voice.queue[1].speechString)
+    #expect(voice.queue[2...].allSatisfy { $0.rate == rate * 1.5 })
+    // The part that waits keeps the last speed until the one before it ends.
+    engine.setSpeed(1)
+    engine.speechSynthesizer(voice, didFinish: voice.queue[2])
+    try #require(try await eventually { voice.queue.count == 6 })
+    #expect(voice.queue[4].speechString == voice.queue[3].speechString)
+    #expect(voice.queue[4...].allSatisfy { $0.rate == rate })
+}
+
 @Test func speechRecordsWhereEachPhraseEnds() {
     let clause = "After the rain stopped, we crossed the river and walked into town,"
     let words = "the children climbed the narrow stairs to the top of the hill and " + String(repeating: "wave ", count: 20)
