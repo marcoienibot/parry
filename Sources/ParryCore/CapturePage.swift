@@ -36,12 +36,20 @@ enum CapturePage {
                 if gap == 0 { return "" }
                 // Tall paragraph frames in adjacent columns can overlap vertically.
                 if gap > 24 { return "\n\n" }
-            } else if !paragraph, apart || last?.isNewline == true || Flow.space(between: last, and: first) == " " {
+                // Without a space, a clear gap parts cells or items. Inline styles can have some padding.
+                if !paragraph, apart || gap > 10 && !(linked && previous.linked),
+                   Flow.space(between: last, and: first) == " " { return "\n\n" }
+            } else if !paragraph {
                 // Next to a space, the text continues. Browsers drop the ones at the edges of a block.
+                // A hyphen that belongs to the word before doesn't start a row.
+                let item = last?.isWhitespace != true && first.map("-‐‑".contains) == true
+                let continues = !item && last?.isNewline != true && Flow.space(between: last, and: first) == ""
                 // In a group, list item or table cell, a link can also wrap onto
                 // the next row. A larger vertical gap starts a new paragraph.
-                guard linked || previous.linked, let old, let next,
-                      max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
+                guard !apart, continues || linked || previous.linked else { return "\n\n" }
+                if let old, let next {
+                    if max(old.minY - next.maxY, next.minY - old.maxY) > (continues ? 24 : 8) { return "\n\n" }
+                } else if !continues { return "\n\n" }
             }
             return Flow.space(between: last, and: first)
         }
@@ -97,16 +105,14 @@ enum CapturePage {
                 length += run.utf16.count
                 return
             }
-            var place = frame, separate = false
+            var place = frame
             if frame?.isEmpty == true {
                 place = bounds(of: run, in: element)
                 if let cut { lastFrame = bounds(of: cut.run, in: cut.element) ?? lastFrame }
                 cut = nil
-                // Chrome also exposes the spaces between inline groups. Others are cells, items or paragraphs.
-                if apart, !flow.paragraph, let place, let lastFrame { separate = !TextBox.areNeighbors(lastFrame, place) }
             } else { cut = (element, run) }
-            let separator = separate ? "\n\n" : flow.separator(after: previous, from: lastFrame, to: place,
-                                                               last: text.last, first: run.first, apart: apart)
+            let separator = flow.separator(after: previous, from: lastFrame, to: place,
+                                           last: text.last, first: run.first, apart: apart)
             text.append(separator)
             length += separator.utf16.count
             if detail.measureLines { fragments.append((element, run, length, frame)) }

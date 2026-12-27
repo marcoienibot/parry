@@ -448,7 +448,8 @@ import Testing
     }
     let group = kAXGroupRole, link = "AXLink"
     // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
-    // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap.
+    // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap,
+    // a tilde is the padding of a style, and a caret starts much further down.
     let blocks: [(runs: [(parents: [String], text: String)], text: String)] = [
         ([([], "One "), ([], "bold"), ([], " word.")], "One bold word."),
         ([([], "A sentence that wraps /before "), ([], "bold text"), ([], ". It ends.")],
@@ -462,7 +463,15 @@ import Testing
         ([([], "let a = 1\n"), ([], "|b"), ([], " = 2")], "let a = 1\n\n\nb = 2"),
         ([([], "Lines end after "), ([group], "code"), ([], "|. More.")], "Lines end after code. More."),
         ([([group], "One message "), ([group], "|another")], "One message \n\nanother"),
-        ([([group], "Name"), ([group], "_Size")], "Name Size")
+        ([([], "Buy:"), ([], "|- two eggs"), ([], "|- some milk")], "Buy:\n\n- two eggs\n\n- some milk"),
+        ([([group], "Options"), ([group], "|- first")], "Options\n\n- first"),
+        ([([], "A parrot "), ([], "|- a green one"), ([], " - sings.")], "A parrot - a green one - sings."),
+        ([([], "First "), ([], "^Second")], "First \n\nSecond"),
+        ([([group], "Name"), ([group], "_Size"), ([group], "~Kind")], "Name\n\nSize\n\nKind"),
+        ([([], "Flex one"), ([], "_Flex two")], "Flex one\n\nFlex two"),
+        ([([link], "Home"), ([link], "_Docs")], "Home Docs"),
+        ([([group, link], "First item"), ([group], "|Next item")], "First item\n\nNext item"),
+        ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too")
     ]
     // Everything is visible, the edge is in the second row, or the first block is above it.
     let edges = [1000, 130, 122]
@@ -476,10 +485,11 @@ import Testing
             var x = 240
             var last: NSView?
             for (parents, text) in block.runs {
-                let run = Run(), characters = text.filter { !"|/_".contains($0) }
+                let run = Run(), characters = text.filter { !"|/_~^".contains($0) }
                 for character in text {
                     if character == "|" || character == "/" { (x, y) = (240, y + 22); continue }
-                    if character == "_" { x += 15; continue }
+                    if character == "^" { (x, y) = (240, y + 85); continue }
+                    if character == "_" || character == "~" { x += character == "_" ? 15 : 5; continue }
                     run.glyphs.append(CGRect(x: x, y: Int(top) - y - 18, width: 10, height: 18))
                     x += 10
                 }
@@ -510,9 +520,7 @@ import Testing
             while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
             let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .none)
             guard case .complete(.found(let passage)) = result else { Issue.record("Missing text"); continue }
-            var expected = blocks.map(\.text).joined(separator: "\n\n")
-            if edge < 1000 { expected = expected.replacingOccurrences(of: "Name Size", with: "Name\n\nSize") }
-            #expect(passage.text == expected, "The visible part ends at \(edge)")
+            #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n"), "The visible part ends at \(edge)")
         }
     }.value
 }
