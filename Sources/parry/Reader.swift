@@ -335,7 +335,15 @@ struct Dwell {
             if event.isARepeat { return nil }
             if event.keyCode == kVK_Escape { self.finishRecording(); return nil }
             guard let value = Shortcut(event: event) else { self.shortcutError = L("invalid"); return nil }
-            self.finishRecording(value)
+            // Command can change the layout, but not with Caps Lock on. Shift distinguishes Redo from Undo.
+            let flags = event.modifierFlags.intersection([.command, .option, .control])
+            let items = NSApp.mainMenu?.items.flatMap { $0.submenu?.items ?? [] } ?? []
+            let typed = event.characters(byApplyingModifiers: event.modifierFlags.subtracting(.capsLock))
+            let key = event.modifierFlags.contains(.shift) ? typed?.uppercased() : typed?.lowercased()
+            if items.contains(where: { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == flags }) {
+                self.finishRecording()
+                self.shortcutError = L("taken")
+            } else { self.finishRecording(value) }
             return nil
         }
     }
