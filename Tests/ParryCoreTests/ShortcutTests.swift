@@ -117,3 +117,51 @@ import Testing
     reader.finishRecording(custom)
     #expect(reader.registeredShortcut == custom)
 }
+
+@Test @MainActor func refocusingSettingsRecoversAnUnavailableShortcut() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    let reader = app.reader
+    let saved = reader.preferences.shortcut
+    let owner = HotKey()
+    try #require(owner.register(saved))
+    defer { owner.unregister() }
+    let focus = Notification(name: NSWindow.didBecomeKeyNotification)
+    reader.beginRecording()
+    reader.finishRecording()
+    app.windowDidBecomeKey(focus)
+    #expect(reader.shortcutError == L("taken"))
+    #expect(reader.registeredShortcut == nil)
+
+    owner.unregister()
+    var advertised: Shortcut?
+    reader.onStatusChange = { [weak reader] in advertised = reader?.registeredShortcut }
+    app.windowDidBecomeKey(focus)
+    #expect(reader.shortcutError == nil)
+    #expect(reader.registeredShortcut == saved)
+    #expect(advertised == saved)
+    reader.beginRecording()
+    app.windowDidBecomeKey(focus)
+    #expect(reader.recording)
+    #expect(reader.registeredShortcut == nil)
+    reader.finishRecording()
+}
+
+@Test @MainActor func hotKeyRespectsExclusiveRegistrationsInOtherApps() async throws {
+    _ = NSApplication.shared
+    let binding = Shortcut(code: UInt32(kVK_ANSI_9), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
+    let id = EventHotKeyID(signature: 0x54455354, id: 1)
+    for exclusive in [false, true] {
+        var owner: EventHotKeyRef?
+        let options = exclusive ? UInt32(kEventHotKeyExclusive) : 0
+        try #require(RegisterEventHotKey(binding.code, binding.modifiers, id, GetApplicationEventTarget(), options, &owner) == noErr)
+        defer { UnregisterEventHotKey(owner) }
+        // In the same process Carbon rejects even a shared registration.
+        await #expect(processExitsWith: .success) { [binding = binding as Shortcut, exclusive = exclusive as Bool] in
+            await MainActor.run {
+                _ = NSApplication.shared
+                if HotKey().register(binding) == exclusive { exit(1) }
+            }
+        }
+    }
+}
