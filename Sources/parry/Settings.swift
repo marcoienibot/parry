@@ -28,7 +28,7 @@ enum Page: String, CaseIterable {
         case .general:
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
-             "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
+             "reset", "resetAll", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
         case .voice:
             ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri",
              "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"]
@@ -50,6 +50,8 @@ enum Page: String, CaseIterable {
 }
 
 @MainActor final class Navigation: ObservableObject {
+    // Keep an installation alive across page changes and closing Settings.
+    let updates = UpdateChecker()
     @Published var page = Page.general
     @Published var query = ""
     @Published var confirmingReset = false
@@ -159,7 +161,7 @@ struct Settings: View {
                     Text(L("guide")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(.vertical, 6)
-            UpdateRow()
+            UpdateRow(checker: navigation.updates, reader: reader)
         }
         Section {
             HStack {

@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ is available";
 "openReleases" = "Open Releases Page";
 "updateFailed" = "Couldn’t check for updates.";
+"installUpdate" = "Install and Relaunch";
+"installingUpdate" = "Installing update…";
+"installFailed" = "Couldn’t install the update.";

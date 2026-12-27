@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ on saatavilla";
 "openReleases" = "Avaa julkaisusivu";
 "updateFailed" = "Päivitysten etsiminen epäonnistui.";
+"installUpdate" = "Asenna ja käynnistä uudelleen";
+"installingUpdate" = "Asennetaan päivitystä…";
+"installFailed" = "Päivityksen asennus epäonnistui.";

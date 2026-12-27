@@ -83,3 +83,6 @@
 "updateAvailable" = "גרסה %@ של parry זמינה";
 "openReleases" = "פתיחת דף הגרסאות";
 "updateFailed" = "לא ניתן היה לחפש עדכונים.";
+"installUpdate" = "התקנה והפעלה מחדש";
+"installingUpdate" = "מתקין עדכון…";
+"installFailed" = "לא ניתן להתקין את העדכון.";

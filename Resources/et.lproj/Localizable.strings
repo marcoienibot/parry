@@ -83,3 +83,6 @@
 "updateAvailable" = "Saadaval on parry %@";
 "openReleases" = "Ava väljalasete leht";
 "updateFailed" = "Värskendusi ei saanud otsida.";
+"installUpdate" = "Installi ja taaskäivita";
+"installingUpdate" = "Värskenduse installimine…";
+"installFailed" = "Värskendust ei saanud installida.";

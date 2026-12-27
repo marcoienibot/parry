@@ -83,3 +83,6 @@
 "updateAvailable" = "Dostępna jest wersja %@ aplikacji parry";
 "openReleases" = "Otwórz stronę wydań";
 "updateFailed" = "Nie udało się sprawdzić dostępności uaktualnień.";
+"installUpdate" = "Zainstaluj i uruchom ponownie";
+"installingUpdate" = "Instalowanie uaktualnienia…";
+"installFailed" = "Nie udało się zainstalować uaktualnienia.";

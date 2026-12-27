@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ उपलब्ध है";
 "openReleases" = "रिलीज़ पेज खोलें";
 "updateFailed" = "अपडेट की जाँच नहीं हो सकी।";
+"installUpdate" = "इंस्टॉल करके दोबारा खोलें";
+"installingUpdate" = "अपडेट इंस्टॉल हो रहा है…";
+"installFailed" = "अपडेट इंस्टॉल नहीं हो सका।";

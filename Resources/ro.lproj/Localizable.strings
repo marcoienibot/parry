@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ este disponibil";
 "openReleases" = "Deschide pagina de versiuni";
 "updateFailed" = "Nu s-au putut căuta actualizări.";
+"installUpdate" = "Instalați și redeschideți";
+"installingUpdate" = "Se instalează actualizarea…";
+"installFailed" = "Nu s-a putut instala actualizarea.";

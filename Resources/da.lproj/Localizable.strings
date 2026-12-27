@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ er tilgængelig";
 "openReleases" = "Åbn siden med udgivelser";
 "updateFailed" = "Kunne ikke søge efter opdateringer.";
+"installUpdate" = "Installer og start igen";
+"installingUpdate" = "Installerer opdatering…";
+"installFailed" = "Kunne ikke installere opdateringen.";

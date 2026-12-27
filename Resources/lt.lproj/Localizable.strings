@@ -83,3 +83,6 @@
 "updateAvailable" = "Išleista „parry“ %@ versija";
 "openReleases" = "Atverti leidimų puslapį";
 "updateFailed" = "Nepavyko patikrinti, ar yra naujinių.";
+"installUpdate" = "Įdiegti ir paleisti iš naujo";
+"installingUpdate" = "Diegiamas naujinys…";
+"installFailed" = "Nepavyko įdiegti naujinio.";

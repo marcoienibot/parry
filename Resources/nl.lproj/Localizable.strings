@@ -83,3 +83,6 @@
 "updateAvailable" = "parry %@ is beschikbaar";
 "openReleases" = "Open releasepagina";
 "updateFailed" = "Zoeken naar updates is mislukt.";
+"installUpdate" = "Installeer en herstart";
+"installingUpdate" = "Update installeren…";
+"installFailed" = "De update kon niet worden geïnstalleerd.";

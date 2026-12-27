@@ -83,3 +83,6 @@
 "updateAvailable" = "parry کا ورژن %@ دستیاب ہے";
 "openReleases" = "ریلیزز کا صفحہ کھولیں";
 "updateFailed" = "اپ ڈیٹس کی جانچ نہیں ہو سکی۔";
+"installUpdate" = "انسٹال کریں اور دوبارہ کھولیں";
+"installingUpdate" = "اپ ڈیٹ انسٹال ہو رہی ہے…";
+"installFailed" = "اپ ڈیٹ انسٹال نہیں ہو سکی۔";

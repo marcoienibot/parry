@@ -229,6 +229,21 @@ struct Dwell {
         refreshVoices()
     }
 
+    func relaunch(_ app: URL) async throws {
+        finishRecording()
+        stop()
+        // Release the global shortcut before the replacement tries to register it.
+        hotKey.unregister()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+        } catch {
+            finishRecording(preferences.shortcut)
+            throw error
+        }
+    }
+
     func refreshVoices(_ inventory: [SpeechVoice]? = nil) {
         voices = inventory ?? speech.voices(for: preferences.provider)
         if let match = availableVoice(previewVoice), match != previewVoice { previewVoice = match }

@@ -83,3 +83,6 @@
 "updateAvailable" = "Đã có parry %@";
 "openReleases" = "Mở trang bản phát hành";
 "updateFailed" = "Không thể kiểm tra bản cập nhật.";
+"installUpdate" = "Cài đặt và mở lại";
+"installingUpdate" = "Đang cài đặt bản cập nhật…";
+"installFailed" = "Không thể cài đặt bản cập nhật.";

@@ -179,6 +179,18 @@ struct MenuStatus {
         previousApp = nil
         settings = nil
     }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let installation = navigation.updates.installation else { return .terminateNow }
+        // Let the installer detach the disk image and finish any swap already in progress.
+        installation.cancel()
+        Task {
+            await installation.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) { reader.stop() }
 }
 

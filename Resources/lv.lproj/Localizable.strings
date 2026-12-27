@@ -83,3 +83,6 @@
 "updateAvailable" = "Pieejama parry versija %@";
 "openReleases" = "Atvērt laidienu lapu";
 "updateFailed" = "Neizdevās meklēt atjauninājumus.";
+"installUpdate" = "Instalēt un palaist no jauna";
+"installingUpdate" = "Instalē atjauninājumu…";
+"installFailed" = "Neizdevās instalēt atjauninājumu.";
