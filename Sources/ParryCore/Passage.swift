@@ -78,7 +78,7 @@ public struct Passage: Equatable, Sendable {
         guard !isSelection, let line = lines.first, let index = pointedCharacter,
               NSLocationInRange(index, line.range) else { return self }
         let source = text as NSString
-        var start = 0
+        var start = source.character(at: index) == 0x2005 ? index : 0 // On a reference mark
         source.enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, range, _, stop in
             if NSLocationInRange(index, range) { start = range.location }
             if NSMaxRange(range) > index { stop.pointee = true }

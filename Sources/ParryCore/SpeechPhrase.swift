@@ -24,6 +24,8 @@ struct SpeechPhrase {
         let language = String(voice.phonemizer.prefix(2))
         // A soft hyphen only marks a wrap. A hard one may belong to a compound.
         var joined = text.replacing(#/\u{AD}\R\h*/#, with: "")
+        // A reference mark on a web page leaves these spaces. “1905 ,” is still a year, and Mandarin would pause.
+        joined = joined.replacing(#/\u{2005}+(?=[,.;:!?)”»…।，。；：！？、）]|\p{Han})/#, with: "")
         if voice.language.hasPrefix("en") {
             let suffix = #/(\p{Ll})[-\u{2010}]\R\h*(?=(?:(?:[ct]?a)?tions?|tional|(?:ern)?ments?|ings?|ers?|ly|ness|ity|able|ible|ence|ance|ish|al|sions?|tures?)\b)/#
             joined = joined.replacing(suffix) { String($0.1) }
@@ -39,7 +41,7 @@ struct SpeechPhrase {
         var spoken = lines.joined(separator: " ")
         // Keep the marker out of the body's number rules, especially in Mandarin.
         let number = itemNumber.map(String.init)
-        if let number { spoken = String(spoken.dropFirst(number.count + 2)) }
+        if let number { spoken = String(spoken.dropFirst(number.count + 1).drop(while: \.isWhitespace)) }
         // eSpeak drops an ellipsis and a long dash along with the space around them.
         if voice.language == "zh-CN" {
             // Mandarin needs its own comma. A mark beside a curly quote is read as an English word, like “colon”.
@@ -69,11 +71,13 @@ struct SpeechPhrase {
         // and each character is one.
         let digit = text.unicodeScalars.contains { $0.properties.isIdeographic } ? 2.0 : 5
         text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { _, word, enclosed, _ in
-            var span = NSRange(word, in: text)
-            span.location += range.location
-            marks.append((span, weight))
-            total = weight + text[word].unicodeScalars.reduce(1) { $0 + ($1.properties.numericType == .decimal ? digit : 1) }
-            weight = total
+            if text[word].contains(where: { !$0.isWhitespace }) { // Mandarin also has spaces as words.
+                var span = NSRange(word, in: text)
+                span.location += range.location
+                marks.append((span, weight))
+                total = weight + text[word].unicodeScalars.reduce(1) { $0 + ($1.properties.numericType == .decimal ? digit : 1) }
+                weight = total
+            }
             let gap = text[word.upperBound..<enclosed.upperBound]
             if gap.contains(where: { $0.isPunctuation && !"-\u{2010}\u{2011}".contains($0) }) { // Not hyphens.
                 weight += 4

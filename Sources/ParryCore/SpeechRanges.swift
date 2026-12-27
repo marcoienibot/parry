@@ -18,6 +18,8 @@ struct SpeechRanges {
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
         // Without spaces at the end, macOS would drop the last words.
         isAhead = voice.hasSuffix(".Satu")
+        // It counts bytes, so the spaces of a reference mark have to be normal ones.
+        let text = isAhead ? text.replacingOccurrences(of: "\u{2005}", with: " ") : text
         hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
         self.text = SpeechPhrases.hidingCitations(in: text) + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
@@ -80,6 +82,8 @@ struct SpeechRanges {
             wordEnd = NSMaxRange(words)
         } else {
             next = wordEnd
+            // After a reference mark, voices report a period on its own. Nothing on the page matches it.
+            if words == NSRange(start..<end, in: text) { return nil }
         }
         return words
     }

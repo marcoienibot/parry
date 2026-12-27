@@ -599,6 +599,7 @@ private final class Pages: NSView {
         parent?.addSubview(view)
     }
     let group = kAXGroupRole, link = "AXLink", bold = "AXStrongStyleGroup", code = "AXCodeStyleGroup", high = "AXSuperscriptStyleGroup"
+    let away = "AXLink to another page", section = "AXLink to a section of it", same = "The first parent of the previous run"
     // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
     // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap,
     // a tilde is the padding of a style, a caret starts much further down, and a hash is for large text.
@@ -625,7 +626,27 @@ private final class Pages: NSView {
         ([([link], "Home"), ([link], "_Docs")], "Home Docs"),
         ([([group, link], "Parrot"), ([group, link], "_Green")], "Parrot\n\nGreen"),
         ([([group, link], "First item"), ([group], "|Next item")], "First item\n\nNext item"),
-        ([([], "Proven."), ([high, link], "[1]"), ([high, link], "|[2]")], "Proven.[1] [2]"),
+        // Marks that point to a note leave spaces of the same length, here as dots.
+        ([([], "Proven."), ([high, link], "[1]"), ([high, link], "|[2]")], "Proven.··· ···"),
+        ([([], "Parrots"), ([high, link], "["), ([high, link], "1"), ([high, link], "]"), ([], " are green.")], "Parrots··· are green."),
+        ([([], "The end."), ([high, link], "[2][3][4]"), ([], " Next /one.")], "The end.········· Next one."),
+        ([([], "Birds /"), ([high, link], "[note 2]"), ([], " sing"), ([high], "[a]"), ([], ", too"), ([high, link], "[۱۲]"), ([], ".")],
+         "Birds ········ sing···, too····."),
+        ([([], "One "), ([high, link], "[5]"), ([], " space"), ([high, link], "|[6]"), ([], " or none.")], "One ··· space ··· or none."),
+        ([([], "Un fait"), ([high, link], "[1]"), ([high], ","), ([high, link], "[2]"), ([], ".")], "Un fait·······."),
+        ([([], "On a page"), ([high, link], "[7]"), ([high], ":\u{200A}4–5\u{200A}"), ([], " of it.")], "On a page········· of it."),
+        ([([], "Journals"), ([high, link], "1,2"), ([], " and blogs"), ([link, high], "3"), ([], " do it.")], "Journals··· and blogs· do it."),
+        ([([high, link], "4"), ([], " A footnote.")], "· A footnote."),
+        ([([], "Lists"), ([high, link], "1"), ([same, link], "2"), ([same], ","), ([], " of them.")], "Lists··· of them."),
+        ([([], "Two"), ([high, link], "[1]"), ([same], " "), ([same, link], "[2]"), ([], " notes.")], "Two······· notes."),
+        // Other superscripts say something.
+        ([([], "10"), ([high], "2"), ([], " km, the 1"), ([high], "st"), ([], " Parrot"), ([high], "®")], "102 km, the 1st Parrot®"),
+        ([([], "A fact"), ([high, link], "[citation needed]"), ([], " and a"), ([high, link], "b"), ([], ".")],
+         "A fact[citation needed] and ab."),
+        ([([], "Not"), ([high], "[Revised 2024]"), ([], " a"), ([high, link], "[May 2024]"), ([], " note"), ([high], "[CO2]"), ([], ".")],
+         "Not[Revised 2024] a[May 2024] note[CO2]."),
+        ([([], "From"), ([high], "1990–"), ([same, link], "1995"), ([], " 10 m"), ([high, away], "2"), ([], " or cm"), ([section, high], "2"), ([], "."), ([high, section], "3")],
+         "From1990–1995 10 m2 or cm2.3"),
         ([([], "Dear Ann"), ([], "|\u{A0}"), ([], "|Second")], "Dear Ann\u{A0}\n\nSecond"),
         ([([], "A verse"), ([], "|\u{A0}\u{A0}goes on")], "A verse\n\n\u{A0}\u{A0}goes on"),
         ([([], "第一段。"), ([], "|\u{3000}\u{3000}第二段")], "第一段。\n\n\u{3000}\u{3000}第二段"),
@@ -643,12 +664,13 @@ private final class Pages: NSView {
     for edge in edges {
         let area = NSView()
         add(area, "AXWebArea", to: window.contentView)
+        area.setAccessibilityURL(URL(string: "page#top"))
         var y = 100
         for block in blocks {
             let paragraph = NSView()
             add(paragraph, group, to: area)
             var x = 240
-            var last: NSView?
+            var last: NSView?, outer: NSView?
             for (parents, text) in block.runs {
                 let run = Run(), characters = text.filter { !"|/_~^#".contains($0) }, height = text.hasPrefix("#") ? 40 : 18
                 for character in text {
@@ -665,9 +687,12 @@ private final class Pages: NSView {
                 var parent = paragraph
                 if parents.count == 2, !"|_".contains(text.prefix(1)), let last { parent = last } else {
                     for role in parents {
+                        if role == same, let outer { parent = outer; continue }
                         let view = NSView(), style = role.hasSuffix("StyleGroup")
-                        add(view, style ? group : role, to: parent)
+                        add(view, style ? group : role.hasPrefix(link) ? link : role, to: parent)
                         if style { view.setAccessibilitySubrole(NSAccessibility.Subrole(rawValue: role)) }
+                        if let url = [link: "page#note", away: "units", section: "units#area"][role] { view.setAccessibilityURL(URL(string: url)) }
+                        if parent == paragraph { outer = view }
                         parent = view
                     }
                     last = parents.count == 2 ? parent : nil
@@ -691,13 +716,14 @@ private final class Pages: NSView {
             while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
             let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .lines)
             guard case .complete(.found(let passage)) = result else { Issue.record("Missing text"); continue }
-            #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n"), "The visible part ends at \(edge)")
+            #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n").replacing("·", with: "\u{2005}"), "The visible part ends at \(edge)")
             // The highlight looks for a word in the element that showed it, whatever the pauses before.
             let text = passage.text as NSString
             #expect(passage.sources.count == blocks.flatMap(\.runs).count { !$0.text.allSatisfy { $0.isWhitespace || "|/_~^#".contains($0) } })
             for source in passage.sources {
                 #expect(source.element.value(kAXValueAttribute) as? String == source.text)
-                #expect(text.substring(with: NSRange(location: source.start, length: source.text.utf16.count)) == source.text)
+                let shown = text.substring(with: NSRange(location: source.start, length: source.text.utf16.count))
+                #expect(shown == source.text || shown.allSatisfy { $0 == "\u{2005}" }) // A reference mark
             }
         }
     }.value
@@ -774,7 +800,7 @@ private final class Pages: NSView {
     let many = String(repeating: "a ", count: 600)
     let long = String(repeating: "鹉", count: 40) + "/" + String(repeating: "鹉", count: 900_000)
     // Glyphs are 10 points wide. A bar marks a wrap above the line, a slash one below it.
-    // The pointer is on the last run unless given.
+    // Text that starts with a slash is below. The pointer is on the last run unless given.
     let pages: [(runs: [(group: String?, text: String, x: Int)], hit: Int?, text: String)] = [
         ([(nil, "Earlier row. |The ", 200), (link, "green", 240), (nil, " ", 290), (bold, "parrot", 300)], nil, "The green parrot"),
         ([(nil, "The ", 200), (link, "green parrot", 240), (nil, " flew.", 360)], nil, "The green parrot flew."),
@@ -802,8 +828,19 @@ private final class Pages: NSView {
         ([(nil, "Gone ", 130), (bold, "here", 180)], nil, "Gone here"),
         ([(link, "Go ", 200), (nil, many, 230)], nil, "Go " + many),
         ([(link, "Go", 200), (nil, long, 220)], nil, "Go" + long),
-        ([(nil, String(repeating: "a", count: 40), 200), (bold, "slow", 600)], nil, "slow")
+        ([(nil, String(repeating: "a", count: 40), 200), (bold, "slow", 600)], nil, "slow"),
+        // A reference mark leaves spaces of the same length, here as dots. Its line goes on.
+        ([(nil, "Space ", 200), (high, "[1]", 255), (nil, " here", 283)], nil, "Space ··· here"),
+        ([(nil, "Space ", 200), (high, "[1]", 255), (nil, " here", 283)], 1, "Space ··· here"),
+        ([(nil, "Red", 200), (high, "[2]", 230), (high, "[3]", 260), (nil, ", ", 290), (bold, "blue", 305)], nil, "Red······, blue"),
+        ([(nil, "Red", 200), (high, "[2]", 230), (high, "[3]", 260), (nil, ", ", 290), (bold, "blue", 305)], 1, "Red······, blue"),
+        ([(nil, "The end.", 200), (high, "[4]", 280), (nil, "/ Next row.", 200)], 0, "The end.···/ Next row."),
+        ([(nil, "The end.", 200), (high, "[4]", 280), (nil, "/ Next row.", 200)], 1, "The end.···/ Next row."),
+        ([(high, "[5]", 200)], nil, "···"),
+        ([(link, "Parrots", 200), (high, "[6]", 270), (nil, " are green.", 298)], 1, "Parrots··· are green."),
+        ([(nil, "Wide", 200), (high, "[7]", 250), (nil, "gaps", 290)], 1, "Wide··· gaps")
     ]
+    let marked = pages.count - 9
     var slow: Run?
     for page in pages {
         let area = NSView()
@@ -815,11 +852,11 @@ private final class Pages: NSView {
             let rows = text.split { "|/".contains($0) }, wraps = text.contains("|") ? rows.count - 1 : 0
             run.setAccessibilityValue(rows.joined())
             // A drop cap reaches down over the next rows, and a large number up.
-            let height = text.contains("🦜") ? 32 : text == "2" ? 10 : text == "3" ? 13 : text == "T" || text == "42" ? 60 : 18
+            let height = text.contains("🦜") ? 32 : text == "2" ? 10 : text == "3" ? 13 : text.hasPrefix("[") ? 11 : text == "T" || text == "42" ? 60 : 18
             let y = Int(top) - 200 + (group == high || text == "3" ? 8 : text == "T" ? -32 : 0)
             for (i, row) in rows.enumerated() {
                 run.glyphs += (0..<min(row.utf16.count, 46)).map {
-                    CGRect(x: x + $0 * 10, y: y + (wraps - i) * 22, width: 10, height: height)
+                    CGRect(x: x + $0 * 10, y: y + (wraps - i - (text.hasPrefix("/") ? 1 : 0)) * 22, width: 10, height: height)
                 }
             }
             if let group {
@@ -830,6 +867,41 @@ private final class Pages: NSView {
             add(run, kAXStaticTextRole, to: parent)
             if text.hasPrefix("aa") { run.delay = 0.015; slow = run }
         }
+    }
+    // A superscript that answers slowly before the pointed text
+    let slowPage = Area(), slowMark = Area(), pointed = Run()
+    var parts = 0
+    add(slowPage, "AXWebArea", to: window.contentView)
+    add(slowMark, kAXGroupRole, to: slowPage, style: high)
+    slowMark.setAccessibilityFrame(CGRect(x: 200, y: Int(top) - 192, width: 60, height: 11))
+    for _ in 0..<60 {
+        let part = Area()
+        add(part, kAXStaticTextRole, to: slowMark)
+        part.setAccessibilityValue("1")
+        part.onRequest = { if $0 == "frame" { parts += 1; Thread.sleep(forTimeInterval: 0.01) } }
+    }
+    pointed.setAccessibilityValue(" after it")
+    pointed.glyphs = (26..<35).map { CGRect(x: $0 * 10, y: Int(top) - 200, width: 10, height: 18) }
+    add(pointed, kAXStaticTextRole, to: slowPage)
+    // Below it are a bold number, an exponent and a clipped mark that takes too long to measure.
+    let below = Run(), clipped = Area(), clippedParts = (0..<30).map { _ in Run() }
+    below.setAccessibilityValue("Below")
+    below.glyphs = (20..<25).map { CGRect(x: $0 * 10, y: Int(top) - 260, width: 10, height: 18) }
+    add(below, kAXStaticTextRole, to: slowPage)
+    var requests = [bold: [String](), high: [String]()]
+    for style in [bold, high] {
+        let number = Area(), digit = Area()
+        add(number, kAXGroupRole, to: slowPage, style: style)
+        add(digit, kAXStaticTextRole, to: number)
+        digit.setAccessibilityValue("2")
+        for view in [number, digit] { view.onRequest = { requests[style]?.append($0) } }
+    }
+    add(clipped, kAXGroupRole, to: slowPage, style: high)
+    for part in clippedParts {
+        part.setAccessibilityValue("[7]")
+        part.glyphs = [CGRect(x: 300, y: Int(top) - 260, width: 30, height: 0)]
+        part.delay = 0.05
+        add(part, kAXStaticTextRole, to: clipped)
     }
     let area = Area(), style = Area(), part = Run(), run = Run()
     part.setAccessibilityValue("Not")
@@ -876,7 +948,7 @@ private final class Pages: NSView {
             let point = CGPoint(x: page.runs[index].x + (page.runs[index].text.count > 1 ? 15 : 5), y: 190)
             for detail in [CaptureDetail.words, .lines] {
                 let passage = try #require(try read(index, of: n, at: point, detail))
-                let rows = page.text.split(separator: "/"), line = try #require(passage.lines.first)
+                let rows = page.text.replacing("·", with: "\u{2005}").split(separator: "/"), line = try #require(passage.lines.first)
                 #expect(passage.text == rows.joined())
                 #expect(line.rect.contains(point))
                 #expect(line.rect.maxY < 204) // The next row
@@ -906,27 +978,34 @@ private final class Pages: NSView {
             preferences.scope = scope
             let detail = preferences.captureDetail(for: .shortcut)
             for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
-                                              (8, 1, 215, "The end")] {
+                                              (8, 1, 215, "The end"), (marked + 1, 1, 275, "here"),
+                                              (marked + 3, 1, 245, ", blue"), (marked + 5, 1, 295, "Next row."), (marked + 7, 1, 285, "are green.")] {
                 let point = CGPoint(x: x, y: 190)
                 let line = try #require(try read(run, of: page, at: point, detail)), passage = line.startingAtPointedWord()
-                #expect(passage.text == expected)
+                #expect(passage.text.trimmingCharacters(in: .whitespaces) == expected)
                 stack.front = page
-                let first = NSRange(location: 0, length: expected.prefix { $0 != " " }.count)
+                let first = (passage.text as NSString).range(of: String(expected.split { !$0.isLetter }[0]))
                 #expect(await position(of: first, in: passage)?.width == CGFloat(first.length * 10))
-                #expect(await position(of: first, in: passage, wholeLine: true) == marker(for: line.lines[0], on: page))
+                #expect(await position(of: first, in: passage, wholeLine: true)
+                    == (expected == "Next row." ? CGRect(x: 210, y: 204, width: 90, height: 18) : marker(for: line.lines[0], on: page)))
             }
         }
         // Moving along a line reads it once. Coming back to it reads it again.
-        for detail in [CaptureDetail.words, .lines] {
-            var dwell = Dwell(), readings = 0
-            for (x, y) in stride(from: 205, to: 390, by: 10).map({ ($0, 190) }) + [(300, 260), (300, 190)] {
-                let point = CGPoint(x: x, y: y)
-                guard dwell.moved(to: point), y == 190, let run = pages[2].runs.lastIndex(where: { $0.x <= x }),
-                      let passage = try read(run, of: 2, at: point, detail) else { continue }
-                if dwell.remember(passage) { readings += 1 }
+        for (page, start, end) in [(2, 205, 390), (marked + 2, 205, 350), (marked + 2, 245, 350), (marked + 4, 285, 200), (marked + 7, 285, 200),
+                                   (marked + 8, 265, 330)] {
+            for detail in [CaptureDetail.words, .lines] {
+                var dwell = Dwell(), readings = 0
+                for (x, y) in stride(from: start, to: end, by: start < end ? 10 : -10).map({ ($0, 190) }) + [(start, 260), (start, 190)] {
+                    let point = CGPoint(x: x, y: y)
+                    guard dwell.moved(to: point), y == 190, let run = pages[page].runs.lastIndex(where: { $0.x <= x && !$0.text.hasPrefix("/") }),
+                          let passage = try read(run, of: page, at: point, detail) else { continue }
+                    if dwell.remember(passage) { readings += 1 }
+                }
+                #expect(readings == 2)
             }
-            #expect(readings == 2)
         }
+        let after = try #require(areas[pages.count].value(kAXChildrenAttribute) as? [AXUIElement])[1]
+        _ = try CaptureAccessibility.pointed(at: CGPoint(x: 285, y: 190), hit: after, detail: .lines)
         try cancelled()
     }
     // Cancel as soon as the row is found. Nothing more is requested.
@@ -960,6 +1039,9 @@ private final class Pages: NSView {
         #expect(count > times)
     }
     #expect(try #require(slow).requests < 30) // Three captures, 100 ms each
+    #expect((1..<20).contains(parts)) // 100 ms
+    #expect(requests[high] == requests[bold] && requests[high]?.isEmpty == false) // An exponent is asked once.
+    #expect((1..<20).contains(clippedParts.reduce(0) { $0 + $1.requests })) // 750 ms
 }
 
 }
