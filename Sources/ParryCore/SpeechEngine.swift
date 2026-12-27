@@ -34,15 +34,18 @@ struct SpeechPrefetch<Audio> {
 
 @MainActor
 public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
-    private lazy var synthesizer: AVSpeechSynthesizer = {
+    lazy var synthesizer: AVSpeechSynthesizer = {
         let synth = AVSpeechSynthesizer()
         synth.delegate = self
         return synth
     }()
-    private var utterance: AVSpeechUtterance?
-    /// Where the utterance starts in the text.
-    private var start = 0
-    private var ranges = SpeechRanges()
+    /// The part of the text that is spoken now and the one queued after it. Given a very long text
+    /// at once, a Mac voice needs seconds to start.
+    private var parts: [(utterance: AVSpeechUtterance, start: Int, ranges: SpeechRanges)] = []
+    private var text: NSString = ""
+    /// Where the next part starts in the text.
+    private var position = 0
+    private var voice: AVSpeechSynthesisVoice?
     /// The voice finishes its word before it continues at a new speed.
     private var isChangingSpeed = false
     private var pendingSpeed: Task<Void, Never>?
@@ -90,10 +93,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         onRange = nil
         completion = nil
         pendingSpeed?.cancel()
-        if utterance != nil {
-            utterance = nil
+        if !parts.isEmpty {
+            parts = []
             synthesizer.stopSpeaking(at: .immediate)
         }
+        text = ""
         job?.cancel()
         job = nil
         for (audio, cues) in playing {
@@ -119,8 +123,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         rate = min(1.6, max(0.6, speed))
         switch provider {
         case .system:
-            start = 0
-            utter(text, voice: voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice))
+            self.voice = voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
+            (self.text, position) = (text as NSString, 0)
+            utter()
         case .kokoro:
             speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
             self.quality = quality
@@ -138,30 +143,38 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     /// Changes the speed of the current reading, if there is one. Kokoro follows on its own.
     public func setSpeed(_ speed: Double) {
         rate = min(1.6, max(0.6, speed))
-        guard utterance != nil else { return }
+        guard !parts.isEmpty else { return }
         // A Mac voice keeps its speed, so start another one once the slider rests.
         pendingSpeed?.cancel()
         pendingSpeed = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.3))
-            guard let self, !Task.isCancelled, let utterance = self.utterance, !self.isChangingSpeed,
-                  !self.ranges.isLost, utterance.rate != self.utteranceRate else { return }
+            guard let self, !Task.isCancelled, let part = self.parts.first, !self.isChangingSpeed,
+                  !part.ranges.isLost, part.utterance.rate != self.utteranceRate else { return }
             // It reports the next word, then cancels. After the last word, it just finishes.
             // A voice that is still loading would skip the first word, so start it over.
             self.isChangingSpeed = true
-            self.synthesizer.stopSpeaking(at: self.ranges.next == nil ? .immediate : .word)
+            self.synthesizer.stopSpeaking(at: part.ranges.next == nil ? .immediate : .word)
         }
     }
 
     private var utteranceRate: Float { AVSpeechUtteranceDefaultSpeechRate * Float(rate) }
 
-    private func utter(_ text: String, voice: AVSpeechSynthesisVoice?) {
-        ranges = SpeechRanges(text, voice: voice?.identifier ?? "", language: voice?.language ?? "")
-        let utterance = AVSpeechUtterance(string: ranges.text)
-        utterance.voice = voice
-        utterance.rate = utteranceRate
+    private func utter() {
         isChangingSpeed = false
-        self.utterance = utterance
-        synthesizer.speak(utterance)
+        while parts.count < 2, position < text.length {
+            let end = SpeechRanges.partEnd(in: text, from: position)
+            var part = text.substring(with: NSRange(position..<end))[...]
+            if position > 0 { part = SpeechRanges.withoutMarks(part) }
+            position = end
+            guard !part.isEmpty else { continue }
+            let ranges = SpeechRanges(String(part), voice: voice?.identifier ?? "", language: voice?.language ?? "")
+            let utterance = AVSpeechUtterance(string: ranges.text)
+            utterance.voice = voice
+            utterance.rate = utteranceRate
+            parts.append((utterance, end - part.utf16.count, ranges))
+            synthesizer.speak(utterance)
+        }
+        if parts.isEmpty { finish(.completed) }
     }
 
     // Render one phrase at a time until two are ready to follow the current one.
@@ -250,25 +263,33 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
                                              willSpeakRangeOfSpeechString range: NSRange,
                                              utterance current: AVSpeechUtterance) {
         Task { @MainActor in
-            guard utterance === current, let words = ranges.words(at: range), !isChangingSpeed else { return }
-            onRange?(NSRange(location: start + words.location, length: words.length))
+            guard parts.first?.utterance === current, let words = parts[0].ranges.words(at: range),
+                  !isChangingSpeed else { return }
+            onRange?(NSRange(location: parts[0].start + words.location, length: words.length))
         }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish current: AVSpeechUtterance) {
-        Task { @MainActor in if utterance === current { utterance = nil; finish(.completed) } }
+        Task { @MainActor in
+            guard parts.first?.utterance === current else { return }
+            parts.removeFirst()
+            // Start the next part over to give it the latest speed. A change on its way would skip its first word.
+            if let part = parts.first, isChangingSpeed || part.utterance.rate != utteranceRate {
+                position = part.start
+                parts = []
+                synthesizer.stopSpeaking(at: .immediate)
+            }
+            utter()
+        }
     }
 
     nonisolated public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel current: AVSpeechUtterance) {
         Task { @MainActor in
-            guard utterance === current else { return }
+            guard let part = parts.first, part.utterance === current else { return }
             guard isChangingSpeed else { finish(.failed); return }
-            let next = ranges.next ?? 0
-            let rest = (current.speechString as NSString).substring(from: next)
-            // At the start of a text, some voices say the name of a mark, such as a full stop.
-            let words = rest.drop(while: SpeechRanges.isMark)
-            start += next + rest.utf16.count - words.utf16.count
-            if words.isEmpty { finish(.completed) } else { utter(String(words), voice: current.voice) }
+            position = part.start + (part.ranges.next ?? 0)
+            parts = []
+            utter()
         }
     }
 }
