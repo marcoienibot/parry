@@ -104,3 +104,13 @@ import Testing
     #expect(navigation.query == query)
     #expect(navigation.results.contains(.voice))
 }
+
+@Test @MainActor func findTargetsTheVoiceSearchOnlyWhileChoosing() {
+    let navigation = Navigation()
+    navigation.page = .voice
+    #expect(navigation.findTarget == .findSettings)
+    navigation.choosingVoice = true
+    #expect(navigation.findTarget == .findVoice)
+    navigation.choosingVoice = false
+    #expect(navigation.findTarget == .findSettings)
+}
