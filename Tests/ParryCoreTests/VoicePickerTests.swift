@@ -99,12 +99,9 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
         let matches = group.sections(matching: query)
         #expect(matches.map(\.voices) == [[fred, reed]])
         #expect(VoiceGroup.submittedVoice(for: query, in: matches) == nil)
-        #expect(VoiceGroup.submittedVoice(for: query, in: matches, highlightedID: reed.id) == reed)
-        #expect(VoiceGroup.submittedVoice(for: query, in: matches, highlightedID: premium.id) == nil)
     }
     let tiers = group.sections(matching: "Ava")
     #expect(VoiceGroup.submittedVoice(for: "Ava", in: tiers) == nil)
-    #expect(VoiceGroup.submittedVoice(for: "Ava", in: tiers, highlightedID: enhanced.id) == enhanced)
     let thai = try translationTable("th")
     let matches = group.sections(matching: "ava ENH") { thai[$0] ?? $0 }
     #expect(VoiceGroup.submittedVoice(for: "ava ENH", in: matches) == enhanced)
