@@ -352,14 +352,14 @@ extension AXUIElement {
 
     /// Fetch metadata in one round trip per node. Request text separately,
     /// only after the role and both protection checks permit reading it.
-    func pageAttributes() throws -> (role: String, frame: CGRect?)? {
+    func pageAttributes() throws -> (role: String, subrole: String?, frame: CGRect?)? {
         let keys = [kAXRoleAttribute, kAXSubroleAttribute, CaptureAccessibility.protectedContentAttribute,
                     kAXPositionAttribute, kAXSizeAttribute]
         var raw: CFArray?
         let status = AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &raw)
         if status == .notImplemented || status == .attributeUnsupported {
             guard try !isProtected, let role else { return nil }
-            return (role, frame)
+            return (role, value(kAXSubroleAttribute) as? String, frame)
         }
         guard status == .success, let values = raw as? [CFTypeRef], values.count == keys.count,
               let role = values[0] as? String else { return nil }
@@ -368,7 +368,7 @@ extension AXUIElement {
             if unpack(field, type: .axError, into: &error) { try CaptureAccessibility.check(error) }
         }
         guard values[1] as? String != kAXSecureTextFieldSubrole, values[2] as? Bool != true else { return nil }
-        return (role, Self.frame(position: values[3], size: values[4]))
+        return (role, values[1] as? String, Self.frame(position: values[3], size: values[4]))
     }
 
     func character(at point: CGPoint) -> Int? {

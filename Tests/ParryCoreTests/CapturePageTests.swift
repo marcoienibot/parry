@@ -446,11 +446,12 @@ import Testing
         view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
         parent?.addSubview(view)
     }
-    let group = kAXGroupRole, link = "AXLink"
+    let group = kAXGroupRole, link = "AXLink", bold = "AXStrongStyleGroup", code = "AXCodeStyleGroup", high = "AXSuperscriptStyleGroup"
     // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
     // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap,
-    // a tilde is the padding of a style, and a caret starts much further down.
+    // a tilde is the padding of a style, a caret starts much further down, and a hash is for large text.
     let blocks: [(runs: [(parents: [String], text: String)], text: String)] = [
+        ([([bold], "One "), ([group], "|marked"), ([], " word.")], "One marked word."),
         ([([], "One "), ([], "bold"), ([], " word.")], "One bold word."),
         ([([], "A sentence that wraps /before "), ([], "bold text"), ([], ". It ends.")],
          "A sentence that wraps before bold text. It ends."),
@@ -467,10 +468,20 @@ import Testing
         ([([group], "Options"), ([group], "|- first")], "Options\n\n- first"),
         ([([], "A parrot "), ([], "|- a green one"), ([], " - sings.")], "A parrot - a green one - sings."),
         ([([], "First "), ([], "^Second")], "First \n\nSecond"),
-        ([([group], "Name"), ([group], "_Size"), ([group], "~Kind")], "Name\n\nSize\n\nKind"),
+        ([([group], "Name"), ([group], "_Size"), ([group], "~Kind")], "Name\n\nSize Kind"),
         ([([], "Flex one"), ([], "_Flex two")], "Flex one\n\nFlex two"),
         ([([link], "Home"), ([link], "_Docs")], "Home Docs"),
+        ([([group, link], "Parrot"), ([group, link], "_Green")], "Parrot\n\nGreen"),
         ([([group, link], "First item"), ([group], "|Next item")], "First item\n\nNext item"),
+        ([([], "Proven."), ([high, link], "[1]"), ([high, link], "|[2]")], "Proven.[1] [2]"),
+        ([([], "Dear Ann"), ([], "|\u{A0}"), ([], "|Second")], "Dear Ann\u{A0}\n\nSecond"),
+        ([([], "A verse"), ([], "|\u{A0}\u{A0}goes on")], "A verse\n\n\u{A0}\u{A0}goes on"),
+        ([([], "第一段。"), ([], "|\u{3000}\u{3000}第二段")], "第一段。\n\n\u{3000}\u{3000}第二段"),
+        ([([], "Buy:"), ([], "|  - two eggs")], "Buy:\n\n  - two eggs"),
+        ([([link], "- eggs"), ([link], "|- milk")], "- eggs\n\n- milk"),
+        ([([], "Change"), ([], "_-10%")], "Change\n\n-10%"),
+        ([([], "Run ("), ([code], "_let"), ([], "_) now")], "Run ( let) now"),
+        ([([], "#Zoomed"), ([], "#_text")], "Zoomed text"),
         ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too")
     ]
     // Everything is visible, the edge is in the second row, or the first block is above it.
@@ -485,20 +496,26 @@ import Testing
             var x = 240
             var last: NSView?
             for (parents, text) in block.runs {
-                let run = Run(), characters = text.filter { !"|/_~^".contains($0) }
+                let run = Run(), characters = text.filter { !"|/_~^#".contains($0) }, height = text.hasPrefix("#") ? 40 : 18
                 for character in text {
                     if character == "|" || character == "/" { (x, y) = (240, y + 22); continue }
+                    if character == "#" { continue }
                     if character == "^" { (x, y) = (240, y + 85); continue }
                     if character == "_" || character == "~" { x += character == "_" ? 15 : 5; continue }
-                    run.glyphs.append(CGRect(x: x, y: Int(top) - y - 18, width: 10, height: 18))
+                    run.glyphs.append(CGRect(x: x, y: Int(top) - y - height, width: 10, height: height))
                     x += 10
                 }
                 run.edge = top - CGFloat(edge)
                 run.setAccessibilityValue(characters)
                 // The parts of a link share its group.
                 var parent = paragraph
-                if parents.count == 2, let last { parent = last } else {
-                    for role in parents { let view = NSView(); add(view, role, to: parent); parent = view }
+                if parents.count == 2, !"|_".contains(text.prefix(1)), let last { parent = last } else {
+                    for role in parents {
+                        let view = NSView(), style = role.hasSuffix("StyleGroup")
+                        add(view, style ? group : role, to: parent)
+                        if style { view.setAccessibilitySubrole(NSAccessibility.Subrole(rawValue: role)) }
+                        parent = view
+                    }
                     last = parents.count == 2 ? parent : nil
                 }
                 add(run, kAXStaticTextRole, to: parent)

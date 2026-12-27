@@ -30,28 +30,31 @@ enum CapturePage {
         }
 
         func separator(after previous: Flow, from old: CGRect?, to next: CGRect?,
-                       last: Character?, first: Character?, apart: Bool) -> String {
+                       last: Character?, run: String, apart: Bool) -> String {
             guard previous.block == block else { return "\n\n" }
+            let first = run.first, space = Flow.space(between: last, and: first)
+            // A hyphen that belongs to the word before doesn't start a row or follow a gap.
+            let dash = last?.isWhitespace != true && first.map("-‐‑".contains) == true
             if let old, let next, let gap = TextBox.gapOnSameLine(old, next) {
                 if gap == 0 { return "" }
                 // Tall paragraph frames in adjacent columns can overlap vertically.
                 if gap > 24 { return "\n\n" }
                 // Without a space, a clear gap parts cells or items. Inline styles can have some padding.
-                if !paragraph, apart || gap > 10 && !(linked && previous.linked),
-                   Flow.space(between: last, and: first) == " " { return "\n\n" }
+                if !paragraph, apart || !(linked && previous.linked), gap > max(10, min(old.height, next.height) * 0.6),
+                   dash || space == " ", last.map("([{“‘«‹„（［｛「『【《〈".contains) != true { return "\n\n" }
             } else if !paragraph {
-                // Next to a space, the text continues. Browsers drop the ones at the edges of a block.
-                // A hyphen that belongs to the word before doesn't start a row.
-                let item = last?.isWhitespace != true && first.map("-‐‑".contains) == true
-                let continues = !item && last?.isNewline != true && Flow.space(between: last, and: first) == ""
+                // Next to a space, the text continues. Browsers drop the ones at the edges of a block,
+                // unless they indent a row.
+                let indented = run.hasPrefix("  ") || [last, first].contains("\u{A0}") || [last, first].contains("\u{3000}")
+                let continues = last?.isNewline != true && space == ""
                 // In a group, list item or table cell, a link can also wrap onto
                 // the next row. A larger vertical gap starts a new paragraph.
-                guard !apart, continues || linked || previous.linked else { return "\n\n" }
+                guard !apart, !dash, !indented, continues || linked || previous.linked else { return "\n\n" }
                 if let old, let next {
                     if max(old.minY - next.maxY, next.minY - old.maxY) > (continues ? 24 : 8) { return "\n\n" }
                 } else if !continues { return "\n\n" }
             }
-            return Flow.space(between: last, and: first)
+            return space
         }
 
         static func space(between last: Character?, and first: Character?) -> String {
@@ -112,7 +115,7 @@ enum CapturePage {
                 cut = nil
             } else { cut = (element, run) }
             let separator = flow.separator(after: previous, from: lastFrame, to: place,
-                                           last: text.last, first: run.first, apart: apart)
+                                           last: text.last, run: run, apart: apart)
             text.append(separator)
             length += separator.utf16.count
             if detail.measureLines { fragments.append((element, run, length, frame)) }
@@ -129,11 +132,11 @@ enum CapturePage {
             if attributes.role == kAXStaticTextRole {
                 append(element, frame: attributes.frame, flow: flow)
             } else if containers.contains(attributes.role) {
-                let link = attributes.role == "AXLink"
-                if left, !link { apart = true }
+                let inline = inline(role: attributes.role, subrole: attributes.subrole)
+                if left, !inline { apart = true }
                 _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1,
                              flow: flow.inside(element, role: attributes.role))
-                if !link { left = true }
+                if !inline { left = true }
             }
         }
 
@@ -176,7 +179,7 @@ enum CapturePage {
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
             current = parent.element
-            if parent.role != "AXLink" { left = true }
+            if !inline(parent.element, role: parent.role) { left = true }
         }
 
         let page = root.element
@@ -226,10 +229,14 @@ enum CapturePage {
     /// Links and inline styles belong to the text around them. Any other group
     /// may be a paragraph, a column or a control.
     private static func inline(_ element: AXUIElement, role: String) -> Bool {
+        inline(role: role, subrole: role == kAXGroupRole ? element.value(kAXSubroleAttribute) as? String : nil)
+    }
+
+    private static func inline(role: String, subrole: String?) -> Bool {
         role == "AXLink" || role == kAXGroupRole && [
             "AXTimeGroup", "AXStrongStyleGroup", "AXEmphasisStyleGroup", "AXCodeStyleGroup", "AXInsertStyleGroup",
             "AXDeleteStyleGroup", "AXSubscriptStyleGroup", "AXSuperscriptStyleGroup"
-        ].contains(element.value(kAXSubroleAttribute) as? String)
+        ].contains(subrole)
     }
 
     /// A link or a style splits its line into several elements. Walk over the
