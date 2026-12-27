@@ -33,17 +33,28 @@ import Vision
     #expect(passage.lines.first?.rect.contains(point) == true)
 }
 
-@Test @MainActor func everyLetterFindsItsOwnLine() async throws {
+@MainActor private func show(_ view: NSView) async throws -> (window: NSWindow, element: AXUIElement) {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
-    let view = NSTextView(frame: CGRect(x: 0, y: 0, width: 130, height: 400))
-    view.font = .systemFont(ofSize: 15)
-    view.string = "The 🦜 flew over the quiet harbor before sunrise.\r\n\nNobody on the boats noticed it."
     let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.alphaValue = 0
     window.title = UUID().uuidString
     window.contentView = view
     window.orderFrontRegardless()
+    let title = window.title
+    let element = try await Task.detached {
+        let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        return try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first)
+    }.value
+    return (window, element)
+}
+
+@Test @MainActor func everyLetterFindsItsOwnLine() async throws {
+    let view = NSTextView(frame: CGRect(x: 0, y: 0, width: 130, height: 400))
+    view.font = .systemFont(ofSize: 15)
+    view.string = "The 🦜 flew over the quiet harbor before sunrise.\r\n\nNobody on the boats noticed it."
+    let (window, element) = try await show(view)
     defer { window.close() }
 
     // This also makes the view use TextKit 1, which has the wrong line for the first letter of each one.
@@ -53,12 +64,6 @@ import Vision
         layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: index), effectiveRange: &glyphs)
         return layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
     }
-    let title = window.title
-    let element = try await Task.detached {
-        let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
-        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
-        return try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first)
-    }.value
     #expect(await Task.detached { rows.indices.map(element.line) }.value == rows)
 
     let starts = Set(rows.map(\.location)).filter { NSMaxRange(rows[$0]) > $0 + 2 }.sorted()
@@ -76,6 +81,18 @@ import Vision
         #expect(passage.startingAtPointedWord().text == text.substring(from: start))
         #expect(passage.lines.allSatisfy { $0.rect.height < letter.height * 1.5 }, "Each line has its own marker")
     }
+}
+
+@Test @MainActor func aViewWithoutLinesHasNoNextLine() async throws {
+    final class View: NSView {
+        override func isAccessibilityElement() -> Bool { true }
+        override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
+        override func accessibilityLine(for index: Int) -> Int { NSNotFound }
+        override func accessibilityRange(forLine line: Int) -> NSRange { NSRange() }
+    }
+    let (window, element) = try await show(View(frame: CGRect(x: 0, y: 0, width: 130, height: 40)))
+    defer { window.close() }
+    #expect(await Task.detached { element.line(at: 0) }.value == NSRange())
 }
 
 @Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {

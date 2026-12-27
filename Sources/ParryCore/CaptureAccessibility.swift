@@ -381,7 +381,7 @@ extension AXUIElement {
         guard let number = value(kAXLineForIndexParameterizedAttribute, index as NSNumber) as? NSNumber,
               let line = axRange(value(kAXRangeForLineParameterizedAttribute, number)) else { return nil }
         // For the first letter of a line, a text view with TextKit 1 can answer with the line before it.
-        guard index == NSMaxRange(line),
+        guard index == NSMaxRange(line), number.intValue < .max,
               let next = axRange(value(kAXRangeForLineParameterizedAttribute, number.intValue + 1 as NSNumber)),
               NSLocationInRange(index, next) else { return line }
         return next
