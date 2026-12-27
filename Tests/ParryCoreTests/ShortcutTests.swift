@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
 import Testing
 @testable import parry
 
@@ -109,13 +110,26 @@ import Testing
 
     let reader = Reader(store: store)
     reader.preferences.shortcut = custom
+    var prompts = [String]()
+    let observer = reader.shortcutPrompts.sink { prompts.append($0) }
+    defer { observer.cancel() }
     reader.beginRecording()
+    #expect(prompts == [L("press")])
+    for (key, repeated) in [("s", false), ("s", true), ("b", false)] {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: key,
+            isARepeat: repeated, keyCode: UInt16(key == "s" ? kVK_ANSI_S : kVK_ANSI_B)))
+        NSApp.sendEvent(event)
+    }
+    #expect(prompts == [L("press"), L("invalid"), L("invalid")])
     reader.finishRecording()
+    #expect(prompts == [L("press"), L("invalid"), L("invalid"), L("taken")])
     #expect(reader.shortcutError == L("taken"))
     #expect(reader.registeredShortcut == nil)
     owner.unregister()
     reader.finishRecording(custom)
     #expect(reader.registeredShortcut == custom)
+    #expect(prompts.count == 4)
 }
 
 @Test @MainActor func refocusingSettingsRecoversAnUnavailableShortcut() throws {

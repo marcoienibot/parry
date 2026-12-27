@@ -192,6 +192,12 @@ struct Dwell {
         refreshAccessScope()
     }
 
+    var shortcutPrompts: some Publisher<String, Never> {
+        let starts = $recording.dropFirst().filter { $0 }.map { _ in L("press") }
+        let errors = $shortcutError.dropFirst().compactMap { $0 }
+        return starts.merge(with: errors)
+    }
+
     // A failed attempt can leave an error in Settings while the previous shortcut works.
     var registeredShortcut: Shortcut? { hotKey.isRegistered ? preferences.shortcut : nil }
 
