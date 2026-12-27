@@ -11,12 +11,14 @@ struct SpeechRanges {
     private(set) var isLost = false
     private let isAhead: Bool
     private let isPartial: Bool
+    private let hasPercent: Bool
     private var wordEnd = 0
 
     init(_ text: String = "", voice: String = "", language: String = "") {
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
         // Without spaces at the end, macOS would drop the last words.
         isAhead = voice.hasSuffix(".Satu")
+        hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
         self.text = text + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
         isPartial = ["ar", "he"].contains(language.prefix(2))
@@ -30,7 +32,7 @@ struct SpeechRanges {
     /// The words to highlight, or nil to keep the current one.
     mutating func words(at range: NSRange) -> NSRange? {
         guard range.length > 0, let span = Range(range, in: text) else { return nil }
-        isLost = range.length == text.utf16.count || isAhead && text.utf8.contains(UInt8(ascii: "%"))
+        isLost = range.length == text.utf16.count || hasPercent
         var (start, end) = (span.lowerBound, span.upperBound)
         if isAhead {
             func back(_ index: String.Index) -> String.Index {
