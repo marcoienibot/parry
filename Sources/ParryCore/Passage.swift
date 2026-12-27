@@ -30,6 +30,8 @@ public struct Passage: Equatable, Sendable {
     public let words: [TextBox]
     public let lines: [TextBox]
     public let isSelection: Bool
+    /// Recognizes a selection that was read before. The passage can have more line breaks than the app's own text.
+    package var selectionHash: Int?
 
     /// The elements to ask where the text is now. Empty if its boxes are all there is, as in an image.
     package var sources: [TextSource] = []
@@ -42,6 +44,7 @@ public struct Passage: Equatable, Sendable {
         self.words = words
         self.lines = lines
         self.isSelection = isSelection
+        selectionHash = isSelection ? text.hashValue : nil
     }
 
     /// Prefer an exact box to a caret at a word boundary. Overlapping boxes or

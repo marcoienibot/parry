@@ -20,12 +20,14 @@ enum CapturePage {
         var block: AXUIElement?
         var paragraph = false
         var linked = false
+        /// The nearest element that isn't a link or a style
+        var group: AXUIElement?
 
         func inside(_ element: AXUIElement, role: String) -> Flow {
             switch role {
-            case "AXHeading", "AXParagraph": Flow(block: element, paragraph: true)
-            case "AXListItem", kAXCellRole: Flow(block: element)
-            case "AXLink": Flow(block: block, paragraph: paragraph, linked: true)
+            case "AXHeading", "AXParagraph": Flow(block: element, paragraph: true, group: group)
+            case "AXListItem", kAXCellRole: Flow(block: element, group: group)
+            case "AXLink": Flow(block: block, paragraph: paragraph, linked: true, group: group)
             default: self
             }
         }
@@ -67,8 +69,81 @@ enum CapturePage {
         }
     }
 
-    static func read(path: [AXUIElement], at point: CGPoint, character: Int?, detail: CaptureDetail) -> Passage? {
-        guard let hit = path.first, hit.role == kAXStaticTextRole else { return nil }
+    /// Chrome shares the text of a selection, but not where it is, and it joins the paragraphs. Ask it what each element
+    /// shows. The rest of the text stays as it is once an answer is missing or doesn't match.
+    struct Selection {
+        typealias Part = (start: AXTextMarker, length: Int)
+        let page: AXUIElement
+        let text: NSString
+        /// The element that the selection starts in
+        let first: AXUIElement
+        /// The end of the text that was found
+        var marker: AXTextMarker
+        var found = 0, isDone = false
+        /// The text found last
+        var last: Part?
+
+        private func string(from start: AXTextMarker, to end: AXTextMarker) -> String? {
+            page.value("AXStringForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? String
+        }
+
+        private func length(from start: AXTextMarker, to end: AXTextMarker) -> Int? {
+            page.value("AXLengthForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? Int
+        }
+
+        /// The selected part of an element's text, where it starts in there, and what was selected before it.
+        mutating func next(_ value: String, in element: AXUIElement) -> (run: String, location: Int, skipped: String)? {
+            isDone = true
+            guard let own = page.markers("AXTextMarkerRangeForUIElement", element) else { return nil }
+            let start = element == first ? marker : AXTextMarkerRangeCopyStartMarker(own), end = AXTextMarkerRangeCopyEndMarker(own)
+            // What comes before can go past the end of the selection, so first ask how long it is.
+            guard let gap = element == first ? 0 : length(from: marker, to: start), gap < text.length - found,
+                  let skipped = gap == 0 ? "" : string(from: marker, to: start), let shown = string(from: start, to: end) else { return nil }
+            // Chrome leaves out hidden text, and the space at the start of a row.
+            let place = (value as NSString).range(of: shown, options: [.backwards, .literal])
+            let all = skipped + shown as NSString, before = skipped.utf16.count
+            let rest = NSRange(location: found, length: min(all.length, text.length - found))
+            guard place.length == 0 || rest.length > before && text.substring(with: rest) == all.substring(to: rest.length) else { return nil }
+            isDone = false
+            guard place.length > 0 else { return nil }
+            (found, marker, last) = (NSMaxRange(rest), end, (start, shown.utf16.count))
+            isDone = CapturePage.visible(NSRange(location: found, length: text.length - found), in: text).length == 0
+            return (all.substring(with: NSRange(location: before, length: rest.length - before)), place.location, skipped)
+        }
+
+        /// Puts a separator into what follows a text if a paragraph ends there. For Chrome, a line break inside the text and
+        /// an image in a sentence end one too.
+        func parting(_ skipped: String, after last: Part, with separator: String) -> String {
+            var end = last.start, rest = -1
+            while rest < 0, !skipped.contains("\u{FFFC}") {
+                guard let next = page.marker("AXNextParagraphEndTextMarkerForTextMarker", end),
+                      // The rest of a paragraph can be protected, so only ask for its length.
+                      let length = length(from: last.start, to: next) else { return skipped }
+                (end, rest) = (next, length - last.length)
+            }
+            guard (0...skipped.utf16.count).contains(rest) else { return skipped }
+            return (skipped as NSString).replacingCharacters(in: NSRange(location: rest, length: 0), with: separator)
+        }
+    }
+
+    static func read(selection text: String, in page: AXUIElement) throws -> Passage? {
+        guard let range = page.markers("AXSelectedTextMarkerRange"),
+              // Someone can select backwards.
+              let sorted = page.markers("AXTextMarkerRangeForUnorderedTextMarkers", [AXTextMarkerRangeCopyStartMarker(range),
+                                                                                     AXTextMarkerRangeCopyEndMarker(range)] as CFArray)
+        else { return nil }
+        let marker = AXTextMarkerRangeCopyStartMarker(sorted)
+        guard let first = page.value("AXUIElementForTextMarker", marker), CFGetTypeID(first) == AXUIElementGetTypeID(),
+              let path = try CaptureAccessibility.unprotectedPath(from: (first as! AXUIElement), upTo: [page]),
+              // Select All can start inside a button.
+              let outside = path.lastIndex(where: { !containers.contains($0.role ?? "") }) else { return nil }
+        return read(path: path[outside...] + [page],
+                    selection: Selection(page: page, text: text as NSString, first: path[0], marker: marker))
+    }
+
+    static func read(path: [AXUIElement], at point: CGPoint = .zero, character: Int? = nil, detail: CaptureDetail = .lines,
+                     selection: Selection? = nil) -> Passage? {
+        guard let hit = path.first, selection != nil || hit.role == kAXStaticTextRole else { return nil }
         var ancestors = [(element: AXUIElement, role: String)]()
         for ancestor in path.dropFirst() {
             guard let role = ancestor.role, !Task.isCancelled else { return nil }
@@ -77,24 +152,28 @@ enum CapturePage {
             guard containers.contains(role) else { return nil }
         }
         guard let root = ancestors.last, documents.contains(root.role) else { return nil }
-        guard var first = CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
+        guard var first = selection.map({ _ in Passage(text: "", isSelection: true) })
+                ?? CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
                 ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
                 ?? staticText(in: hit, at: point, character: character, detail: detail) else { return nil }
 
         var text = first.text
         var length = text.utf16.count
         var sources = first.sources
-        let deadline = ContinuousClock.now + .milliseconds(750)
-        var seen = Set(path)
-        var canContinue: Bool { !Task.isCancelled && .now < deadline && seen.count < nodeLimit }
+        var selection = selection
+        let deadline = CaptureAccessibility.deadline ?? .now + .milliseconds(750)
+        var seen = Set(selection == nil ? path : Array(path.dropFirst()))
+        var canContinue: Bool { !Task.isCancelled && .now < deadline && seen.count < nodeLimit && selection?.isDone != true }
         var previous = Flow()
         let flows = ancestors.reversed().map { parent in
             previous = previous.inside(parent.element, role: parent.role)
+            if selection != nil, !inline(parent.element, role: parent.role) { previous.group = parent.element }
             return previous
         }
-        var lastFrame = hit.frame
+        var lastFrame = selection == nil ? hit.frame : nil
         // Chrome cuts frames off at the edge of the visible part, but not the bounds of text.
-        var cut: (element: AXUIElement, run: String)? = (hit.value(kAXValueAttribute) as? String).map { (hit, $0) }
+        var cut: (element: AXUIElement, run: String)? = selection != nil ? nil
+            : (hit.value(kAXValueAttribute) as? String).map { (hit, $0) }
         func bounds(of run: String, in element: AXUIElement) -> CGRect? {
             element.bounds(for: visible(NSRange(location: 0, length: run.utf16.count), in: run as NSString))
         }
@@ -102,27 +181,44 @@ enum CapturePage {
         var last = text.last // Of what the page shows, also after a reference mark
         var levels = [Level](), inMark = 0
 
+        func add(_ part: String) {
+            text.append(part)
+            length += part.utf16.count
+        }
+
         func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
-            guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
+            guard let value = element.value(kAXValueAttribute) as? String, !value.isEmpty else { return }
+            let isSpace = value.allSatisfy(\.isWhitespace), part = selection?.last
+            var run = value, location = 0, skipped = ""
+            if selection != nil {
+                guard !isSpace, let next = selection?.next(value, in: element) else { return }
+                (run, location, skipped) = next
+            }
             defer { (left, apart, last) = (false, false, run.last) }
-            if run.allSatisfy(\.isWhitespace) {
-                text.append(run)
-                length += run.utf16.count
+            if isSpace {
+                add(value)
                 return
             }
             var place = frame
-            if frame?.isEmpty == true {
-                place = bounds(of: run, in: element)
+            if selection == nil ? frame?.isEmpty == true : flow.group != previous.group {
+                place = bounds(of: value, in: element)
                 if let cut { lastFrame = bounds(of: cut.run, in: cut.element) ?? lastFrame }
                 cut = nil
-            } else { cut = (element, run) }
-            let separator = flow.separator(after: previous, from: lastFrame, to: place,
+            } else { cut = (element, value) }
+            var separator = flow.separator(after: previous, from: lastFrame, to: place,
                                            last: last, run: run, apart: apart)
-            text.append(separator)
-            length += separator.utf16.count
-            sources.append(TextSource(element: element, text: run, location: 0, start: length))
-            text.append(run)
-            length += run.utf16.count
+            if let selection {
+                // Only a new block adds something to Chrome's text.
+                if let part, !separator.isEmpty, flow.group != previous.group {
+                    separator = selection.parting(skipped, after: part, with: separator)
+                } else { separator = skipped }
+                // Chrome leaves out the space that a wrap after a link hides, but the element still has it.
+                if separator.isEmpty, last?.isWhitespace == false, run.first?.isWhitespace == false,
+                   value.first?.isWhitespace == true { separator = " " }
+            }
+            add(separator)
+            sources.append(TextSource(element: element, text: run, location: location, start: length))
+            add(run)
             previous = flow
             lastFrame = place
         }
@@ -140,15 +236,16 @@ enum CapturePage {
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
             // Descending uses the worker's stack, so keep this small. The iterative ancestry walk can go deeper.
             guard depth < 96, canContinue, seen.insert(element).inserted,
-                  let attributes = try? element.pageAttributes() else { return }
+                  let attributes = try? element.pageAttributes() else { selection?.isDone = true; return }
             if attributes.role == kAXStaticTextRole {
                 append(element, frame: attributes.frame, flow: flow)
             } else if containers.contains(attributes.role) {
                 let inline = inline(role: attributes.role, subrole: attributes.subrole)
-                let start = attributes.subrole == superscript ? text.utf8.count : nil
+                let start = selection == nil && attributes.subrole == superscript ? text.utf8.count : nil
                 if left, !inline { apart = true }
-                _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1,
-                             flow: flow.inside(element, role: attributes.role))
+                var inner = flow.inside(element, role: attributes.role)
+                if !inline { inner.group = element }
+                _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1, flow: inner)
                 if !inline { left = true }
                 if let start { blankMark(element, from: start) }
             }
@@ -189,19 +286,25 @@ enum CapturePage {
             return found
         }
 
+        if selection != nil { visit(hit, depth: 0, flow: previous) }
         var current = hit
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
             current = parent.element
             let subrole = parent.role == kAXGroupRole ? parent.element.value(kAXSubroleAttribute) as? String : nil
             if !inline(role: parent.role, subrole: subrole) { left = true }
-            if isMark(parent.element, subrole: subrole, on: root.element, while: canContinue) {
+            if selection == nil, isMark(parent.element, subrole: subrole, on: root.element, while: canContinue) {
                 (text, inMark, first.pointedCharacter) = (blank(text), levels.count, 0)
             }
         }
 
-        var passage = Passage(text: text, lines: first.lines)
+        if let selection {
+            guard !sources.isEmpty else { return nil }
+            add(selection.text.substring(from: selection.found))
+        }
+        var passage = Passage(text: text, lines: first.lines, isSelection: first.isSelection)
         passage.sources = sources
+        guard selection == nil else { return passage }
         // Joining runs changes the line's frame. Never retry a missed hit against it.
         passage.pointedCharacter = first.pointedCharacter
         return wholeLine(of: passage, first: first, hit: hit, levels: levels, inMark: inMark, page: root.element)

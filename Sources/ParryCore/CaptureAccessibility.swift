@@ -183,6 +183,13 @@ enum CaptureAccessibility {
         if let range, range.length == text.utf16.count {
             passage.sources = [TextSource(element: element, text: text, location: range.location, start: 0,
                                           attribute: kAXSelectedTextAttribute)]
+            // Without any places, the text is enough.
+            if element.role == "AXWebArea",
+               var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, in: element) }) {
+                page.selectionHash = passage.selectionHash
+                passage = page
+            }
+            try Task.checkCancellation()
         }
         return .found(passage)
     }
@@ -316,6 +323,16 @@ extension AXUIElement {
         }
         try CaptureAccessibility.check(status)
         return result
+    }
+
+    func markers(_ key: String, _ parameter: CFTypeRef? = nil) -> AXTextMarkerRange? {
+        guard let raw = value(key, parameter), CFGetTypeID(raw) == AXTextMarkerRangeGetTypeID() else { return nil }
+        return (raw as! AXTextMarkerRange)
+    }
+
+    func marker(_ key: String, _ parameter: CFTypeRef) -> AXTextMarker? {
+        guard let raw = value(key, parameter), CFGetTypeID(raw) == AXTextMarkerGetTypeID() else { return nil }
+        return (raw as! AXTextMarker)
     }
 
     func element(_ key: String) throws -> AXUIElement? {

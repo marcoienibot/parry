@@ -141,8 +141,18 @@ package actor PositionFinder {
     /// the place of the next one, and the last one has none.
     private func isLate(_ source: TextSource) throws -> Bool {
         if let known = late[source.start] { return known }
-        late[source.start] = false
         let element = source.element, text = source.text as NSString
+        // A selection can stop before the letters that would tell, but Chrome says what the element shows.
+        if passage.isSelection, source.attribute == kAXValueAttribute, source.location > 0 || source.text.first?.isWhitespace == true,
+           try (value(of: element) as String?)?.first?.isWhitespace == true {
+            // Without an answer, the marker could be one letter off.
+            guard let own = element.markers("AXTextMarkerRangeForUIElement", element),
+                  let shown = element.value("AXStringForTextMarkerRange", own) as? String else { throw CaptureAccessibility.UnavailableElement() }
+            let isHidden = shown.first?.isWhitespace != true
+            late[source.start] = isHidden
+            return isHidden
+        }
+        late[source.start] = false
         // Control characters such as a soft hyphen have no width.
         func last(without hidden: CharacterSet) -> NSRange {
             let letter = text.rangeOfCharacter(from: hidden.inverted, options: .backwards)
