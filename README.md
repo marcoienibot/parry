@@ -2,7 +2,7 @@
 
 <img src="Resources/Parrot.svg" alt="parry" width="160" align="right">
 
-Select text or point to a line, then press **⌥⌘R**. parry reads the selection aloud or starts at the beginning of that line and continues to the end of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop. If there's nothing to read, a short message appears beside the pointer.
+Select text or point to a word, then press **⌥⌘R**. parry reads the selection aloud or starts at that word and continues to the end of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop. If there's nothing to read, a short message appears beside the pointer.
 
 parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It includes the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, so you can read offline from the first launch. There's no account, API key or separate model installation.
 
@@ -89,7 +89,8 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 
 ### Try it
 
-- In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a line to read from there through wrapped lines, line breaks and blank lines.
+- In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines.
+- **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. This affects the shortcut and **Read now**. If parry can only locate the line, it starts there.
 - To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Pause on a different line to restart there. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Press Escape to cancel.
 
@@ -133,8 +134,8 @@ macOS can also read text aloud. Try both and keep the one that suits you.
 
 | | parry | macOS Read & Speak |
 | --- | --- | --- |
-| **Start** | Point to a line or select text, then press **⌥⌘R**. | Select text, then press **⌥Esc**. |
-| **Without a selection** | Starts at the line you point to and continues from there. | [Reads the text items in the current window](https://support.apple.com/guide/mac-help/mh27448/mac). |
+| **Start** | Point to a word or select text, then press **⌥⌘R**. | Select text, then press **⌥Esc**. |
+| **Without a selection** | Starts at the word or line you point to and continues from there. | [Reads the text items in the current window](https://support.apple.com/guide/mac-help/mh27448/mac). |
 | **Without a shortcut** | **Read on hover** starts at the line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
 | **Highlight** | Current word or line, as a fill, outline or underline. | Words, sentences or both, each in its own color. Sentences can be underlined. Chrome didn't show it when we tried. |
 | **Controls** | Stop with the shortcut. Set the speed in Settings. You can't pause or skip. | Pause, change speed or move by sentence with the on-screen controller. |
@@ -152,7 +153,7 @@ To set up Read & Speak:
 - Text, image regions and synthesized speech stay on this Mac. parry doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
 - A reading stays within the text field or document the app shares. On accessible pages, parry continues into later paragraphs, skipping controls, protected content and embedded documents. If an image, a control or highlighted text interrupts a line, reading can start after it. Very large, slow or partially loaded pages may stop early.
 - The first time you point at web text in Chrome, allow about two seconds for Chrome to share line positions. If those positions are missing, parry requests more detailed accessibility data for the browser. Chrome may keep this mode active until you quit it, which can increase memory and CPU use. Selecting text usually avoids the wait.
-- If the app only shares a single line, or parry uses OCR, it reads just that line. OCR can't reliably identify selections. Keep hover off when working with private material.
+- If the app only shares a single line, or parry uses OCR, reading stops at the end of that line. OCR can't reliably identify selections. Keep hover off when working with private material.
 - Kokoro's word timing is estimated within each phrase. Mac voices provide speech ranges directly. Highlighting needs visible text positions. When only a line's bounds are available, parry marks that line. Scrolling stops hover playback. If you started with the shortcut, scrolling hides the highlight while speech continues.
 - Allow time for the voice to warm up on its first reading. The first use of image recognition can also take longer while macOS prepares Vision. parry loads the local model on demand and releases it after 20 seconds without a shortcut or a synthesis request.
 

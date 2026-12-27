@@ -19,6 +19,7 @@
 "loginInstall" = "Afritaðu parry í möppuna Forrit og opnaðu það þaðan.";
 "shortcut" = "Flýtilykill";
 "shortcutHelp" = "Ýttu einu sinni til að lesa og aftur til að stöðva. Valinn texti hefur forgang.";
+"startReadingFrom" = "Hefja lestur frá";
 "record" = "Skrá flýtilykil";
 "press" = "Ýttu á flýtilykil…";
 "invalid" = "Notaðu bókstaf eða tölustaf með ⌘, ⌥ eða ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Litur";
 "opacity" = "Ógagnsæi";
 "access" = "Aðgengi";
-"accessHelp" = "Leyfðu parry að lesa valinn texta eða lesa frá línunni undir bendlinum til loka textans.";
+"accessHelp" = "Leyfðu parry að lesa valinn texta eða lesa frá staðsetningu bendilsins til loka textans.";
 "screen" = "Skjáupptaka";
 "screenHelp" = "Valfrjálst. Greinir texta í myndum og forritum sem deila ekki texta. Myndir fara ekki af þessari Mac-tölvu.";
 "accessSteps" = "Smelltu á +, veldu parry og veldu síðan úr hvaða forritum það má lesa.";
@@ -72,7 +73,7 @@
 "failed" = "Ekki tókst að lesa þennan texta. Prófaðu aðra rödd.";
 "reading" = "Les…";
 "ready" = "Tilbúið";
-"guide" = "Veldu texta eða bentu á línu og ýttu svo á flýtilykilinn.";
+"guide" = "Veldu texta eða bentu á hvar lesturinn á að hefjast og ýttu svo á flýtilykilinn.";
 "version" = "Útgáfa";
 "sourceCode" = "Frumkóði";
 "checkUpdates" = "Leita að uppfærslum…";

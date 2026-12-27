@@ -19,6 +19,7 @@
 "loginInstall" = "Iekopējiet parry mapē Programmas un atveriet to no šīs mapes.";
 "shortcut" = "Tastatūras saīsne";
 "shortcutHelp" = "Nospiediet vienreiz, lai sāktu lasīt, un vēlreiz, lai pārtrauktu. Priekšroka ir atlasītajam tekstam.";
+"startReadingFrom" = "Lasīšanas sākums";
 "record" = "Ierakstīt saīsni";
 "press" = "Nospiediet saīsni…";
 "invalid" = "Izmantojiet burtu vai ciparu kopā ar ⌘, ⌥ vai ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Krāsa";
 "opacity" = "Necaurspīdīgums";
 "access" = "Pieejamība";
-"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai lasīt no rindas zem rādītāja līdz teksta beigām.";
+"accessHelp" = "Ļaujiet lietotnei parry lasīt atlasīto tekstu vai lasīt no rādītāja atrašanās vietas līdz teksta beigām.";
 "screen" = "Ekrāna ierakstīšana";
 "screenHelp" = "Nav obligāta. Atpazīst tekstu attēlos un lietotnēs, kas nedod piekļuvi tekstam. Attēli paliek šajā Mac datorā.";
 "accessSteps" = "Noklikšķiniet uz +, atlasiet parry un izvēlieties, no kurām lietotnēm tas drīkst lasīt.";
@@ -72,7 +73,7 @@
 "failed" = "Šo tekstu neizdevās nolasīt. Izmēģiniet citu balsi.";
 "reading" = "Notiek lasīšana…";
 "ready" = "Gatavs";
-"guide" = "Atlasiet tekstu vai novietojiet rādītāju virs rindas un nospiediet saīsni.";
+"guide" = "Atlasiet tekstu vai novietojiet rādītāju vietā, no kuras sākt lasīt, un nospiediet saīsni.";
 "version" = "Versija";
 "sourceCode" = "Pirmkods";
 "checkUpdates" = "Meklēt atjauninājumus…";

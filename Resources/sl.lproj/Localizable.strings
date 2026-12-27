@@ -19,6 +19,7 @@
 "loginInstall" = "Kopirajte parry v mapo Aplikacije in ga odprite iz te mape.";
 "shortcut" = "Bližnjica na tipkovnici";
 "shortcutHelp" = "Pritisnite enkrat za začetek branja in še enkrat za ustavitev. Izbrano besedilo ima prednost.";
+"startReadingFrom" = "Začetek branja";
 "record" = "Posnemi bližnjico";
 "press" = "Pritisnite bližnjico…";
 "invalid" = "Uporabite črko ali številko skupaj s tipko ⌘, ⌥ ali ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Barva";
 "opacity" = "Neprosojnost";
 "access" = "Dostopnost";
-"accessHelp" = "Dovolite aplikaciji parry, da prebere izbrano besedilo ali bere od vrstice pod kazalcem do konca besedila.";
+"accessHelp" = "Dovolite aplikaciji parry, da prebere izbrano besedilo ali bere od položaja kazalca do konca besedila.";
 "screen" = "Snemanje zaslona";
 "screenHelp" = "Izbirno. Prepozna besedilo na slikah in v aplikacijah, ki ne omogočajo dostopa do besedila. Slike ostanejo v tem Macu.";
 "accessSteps" = "Kliknite +, izberite parry in določite, iz katerih aplikacij sme brati.";
@@ -72,7 +73,7 @@
 "failed" = "Besedila ni bilo mogoče prebrati. Poskusite drug glas.";
 "reading" = "Branje…";
 "ready" = "Pripravljeno";
-"guide" = "Izberite besedilo ali pokažite na vrstico in pritisnite bližnjico na tipkovnici.";
+"guide" = "Izberite besedilo ali pokažite, kje želite začeti branje, in pritisnite bližnjico na tipkovnici.";
 "version" = "Različica";
 "sourceCode" = "Izvorna koda";
 "checkUpdates" = "Preveri posodobitve …";

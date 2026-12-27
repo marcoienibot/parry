@@ -19,6 +19,7 @@
 "loginInstall" = "Kopeeri parry kausta Rakendused ja ava see sealt.";
 "shortcut" = "Kiirklahv";
 "shortcutHelp" = "Vajuta üks kord ettelugemiseks ja uuesti peatamiseks. Valitud tekst on eelisjärjekorras.";
+"startReadingFrom" = "Lugemise algus";
 "record" = "Salvesta kiirklahv";
 "press" = "Vajuta kiirklahvi…";
 "invalid" = "Kasuta tähte või numbrit koos klahviga ⌘, ⌥ või ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Värv";
 "opacity" = "Läbipaistmatus";
 "access" = "Ligipääsetavus";
-"accessHelp" = "Luba rakendusel parry lugeda ette valitud teksti või lugeda kursori all olevast reast teksti lõpuni.";
+"accessHelp" = "Luba rakendusel parry lugeda ette valitud teksti või lugeda kursori asukohast teksti lõpuni.";
 "screen" = "Ekraani salvestamine";
 "screenHelp" = "Valikuline. Tuvastab teksti piltidelt ja rakendustest, mis ei anna tekstile juurdepääsu. Pildid jäävad sellesse Maci.";
 "accessSteps" = "Klõpsa +, vali parry ja määra, millistest rakendustest see lugeda tohib.";
@@ -72,7 +73,7 @@
 "failed" = "Teksti ei saanud ette lugeda. Proovi teist häält.";
 "reading" = "Loen ette…";
 "ready" = "Valmis";
-"guide" = "Vali tekst või osuta reale ja vajuta siis kiirklahvi.";
+"guide" = "Vali tekst või osuta kohale, kust lugemist alustada, ja vajuta siis kiirklahvi.";
 "version" = "Versioon";
 "sourceCode" = "Lähtekood";
 "checkUpdates" = "Otsi värskendusi…";

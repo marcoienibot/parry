@@ -56,6 +56,81 @@ import Vision
     }
 }
 
+@Test func startingAtAWordRebasesUTF16OffsetsAndRetainsLaterLines() throws {
+    let document = "Before\n   🦜 green café bird\r\n\nnext line" as NSString
+    let row = document.range(of: "   🦜 green café bird\r\n")
+    let point = CGPoint(x: document.range(of: "café").location + 2, y: 1)
+    var detail = CaptureDetail.words
+    detail.startAtWord = true
+    let captured = try #require(CaptureLayout.pointed(
+        at: point, line: row, raw: document.substring(with: row), detail: detail,
+        textFrom: document.substring(from:), visible: nil, lineAt: { _ in nil }
+    ) { range in
+        CGRect(x: range.location, y: NSLocationInRange(range.location, row) ? 0 : 20, width: range.length, height: 15)
+    })
+    let passage = captured.startingAtWord(under: point)
+    #expect(passage.text == "café bird\r\n\nnext line")
+    let text = passage.text as NSString
+    #expect(passage.lines.map { text.substring(with: $0.range) } == ["café bird", "next line"])
+    #expect(passage.words.map { text.substring(with: $0.range) } == ["café", "bird", "next", "line"])
+    #expect(passage.words.first?.rect.contains(point) == true)
+    #expect(passage.lines.map(\.rect) == captured.lines.map(\.rect))
+    #expect(captured.startingAtWord(under: CGPoint(x: point.x - 3, y: 1)) == captured)
+    #expect(Passage(text: captured.text, lines: captured.lines).startingAtWord(under: point).text == captured.text)
+}
+
+@Test func wordStartUsesTheNativeHitWhenTheHostOnlyReturnsLineBounds() throws {
+    let text = "one bird"
+    let point = CGPoint(x: 55, y: 10)
+    var detail = CaptureDetail.none
+    detail.startAtWord = true
+    let frame = CGRect(x: 0, y: 0, width: 80, height: 20)
+    func read(character: Int, first: CGRect?, second: CGRect?) throws -> String {
+        let captured = try #require(CaptureLayout.pointed(
+            at: point, line: NSRange(location: 12, length: 8), raw: text, detail: detail, character: character,
+            textFrom: { _ in nil }, visible: nil, lineAt: { _ in nil }
+        ) { range in
+            if range.length == 8 { return frame }
+            return range.location == 12 ? first : second
+        })
+        return captured.startingAtWord(under: point).text
+    }
+    #expect(try read(character: 17, first: nil, second: nil) == "bird")
+    #expect(try read(character: 17, first: frame, second: frame) == "bird")
+    #expect(try read(character: 17, first: frame, second: nil) == "bird")
+    // At the edge of a word the insertion point can be in the adjacent space.
+    let bird = CGRect(x: 55, y: 0, width: 25, height: 20)
+    #expect(try read(character: 15, first: nil, second: bird) == "bird")
+}
+
+@Test func wordStartToleratesVerticalRoundingAndIgnoresMultirowBounds() {
+    let row = TextBox(range: NSRange(location: 0, length: 10), rect: CGRect(x: 0, y: 20, width: 100, height: 18))
+    let wrap = TextBox(range: NSRange(location: 0, length: 1), rect: CGRect(x: 0, y: 0, width: 85, height: 38))
+    let bird = TextBox(range: NSRange(location: 6, length: 4), rect: CGRect(x: 60, y: 20, width: 40, height: 18))
+    let passage = Passage(text: "A red bird", words: [wrap, bird], lines: [row])
+    for y in [18, 30, 40] {
+        #expect(passage.startingAtWord(under: CGPoint(x: 70, y: y)).text == "bird")
+    }
+    #expect(passage.startingAtWord(under: CGPoint(x: 59, y: 30)) == passage)
+}
+
+@Test func wordStartKeepsAttachedSignsAtTokenBoundaries() {
+    for (text, word, expected) in [
+        ("🦜 costs $100 today", "100", "$100 today"), ("Low of -5 degrees", "5", "-5 degrees"),
+        ("Temp −5°C", "5", "−5°C"), ("Lost -€42", "42", "-€42"), ("$12 each", "12", "$12 each"),
+        ("A well-known fact", "known", "known fact"), ("Find x-5", "5", "5"), ("早安，朋友", "朋友", "朋友")
+    ] {
+        let frame = CGRect(x: 0, y: 0, width: text.utf16.count, height: 20)
+        let passage = CaptureLayout.singleLine(text: text, start: 0, frame: frame) { range in
+            CGRect(x: range.location, y: 0, width: range.length, height: 20)
+        }
+        let point = CGPoint(x: (text as NSString).range(of: word).location, y: 10)
+        let result = passage.startingAtWord(under: point)
+        #expect(result.text == expected)
+        #expect(result.words.first?.range.location == (expected as NSString).range(of: word).location)
+    }
+}
+
 @Test func pointedWordsShareOneBudgetWithLaterLinesEvenWhenBoundsAreMissing() throws {
     let first = "bird bird\n"
     let text = first + String(repeating: "bird ", count: 600)
@@ -242,6 +317,10 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) } == ["Green", "parrot"])
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.words.last?.rect.contains(point) == false)
+    let last = try #require(passage.words.last).rect
+    let word = passage.startingAtWord(under: CGPoint(x: last.midX, y: last.midY))
+    #expect(word.text == "parrot")
+    #expect(word.words.first?.range == NSRange(location: 0, length: 6))
     let dwell = try #require(CaptureOCR.read(image: image, in: crop, at: point, detail: .none))
     #expect(dwell.words.isEmpty)
     #expect(dwell.lines.first?.rect.contains(point) == true)

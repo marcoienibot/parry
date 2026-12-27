@@ -27,7 +27,7 @@ enum Page: String, CaseIterable {
         switch self {
         case .general:
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
-             "shortcut", "shortcutHelp", "record", "press", "guide",
+             "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
              "reset", "resetAll", "version", "checkUpdates", "sourceCode", "GitHub"]
         case .voice:
             ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri",
@@ -178,6 +178,9 @@ struct Settings: View {
                 }
             }
             if let error = reader.shortcutError { Text(error).foregroundStyle(.red) }
+            Picker(L("startReadingFrom"), selection: $reader.preferences.startReadingFrom) {
+                ForEach(ReadingStart.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+            }.pickerStyle(.segmented)
         }
         Section {
             Toggle(isOn: $reader.preferences.hover) { Explanation("hover", "hoverHelp") }

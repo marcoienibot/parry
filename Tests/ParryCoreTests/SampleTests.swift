@@ -37,6 +37,23 @@ import Testing
     #expect(hovered.text == text)
     #expect(hovered.lines.count == 2)
     #expect(hovered.words[1].rect.contains(point))
+    for scope in Scope.allCases {
+        var preferences = Preferences()
+        preferences.scope = scope
+        let shortcut = preferences.captureDetail(for: .shortcut)
+        let word = try #require(sample.passage(at: point, detail: shortcut))
+        #expect(word.text == "bird flies past the window.\nA second line with café and a 🦜.")
+        #expect(word.lines.first?.rect == hovered.lines.first?.rect)
+        if scope != .off {
+            #expect(word.lines.last?.range == (word.text as NSString).range(of: "A second line with café and a 🦜."))
+        }
+        #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .hover))?.text == text)
+        sample.setSelectedRange(selection)
+        #expect(sample.passage(at: point, detail: shortcut)?.text == "café and a 🦜")
+        sample.setSelectedRange(NSRange(location: 0, length: 0))
+        preferences.startReadingFrom = .line
+        #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .shortcut))?.text == text)
+    }
     let secondLine = try #require(hovered.lines.last)
     let secondPoint = CGPoint(x: secondLine.rect.midX, y: secondLine.rect.midY)
     let suffix = try #require(sample.passage(at: secondPoint, detail: .none))

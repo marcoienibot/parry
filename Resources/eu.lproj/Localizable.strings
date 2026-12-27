@@ -19,6 +19,7 @@
 "loginInstall" = "Kopiatu parry Aplikazioak karpetara eta ireki handik.";
 "shortcut" = "Laster-tekla";
 "shortcutHelp" = "Sakatu behin irakurtzeko eta berriro gelditzeko. Hautatutako testuak du lehentasuna.";
+"startReadingFrom" = "Irakurketaren hasiera";
 "record" = "Grabatu laster-tekla";
 "press" = "Sakatu laster-tekla bat…";
 "invalid" = "Erabili letra edo zenbaki bat ⌘, ⌥ edo ⌃ teklarekin.";
@@ -57,7 +58,7 @@
 "color" = "Kolorea";
 "opacity" = "Opakutasuna";
 "access" = "Irisgarritasuna";
-"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen azpiko lerrotik testuaren amaieraraino irakurtzeko.";
+"accessHelp" = "Eman baimena parry aplikazioari hautatutako testua irakurtzeko edo erakuslearen kokapenetik testuaren amaieraraino irakurtzeko.";
 "screen" = "Pantaila-grabazioa";
 "screenHelp" = "Aukerakoa. Irudietako eta testua partekatzen ez duten aplikazioetako testua ezagutzen du. Irudiak Mac honetan geratzen dira.";
 "accessSteps" = "Egin klik + ikurrean, hautatu parry eta aukeratu zer aplikaziotatik irakur dezakeen.";
@@ -72,7 +73,7 @@
 "failed" = "Ezin izan da testu hau irakurri. Probatu beste ahots bat.";
 "reading" = "Irakurtzen…";
 "ready" = "Prest";
-"guide" = "Hautatu testua edo jarri erakuslea lerro baten gainean. Ondoren, sakatu laster-tekla.";
+"guide" = "Hautatu testua edo jarri erakuslea irakurtzen hasi nahi duzun tokian. Ondoren, sakatu laster-tekla.";
 "version" = "Bertsioa";
 "sourceCode" = "Iturburu-kodea";
 "checkUpdates" = "Bilatu eguneratzeak…";

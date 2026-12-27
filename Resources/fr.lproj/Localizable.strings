@@ -19,6 +19,7 @@
 "loginInstall" = "Copiez parry dans le dossier Applications et ouvrez-le depuis ce dossier.";
 "shortcut" = "Raccourci clavier";
 "shortcutHelp" = "Appuyez une fois pour lire et une autre fois pour arrêter. Le texte sélectionné est prioritaire.";
+"startReadingFrom" = "Début de la lecture";
 "record" = "Enregistrer un raccourci";
 "press" = "Tapez le raccourci…";
 "invalid" = "Utilisez une lettre ou un chiffre avec ⌘, ⌥ ou ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Couleur";
 "opacity" = "Opacité";
 "access" = "Accessibilité";
-"accessHelp" = "Autorisez parry à lire la sélection ou à lire le texte de la ligne sous le pointeur jusqu’à la fin.";
+"accessHelp" = "Autorisez parry à lire la sélection ou à lire le texte depuis la position du pointeur jusqu’à la fin.";
 "screen" = "Enregistrement de l’écran";
 "screenHelp" = "Facultatif. Reconnaît le texte des images et des apps qui ne donnent pas accès au texte. Les images restent sur ce Mac.";
 "accessSteps" = "Cliquez sur +, sélectionnez parry, puis choisissez les apps dont il peut lire le texte.";
@@ -72,7 +73,7 @@
 "failed" = "Impossible de lire ce texte. Essayez une autre voix.";
 "reading" = "Lecture en cours…";
 "ready" = "Prêt";
-"guide" = "Sélectionnez du texte ou pointez sur une ligne, puis utilisez le raccourci.";
+"guide" = "Sélectionnez du texte ou pointez à l’endroit où commencer la lecture, puis utilisez le raccourci.";
 "version" = "Version";
 "sourceCode" = "Code source";
 "checkUpdates" = "Rechercher des mises à jour…";

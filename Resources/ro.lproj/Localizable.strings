@@ -19,6 +19,7 @@
 "loginInstall" = "Copiați parry în dosarul Aplicații și deschideți-l de acolo.";
 "shortcut" = "Scurtătură din tastatură";
 "shortcutHelp" = "Apăsați o dată pentru citire și încă o dată pentru oprire. Textul selectat are prioritate.";
+"startReadingFrom" = "Începe citirea de la";
 "record" = "Înregistrează scurtătura";
 "press" = "Apăsați o combinație de taste…";
 "invalid" = "Utilizați o literă sau o cifră împreună cu ⌘, ⌥ sau ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Culoare";
 "opacity" = "Opacitate";
 "access" = "Accesibilitate";
-"accessHelp" = "Permiteți aplicației parry să citească selecția sau să citească de la rândul de sub cursor până la sfârșitul textului.";
+"accessHelp" = "Permiteți aplicației parry să citească selecția sau să citească de la poziția cursorului până la sfârșitul textului.";
 "screen" = "Înregistrarea ecranului";
 "screenHelp" = "Opțional. Recunoaște textul din imagini și din aplicațiile care nu oferă acces la text. Imaginile rămân pe acest Mac.";
 "accessSteps" = "Faceți clic pe +, selectați parry, apoi alegeți aplicațiile din care poate citi.";
@@ -72,7 +73,7 @@
 "failed" = "Textul nu a putut fi citit. Încercați altă voce.";
 "reading" = "Se citește…";
 "ready" = "Gata";
-"guide" = "Selectați textul sau indicați un rând, apoi apăsați combinația de taste.";
+"guide" = "Selectați textul sau indicați de unde doriți să înceapă citirea, apoi apăsați combinația de taste.";
 "version" = "Versiune";
 "sourceCode" = "Cod sursă";
 "checkUpdates" = "Caută actualizări…";

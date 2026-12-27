@@ -240,8 +240,13 @@ import Testing
 @Test @MainActor func captureReadsThePointedRowOfWebText() async throws {
     final class Text: NSView {
         var glyphs = [CGRect]()
+        var character: Int?
         var requests = 0
         var onRequest: (NSRange) -> Void = { _ in }
+        override func accessibilityRange(for point: NSPoint) -> NSRange {
+            guard let character else { return super.accessibilityRange(for: point) }
+            return NSRange(location: character, length: 1)
+        }
         override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
         override func accessibilityFrame(for range: NSRange) -> NSRect {
             requests += 1
@@ -270,6 +275,7 @@ import Testing
         ((0..<120).map { $0 % 2 == 0 ? "A longer title " : "end " }, (0..<120).map { $0 % 2 * 22 }, [(31, nil)]),
         (["A drop cap ", "end "], [0, 22], [(31, "A drop")]),
         (["Found too late "], [0], [(9, nil)]),
+        (["one bird "], [0], []),
         (["Cancelled reading "], [0], [])
     ]
     let views = texts.map { rows, y, _ in
@@ -296,6 +302,9 @@ import Testing
     views[4].onRequest = { _ in Thread.sleep(forTimeInterval: 0.002) }
     views[5].glyphs[0] = CGRect(x: 240, y: top - 240, width: 100, height: 40)
     views[6].onRequest = { if NSMaxRange($0) == 14 { Thread.sleep(forTimeInterval: 0.8) } }
+    // This host has a character hit, no AXRangeForLine and only line-sized bounds.
+    views[7].character = 5
+    views[7].glyphs = Array(repeating: views[7].accessibilityFrame(), count: views[7].glyphs.count)
     window.orderFrontRegardless()
     defer { window.close() }
 
@@ -314,12 +323,22 @@ import Testing
                 #expect(passage.lines.dropFirst().allSatisfy { $0.rect.height == 18 })
             }
         }
+        let coarse = (areas[7].value(kAXChildrenAttribute) as? [AXUIElement])?.first
+        let point = CGPoint(x: 295, y: 209)
+        for scope in Scope.allCases {
+            var preferences = Preferences()
+            preferences.scope = scope
+            let detail = preferences.captureDetail(for: .shortcut)
+            let result = try CaptureAccessibility.pointed(at: point, hit: coarse, detail: detail)
+            guard case .complete(.found(let passage)) = result else { Issue.record("Missing web row"); continue }
+            #expect(passage.startingAtWord(under: point).text.hasPrefix("bird "))
+        }
         let last = (areas.last?.value(kAXChildrenAttribute) as? [AXUIElement])?.first
         _ = try CaptureAccessibility.pointed(at: CGPoint(x: 330, y: 209), hit: last, detail: .lines)
     }
-    views[7].onRequest = { _ in reading.cancel() }
+    views[8].onRequest = { _ in reading.cancel() }
     try await reading.value
-    #expect(views[7].requests == 1)
+    #expect(views[8].requests == 1)
     // Measuring every row must fit in the time for highlights, even in a long paragraph.
     #expect(views[3].requests < 1500)
     #expect(views[4].requests < 450) // 750 ms
@@ -512,6 +531,19 @@ import Testing
                 let words = page.text.split { !$0.isLetter && !$0.isNumber }.filter { $0 != "Gone" }.prefix(512).joined()
                 #expect(passage.words.map { (passage.text as NSString).substring(with: $0.range) }.joined() == words)
                 #expect(passage.words.allSatisfy { $0.rect.width == CGFloat($0.range.length * 10) && $0.rect.minX >= 180 })
+            }
+        }
+        // A word can span two styled runs. A word start must also leave out
+        // earlier words in the same row, regardless of highlight scope.
+        for scope in Scope.allCases {
+            var preferences = Preferences()
+            preferences.scope = scope
+            let detail = preferences.captureDetail(for: .shortcut)
+            for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
+                                              (8, 1, 215, "The end")] {
+                let point = CGPoint(x: x, y: 190)
+                let passage = try #require(try read(run, of: page, at: point, detail)).startingAtWord(under: point)
+                #expect(passage.text == expected)
             }
         }
         // Moving along a line reads it once. Coming back to it reads it again.

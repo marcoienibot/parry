@@ -19,6 +19,7 @@
 "loginInstall" = "Kopieer parry naar de map Apps en open het vanuit die map.";
 "shortcut" = "Toetscombinatie";
 "shortcutHelp" = "Druk één keer om voor te lezen en nogmaals om te stoppen. Geselecteerde tekst heeft voorrang.";
+"startReadingFrom" = "Begin met voorlezen vanaf";
 "record" = "Leg toetscombinatie vast";
 "press" = "Druk op een toetscombinatie…";
 "invalid" = "Gebruik een letter of cijfer met ⌘, ⌥ of ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Kleur";
 "opacity" = "Dekking";
 "access" = "Toegankelijkheid";
-"accessHelp" = "Laat parry de selectie voorlezen of vanaf de regel onder de aanwijzer tot het einde van de tekst lezen.";
+"accessHelp" = "Laat parry de selectie voorlezen of vanaf de positie van de aanwijzer tot het einde van de tekst lezen.";
 "screen" = "Schermopname";
 "screenHelp" = "Optioneel. Herkent tekst in afbeeldingen en in apps die geen toegang tot tekst geven. Afbeeldingen blijven op deze Mac.";
 "accessSteps" = "Klik op +, selecteer parry en kies uit welke apps parry mag voorlezen.";
@@ -72,7 +73,7 @@
 "failed" = "Deze tekst kon niet worden voorgelezen. Probeer een andere stem.";
 "reading" = "Bezig met voorlezen…";
 "ready" = "Gereed";
-"guide" = "Selecteer tekst of wijs een regel aan en druk op de toetscombinatie.";
+"guide" = "Selecteer tekst of wijs aan waar het voorlezen moet beginnen en druk op de toetscombinatie.";
 "version" = "Versie";
 "sourceCode" = "Broncode";
 "checkUpdates" = "Zoek naar updates…";

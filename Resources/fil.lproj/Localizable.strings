@@ -19,6 +19,7 @@
 "loginInstall" = "Kopyahin ang parry sa folder na Applications at buksan ito mula roon.";
 "shortcut" = "Keyboard shortcut";
 "shortcutHelp" = "Pindutin nang isang beses para magbasa at muli para huminto. Uunahin ang napiling teksto.";
+"startReadingFrom" = "Simulang magbasa mula sa";
 "record" = "Irekord ang shortcut";
 "press" = "Pumindot ng shortcut…";
 "invalid" = "Gumamit ng titik o numero kasama ng ⌘, ⌥ o ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Kulay";
 "opacity" = "Opasidad";
 "access" = "Accessibility";
-"accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magbasa mula sa linya sa ilalim ng pointer hanggang sa dulo ng teksto.";
+"accessHelp" = "Payagan ang parry na basahin ang napiling teksto o magbasa mula sa posisyon ng pointer hanggang sa dulo ng teksto.";
 "screen" = "Pagre-record ng screen";
 "screenHelp" = "Opsyonal. Kinikilala ang teksto sa mga larawan at app na hindi nagbibigay ng access sa teksto. Mananatili ang mga larawan sa Mac na ito.";
 "accessSteps" = "I-click ang +, piliin ang parry, at piliin kung saang mga app ito puwedeng magbasa.";
@@ -72,7 +73,7 @@
 "failed" = "Hindi mabasa ang tekstong ito. Sumubok ng ibang boses.";
 "reading" = "Nagbabasa…";
 "ready" = "Handa na";
-"guide" = "Pumili ng teksto o itapat ang pointer sa isang linya, saka pindutin ang shortcut.";
+"guide" = "Pumili ng teksto o itapat ang pointer sa gustong pagsimulan ng pagbabasa, saka pindutin ang shortcut.";
 "version" = "Bersyon";
 "sourceCode" = "Source code";
 "checkUpdates" = "Maghanap ng update…";

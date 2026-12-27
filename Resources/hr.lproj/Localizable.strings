@@ -19,6 +19,7 @@
 "loginInstall" = "Kopirajte parry u mapu Aplikacije i otvorite ga odande.";
 "shortcut" = "Prečac na tipkovnici";
 "shortcutHelp" = "Pritisnite jednom za čitanje i ponovno za zaustavljanje. Odabrani tekst ima prednost.";
+"startReadingFrom" = "Početak čitanja";
 "record" = "Snimi prečac";
 "press" = "Pritisnite prečac…";
 "invalid" = "Upotrijebite slovo ili znamenku uz ⌘, ⌥ ili ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Boja";
 "opacity" = "Neprozirnost";
 "access" = "Pristupačnost";
-"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta ili čitanje od retka ispod pokazivača do kraja teksta.";
+"accessHelp" = "Dopustite aplikaciji parry čitanje odabranog teksta ili čitanje od položaja pokazivača do kraja teksta.";
 "screen" = "Snimanje zaslona";
 "screenHelp" = "Neobavezno. Prepoznaje tekst na slikama i u aplikacijama koje ne omogućuju pristup tekstu. Slike ostaju na ovom Macu.";
 "accessSteps" = "Kliknite +, odaberite parry i zatim odaberite iz kojih aplikacija smije čitati.";
@@ -72,7 +73,7 @@
 "failed" = "Ovaj se tekst ne može pročitati. Pokušajte s drugim glasom.";
 "reading" = "Čitanje…";
 "ready" = "Spremno";
-"guide" = "Odaberite tekst ili pokažite na redak, a zatim pritisnite prečac.";
+"guide" = "Odaberite tekst ili pokažite odakle želite početi čitati, a zatim pritisnite prečac.";
 "version" = "Verzija";
 "sourceCode" = "Izvorni kod";
 "checkUpdates" = "Provjeri ažuriranja…";

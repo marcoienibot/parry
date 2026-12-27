@@ -57,6 +57,7 @@ import Testing
     let store = TestDefaults()
     var p = Preferences()
     p.hover = true
+    p.startReadingFrom = .line
     p.voices["kokoro"] = "35"
     p.provider = .system
     p.voices["system"] = "example"
@@ -71,6 +72,17 @@ import Testing
     #expect(Preferences.load(from: store).opacity == 0.1)
     store.set(Data("invalid".utf8), forKey: "reading")
     #expect(Preferences.load(from: store) == Preferences())
+}
+
+@Test func readingStartsAtTheWordByDefaultAndOnUpgrade() {
+    let store = TestDefaults()
+    #expect(Preferences().startReadingFrom == .word)
+    for json in [#"{"scope":"off"}"#, #"{"scope":"off","startReadingFrom":"invalid"}"#] {
+        store.set(Data(json.utf8), forKey: "reading")
+        let preferences = Preferences.load(from: store)
+        #expect(preferences.startReadingFrom == .word)
+        #expect(preferences.scope == .off)
+    }
 }
 
 @Test @MainActor func shortcutRequiresMoreThanShift() throws {

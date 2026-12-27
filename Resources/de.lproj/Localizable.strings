@@ -19,6 +19,7 @@
 "loginInstall" = "Kopiere parry in den Ordner „Programme“ und öffne es von dort.";
 "shortcut" = "Tastaturkurzbefehl";
 "shortcutHelp" = "Drücke die Tasten einmal zum Vorlesen und erneut zum Stoppen. Ausgewählter Text hat Vorrang.";
+"startReadingFrom" = "Vorlesen ab";
 "record" = "Kurzbefehl aufnehmen";
 "press" = "Kurzbefehl drücken…";
 "invalid" = "Verwende einen Buchstaben oder eine Ziffer mit ⌘, ⌥ oder ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Farbe";
 "opacity" = "Deckkraft";
 "access" = "Bedienungshilfen";
-"accessHelp" = "Erlaube parry, die Auswahl oder den Text von der Zeile unter dem Zeiger bis zum Ende vorzulesen.";
+"accessHelp" = "Erlaube parry, die Auswahl oder den Text ab der Zeigerposition bis zum Ende vorzulesen.";
 "screen" = "Bildschirmaufnahme";
 "screenHelp" = "Optional. Erkennt Text in Bildern und in Apps, die ihren Text nicht freigeben. Die Bilder bleiben auf diesem Mac.";
 "accessSteps" = "Klicke auf +, wähle parry und lege fest, aus welchen Apps parry vorlesen darf.";
@@ -72,7 +73,7 @@
 "failed" = "Dieser Text konnte nicht vorgelesen werden. Versuche eine andere Stimme.";
 "reading" = "Liest vor…";
 "ready" = "Bereit";
-"guide" = "Wähle Text aus oder zeige auf eine Zeile und drücke dann den Kurzbefehl.";
+"guide" = "Wähle Text aus oder zeige auf die gewünschte Stelle und drücke dann den Kurzbefehl.";
 "version" = "Version";
 "sourceCode" = "Quellcode";
 "checkUpdates" = "Nach Updates suchen …";
