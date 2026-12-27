@@ -570,6 +570,37 @@ private func highlighted(_ source: String) -> [String] {
     #expect(highlighted(chinese).filter { $0 == "2" }.count == 2)
 }
 
+@Test func speechReadsEnglishRomanNumeralsInContext() {
+    let source = "Louis XIV lived long before World War II."
+    #expect(SpeechPhrases(source).map(spoken) == ["Louis 14 lived long before World War 2."])
+    #expect(highlighted(source) == ["Louis", "XIV", "lived", "long", "before", "World", "War", "II"])
+    #expect(SpeechPhrases("World War I ended in 1918.").map(spoken) == ["World War 1 ended in 19 18."])
+    #expect(SpeechPhrases("Chapter IV, Part II and Act I").map(spoken) == ["Chapter 4, Part 2 and Act 1"])
+    #expect(SpeechPhrases("King Henry VIII, King Charles III and Queen Elizabeth II").map(spoken)
+        == ["King Henry the eighth, King Charles the third and Queen Elizabeth the second"])
+    #expect(SpeechPhrases("The Apple II and Apollo XI").map(spoken) == ["The Apple 2 and Apollo 11"])
+    #expect(SpeechPhrases("King Henry IV ruled England.").map(spoken) == ["King Henry the fourth ruled England."])
+    let possessives = "World War II’s end and Louis XIV's reign."
+    #expect(SpeechPhrases(possessives).map(spoken) == ["World War two’s end and Louis fourteen's reign."])
+    #expect(highlighted(possessives) == ["World", "War", "II’s", "end", "and", "Louis", "XIV's", "reign"])
+    #expect(SpeechPhrases("King Francis I of France").map(spoken) == ["King Francis the first of France"])
+    #expect(SpeechPhrases("Article II of the Constitution").map(spoken) == ["Article 2 of the Constitution"])
+    #expect(SpeechPhrases("Panzer III of the Afrika Korps").map(spoken) == ["Panzer 3 of the Afrika Korps"])
+    #expect(SpeechPhrases("The Apple II became a hit.").map(spoken) == ["The Apple 2 became a hit."])
+    #expect(SpeechPhrases("Type I diabetes, Class I molecules, Book I.").map(spoken)
+        == ["Type 1 diabetes, Class 1 molecules, Book 1."])
+    let reign = "Queen Elizabeth II’s reign and King Henry VIII's wife."
+    #expect(SpeechPhrases(reign).map(spoken) == ["Queen Elizabeth the second’s reign and King Henry the eighth's wife."])
+    #expect(highlighted(reign) == ["Queen", "Elizabeth", "II’s", "reign", "and", "King", "Henry", "VIII's", "wife"])
+    let cut = String(repeating: "word ", count: 13) + "Every Book I Read " + String(repeating: "word ", count: 12)
+    #expect(SpeechPhrases(cut).map(spoken).first?.hasSuffix("Every Book I") == true)
+    for other in ["The VI opens a file", "Of all the films about King Kong I prefer the original.", "Every Book I Read", "In Part I agree", "When I left", "When I lived here", "Malcolm X", "Plan V", "The IV drip", "See XML", "File IIII", "Part IIa", "I", "II"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(highlighted("II") == ["II"])
+    #expect(SpeechNumber.spoken("Louis XIV", in: "fr", isCut: (false, false)) == "Louis XIV")
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {

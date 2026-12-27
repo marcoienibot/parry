@@ -36,8 +36,34 @@ enum SpeechNumber {
     /// `isCut` says whether the sentence goes on before or after `text`.
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
         let ranged = ranges(in: text, language: language, isCut: isCut)
-        let text = language == "en" ? years(in: ranged, isCut: isCut) : ranged
+        let text = language == "en" ? romans(in: years(in: ranged, isCut: isCut), isCut: isCut.end) : ranged
         return times(in: amounts(in: text, language: language, isCut: isCut), language: language)
+    }
+
+    /// eSpeak adds “Roman” even in “World War II”. A lone I can also be a pronoun.
+    private static func romans(in text: String, isCut: Bool) -> String {
+        let numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+                        "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"]
+        let ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+                        "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"]
+        let labels = ["World War", "Type", "Class", "Chapter", "Part", "Book", "Act", "Section", "Stage", "Volume", "Episode"]
+        return text.replacing(#/\b(World War|[A-Z]\p{Ll}{2,}) ([IVX]{1,5})(?=$|[\s.,!?;:”)]|['’]s\b)/#) { match in
+            guard match.1 != "The", let index = numerals.firstIndex(of: String(match.2)) else { return String(match.0) }
+            let rest = text[match.range.upperBound...], next = rest.first
+            if match.2 == "I", next?.isWhitespace ?? isCut, !rest.hasPrefix(" of "),
+               !["World War", "Type", "Class"].contains(match.1) { return String(match.0) }
+            if text[..<match.range.lowerBound].contains(#/\b(?:King|Queen|Pope|Emperor|Empress|Tsar) (?:\p{Lu}\p{Ll}+ )?$/#) {
+                return "\(match.1) the \(ordinals[index])"
+            }
+            guard labels.contains(String(match.1)) || match.2.count > 1 && match.2 != "IV" else { return String(match.0) }
+            // eSpeak drops the possessive in “14's”.
+            if next == "’" || next == "'" {
+                let words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                             "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+                return "\(match.1) \(words[index])"
+            }
+            return "\(match.1) \(index + 1)"
+        }
     }
 
     private static let durations: [String: (to: String, and: String, units: Set<String>)] = [
