@@ -82,10 +82,7 @@ struct VoiceGroup: Identifiable {
         }
     }
 
-    static func submittedVoice(for query: String, in sections: [Section], highlightedID: String? = nil) -> SpeechVoice? {
-        if let highlightedID {
-            return sections.lazy.flatMap(\.voices).first { $0.id == highlightedID }
-        }
+    static func submittedVoice(for query: String, in sections: [Section]) -> SpeechVoice? {
         guard !searchTerms(query).isEmpty, sections.count == 1, sections.first?.voices.count == 1 else { return nil }
         return sections.first?.voices.first
     }
@@ -221,6 +218,11 @@ private struct VoicePopover: View {
     var body: some View {
         let group = groups.first { $0.id == language } ?? current
         let sections = group.sections(matching: query)
+        let options = sections.flatMap(\.voices)
+        // Another language replaces the rows while the list has focus. Start over at the current or first voice.
+        let chosen = reader.availableVoice(highlightedID)
+        let highlighted = !browsing ? nil : options.first { $0.id == chosen }
+            ?? options.first { query.isEmpty && $0.id == reader.voice } ?? options.first
         VStack(spacing: 0) {
             HStack {
                 SearchField(query: $query, focus: $searching)
@@ -242,7 +244,7 @@ private struct VoicePopover: View {
             .padding(12)
             Divider()
             ScrollViewReader { list in
-                List(selection: $highlightedID) {
+                List(selection: Binding(get: { highlighted?.id }, set: { highlightedID = $0 })) {
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.voices) { option in
@@ -254,17 +256,13 @@ private struct VoicePopover: View {
                     }
                 }
                 .focused($browsing)
-                .onChange(of: browsing) {
-                    let options = sections.flatMap(\.voices)
-                    let current = query.isEmpty ? options.first { $0.id == reader.voice } : nil
-                    highlightedID = browsing ? (current ?? options.first)?.id : nil
-                    if let highlightedID { list.scrollTo(highlightedID) }
-                }
-                .onChange(of: reader.voices) { highlightedID = reader.availableVoice(highlightedID) }
+                .onChange(of: browsing) { highlightedID = nil }
+                .onChange(of: reader.voices) { highlightedID = chosen }
+                // The list follows the arrow keys itself. In the center, no section title covers the row.
+                .onChange(of: highlighted?.id) { _, id in if let id, id != chosen { list.scrollTo(id, anchor: .center) } }
             }
             .onKeyPress(keys: [.return, .space], phases: .down) { press in
-                guard let voice = VoiceGroup.submittedVoice(for: query, in: sections, highlightedID: highlightedID)
-                    else { return .ignored }
+                guard let voice = highlighted else { return .ignored }
                 if press.key == .space { reader.preview(voice) } else { select(voice) }
                 return .handled
             }
@@ -276,7 +274,7 @@ private struct VoicePopover: View {
         }
         .frame(width: 400, height: 380)
         .onAppear { searching = true }
-        .onChange(of: group.id) { query = ""; stopPreview() }
+        .onChange(of: group.id) { query = ""; highlightedID = nil; stopPreview() }
         .onChange(of: query) { stopPreview() }
         .onExitCommand { dismiss() }
         .onDisappear { stopPreview() }
