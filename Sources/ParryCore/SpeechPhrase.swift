@@ -21,8 +21,14 @@ struct SpeechPhrase {
         let original = String(text.map { $0.isNewline ? " " : $0 }), limit = 4096
         guard original.utf8.count <= limit else { return original }
         let language = String(voice.phonemizer.prefix(2))
+        // A soft hyphen only marks a wrap. A hard one may belong to a compound.
+        var joined = text.replacing(#/\u{AD}\R\h*/#, with: "")
+        if voice.language.hasPrefix("en") {
+            let suffix = #/(\p{Ll})[-\u{2010}]\R\h*(?=(?:(?:[ct]?a)?tions?|tional|(?:ern)?ments?|ings?|ers?|ly|ness|ity|able|ible|ence|ance|ish|al|sions?|tures?)\b)/#
+            joined = joined.replacing(suffix) { String($0.1) }
+        }
         // Go line by line, like the splitter: “B. London” may be a new item, not the end of a name.
-        let lines = text.split(whereSeparator: \.isNewline).map { line in
+        let lines = joined.split(whereSeparator: \.isNewline).map { line in
             let words = line.split { $0.isWhitespace }.map(String.init)
             let bare = [""] + words.map { $0.trimmingCharacters(in: SpeechPhrases.delimiters) } + [""]
             return words.enumerated().map { index, word in
@@ -162,7 +168,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         var length = 0
         var tokenLength = 0
         var lineBreak = false
-        var abbreviated = false
+        var keepTogether = false
         while end < remaining.endIndex {
             let current = remaining[end]
             end = remaining.index(after: end)
@@ -170,20 +176,23 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             length += weight
             if isSpace(current) {
                 if current.isNewline && lineBreak { return end }
+                if current.isNewline, let last = remaining[..<end].dropLast().last, "-\u{2010}\u{AD}".contains(last) {
+                    keepTogether = true
+                }
                 lineBreak = lineBreak || current.isNewline
                 tokenLength = 0
-                if !abbreviated && (word == nil || length <= wordTarget) { word = end }
+                if !keepTogether && (word == nil || length <= wordTarget) { word = end }
             } else {
                 lineBreak = false
-                abbreviated = false
+                keepTogether = false
                 // Mandarin uses no spaces between words. Bound it by sentence length.
                 tokenLength = isIdeographic ? 0 : tokenLength + weight
                 if "。！？।".contains(current) { return end }
                 let atSpace = end == remaining.endIndex || isSpace(remaining[end])
                 if atSpace, current.isPunctuation, let (previous, token) = sentenceWords(endingAt: end) {
-                    abbreviated = SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end),
+                    keepTogether = SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end),
                                                                in: language)
-                    if !abbreviated {
+                    if !keepTogether {
                         if end == remaining.endIndex { return end }
                         if ".!?".contains(current) && (length >= 10 || remaining[end].isNewline) { return end }
                         // Keep short openings and quoted dialogue together when they fit.

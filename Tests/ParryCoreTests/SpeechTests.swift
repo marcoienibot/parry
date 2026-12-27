@@ -502,6 +502,35 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test func speechJoinsWordsBrokenAcrossLines() throws {
+    let source = "The gov-\r\n  ernment is fine-\ntuning the plan."
+    #expect(SpeechPhrases(source).map(spoken) == ["The government is fine- tuning the plan."])
+    #expect(highlighted(source) == ["The", "gov", "ernment", "is", "fine", "tuning", "the", "plan"])
+    for hyphen in ["-", "\u{2010}", "\u{AD}"] {
+        #expect(SpeechPhrases("represen\(hyphen)\ntation").map(spoken) == ["representation"])
+    }
+    #expect(SpeechPhrases("A well-\nknown task-\nspecific test.").map(spoken) == ["A well- known task- specific test."])
+    #expect(SpeechPhrases("pre-\ntraining left-to-\nright").map(spoken) == ["pre- training left-to- right"])
+    #expect(SpeechPhrases("X-\nray, 3-\n5 and half-\nFrench.").map(spoken) == ["X- ray, 3- 5 and half- French."])
+    #expect(SpeechPhrases("Next-\n\nanother page").map(spoken) == ["Next-", "another page"])
+    for (first, last) in [("INFOR", "MATION"), ("東京", "都"), ("विद्या", "लय"), ("معلو", "مات")] {
+        let wrapped = first + "\u{AD}\n" + last
+        #expect(SpeechPhrases(wrapped).map(spoken) == [first + last])
+    }
+    #expect(SpeechPhrases("A special-\ned teacher.").map(spoken) == ["A special- ed teacher."])
+    for compound in ["present-day", "so-called", "end-user", "sans-serif", "re-signed", "zero-shot"] {
+        #expect(SpeechPhrases(compound.replacing("-", with: "-\n")).map(spoken) == [compound.replacing("-", with: "- ")])
+    }
+    #expect(SpeechPhrases("pre-\nand post-training, two-\nor three-day").map(spoken) == ["pre- and post-training, two- or three-day"])
+    for (id, source) in [("30", "allez-\nvous, est-\nce que, vingt-\ndeux"), ("42", "segunda-\nfeira")] {
+        let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+        #expect(SpeechPhrases(source).map { $0.spokenText(for: voice) } == [source.replacing("\n", with: " ")])
+        #expect(SpeechPhrases("infor\u{AD}\nmation").map { $0.spokenText(for: voice) } == ["information"])
+    }
+    let long = String(repeating: "word ", count: 15) + "gov-\nernment " + String(repeating: "word ", count: 12)
+    #expect(SpeechPhrases(long).map(spoken).contains { $0.contains("government") })
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
