@@ -7,7 +7,8 @@ struct ChromeCapture: Equatable {
     enum Need: Equatable {
         case focus
         case document
-        case positions(String)
+        case element
+        case positions
     }
 
     let pid: pid_t
@@ -28,31 +29,24 @@ struct ChromeCapture: Equatable {
     }
 
     static func missing(in path: [AXUIElement], at point: CGPoint) throws -> ChromeCapture? {
-        guard let hit = path.first, let role = hit.role,
-              role == kAXScrollAreaRole || role == kAXStaticTextRole,
-              let pid = browserPID(of: hit) else { return nil }
+        guard let hit = path.first, let role = hit.role, let pid = browserPID(of: hit) else { return nil }
         if role == kAXScrollAreaRole { return ChromeCapture(pid: pid, need: .document) }
 
-        guard path.contains(where: { $0.role == "AXWebArea" }),
-              hit.frame?.contains(point) == true,
-              let text = try hit.checkedValue(kAXValueAttribute) as? String,
-              let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted),
-              try hit.checkedBounds(for: NSRange(first, in: text)) == nil else { return nil }
-        return ChromeCapture(pid: pid, need: .positions(text))
-    }
-
-    func matches(_ hit: AXUIElement?) throws -> Bool {
-        guard let hit, hit.pid == pid else { return false }
-        guard case let .positions(text) = need else { return true }
-        guard hit.role == kAXStaticTextRole else { return false }
-        return try hit.checkedValue(kAXValueAttribute) as? String == text
+        guard path.contains(where: { $0.role == "AXWebArea" }) else { return nil }
+        if role == kAXStaticTextRole, hit.frame?.contains(point) == true,
+           let text = try hit.checkedValue(kAXValueAttribute) as? String,
+           let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted),
+           try hit.checkedBounds(for: NSRange(first, in: text)) == nil {
+            return ChromeCapture(pid: pid, need: .positions)
+        }
+        return ChromeCapture(pid: pid, need: .element)
     }
 
     func request() -> AXError {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.2)
         switch need {
-        case .focus, .document:
+        case .focus, .document, .element:
             var role: CFTypeRef?
             return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
         case .positions:
@@ -69,8 +63,8 @@ extension CaptureWorker {
                        now: () -> ContinuousClock.Instant = { .now },
                        wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async -> CaptureResult {
         var previous: ChromeCapture?
-        var documentDelays: [Duration] = [.milliseconds(80), .milliseconds(150), .milliseconds(300)]
-        var checkpoints: [Duration] = [.milliseconds(150), .milliseconds(2100), .milliseconds(2350), .milliseconds(2800)]
+        var documentDelays: [Duration] = [80, 150, 300, 600, 900, 1000].map { .milliseconds($0) }
+        var checkpoints: [Duration] = [.milliseconds(150), .milliseconds(2100), .milliseconds(2350), .milliseconds(2800), .milliseconds(4000)]
         while !Task.isCancelled {
             let attempt = read(previous)
             guard !Task.isCancelled else { return .blocked }
@@ -82,6 +76,11 @@ extension CaptureWorker {
 
             let delay: Duration
             switch chrome.need {
+            case .element:
+                // At a new position, Chrome first answers with any element whose frame contains it, such as
+                // the next part of a wrapped paragraph. Then it looks up the right one.
+                guard previous?.need != .element else { return .unavailable }
+                delay = .milliseconds(80)
             case .focus, .document:
                 guard !documentDelays.isEmpty else { return chrome.need == .focus ? .blocked : .unavailable }
                 if previous?.pid != chrome.pid {

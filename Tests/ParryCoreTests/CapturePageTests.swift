@@ -119,18 +119,13 @@ import Testing
         let element = try #require(all.suffix(3).first {
             $0.role == kAXStaticTextRole && $0.frame?.contains(point) == true
         })
-        // A browser can navigate or move behind another window while waiting
-        // for positions. Never continue the previous read in a different run.
-        let current = ChromeCapture(pid: getpid(), need: .positions("A 🦜 perches."))
-        #expect(try current.matches(element))
-        for stale in [ChromeCapture(pid: getpid(), need: .positions("Old text")), ChromeCapture(pid: -1, need: .document)] {
-            guard case .complete(.blocked) = try CaptureAccessibility.pointed(
-                at: point, hit: element, detail: .none, previous: stale
-            ) else { Issue.record("A changed target must suppress speech and OCR"); return }
-        }
+        // A browser can move behind another app while waiting for positions.
+        guard case .complete(.blocked) = try CaptureAccessibility.pointed(
+            at: point, hit: element, detail: .none, previous: ChromeCapture(pid: -1, need: .positions)
+        ) else { Issue.record("A changed target must suppress speech and OCR"); return }
         for detail in [CaptureDetail.words, .lines, .none] {
             guard case let .complete(.found(passage)) = try CaptureAccessibility.pointed(
-                at: point, hit: element, detail: detail
+                at: point, hit: element, detail: detail, previous: ChromeCapture(pid: getpid(), need: .positions)
             ) else {
                 Issue.record("The pointed paragraph was not found")
                 return

@@ -5,7 +5,8 @@ import Testing
 
 private let focus = ChromeCapture(pid: 17, need: .focus)
 private let document = ChromeCapture(pid: 17, need: .document)
-private let positions = ChromeCapture(pid: 17, need: .positions("First row. Second row."))
+private let positions = ChromeCapture(pid: 17, need: .positions)
+private let element = ChromeCapture(pid: 17, need: .element)
 
 @Test func chromeReadsTheSelectionBeforeRequestingPositions() async {
     let selection = Passage(text: "First", isSelection: true)
@@ -50,6 +51,37 @@ private let positions = ChromeCapture(pid: 17, need: .positions("First row. Seco
     #expect(time - start < .seconds(3))
 }
 
+@Test func chromeIsAskedOnceMoreForTheElementUnderThePointer() async {
+    let row = Passage(text: "First row.")
+    for misses in 1...2 {
+        var attempts = 0
+        var elapsed = Duration.zero
+        let result = await CaptureWorker().accessibility(read: { _ in
+            attempts += 1
+            return attempts > misses ? .complete(.found(row)) : .pending(element)
+        }, request: { _ in Issue.record("Nothing to turn on"); return .failure }, wait: { elapsed += $0 })
+        switch (misses, result) {
+        case (1, .found(row)), (2, .unavailable): break
+        default: Issue.record("Expected the row, or an ordinary miss after the second answer")
+        }
+        // A blank margin should not hold up the message or OCR.
+        #expect(attempts == 2 && elapsed < .milliseconds(200))
+    }
+}
+
+@Test func chromeCanTakeAFewSecondsToPrepareAPage() async {
+    let row = Passage(text: "First row.")
+    for target in [focus, document] {
+        var requests = [ChromeCapture]()
+        var elapsed = Duration.zero
+        let result = await CaptureWorker().accessibility(read: { _ in
+            elapsed < .milliseconds(2500) ? .pending(target) : .complete(.found(row))
+        }, request: { requests.append($0); return .success }, wait: { elapsed += $0 })
+        guard case .found(row) = result else { Issue.record("Gave up on a large page"); return }
+        #expect(requests == [target])
+    }
+}
+
 @Test func cancelledChromeReadSharesItsActivationWithTheNextRequest() async {
     let worker = CaptureWorker()
     let start = ContinuousClock.now
@@ -67,7 +99,7 @@ private let positions = ChromeCapture(pid: 17, need: .positions("First row. Seco
     }, now: { time }, wait: { time += $0 })
     guard case .unavailable = retry else { Issue.record("A clean timeout should allow OCR"); return }
     #expect(requests == [positions])
-    #expect(time - start == .milliseconds(2800))
+    #expect(time - start == .milliseconds(4000))
 }
 
 @Test func chromeStopsOnPermissionLossOrProtection() async {
@@ -112,7 +144,7 @@ private let positions = ChromeCapture(pid: 17, need: .positions("First row. Seco
     }, wait: { elapsed += $0 })
     guard case .unavailable = result else { Issue.record("Expected an ordinary miss"); return }
     #expect(requests == [document])
-    #expect(elapsed > .zero && elapsed < .seconds(1))
+    #expect(elapsed > .zero && elapsed < .seconds(4))
 }
 
 @Test func chromeOnlySharesPositionRequestsWithinOneProcess() async {

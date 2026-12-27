@@ -20,6 +20,8 @@ enum CaptureAccessibility {
         do {
             return try checkedRead(at: point, detail: detail, previous: previous, ignoringSelection: ignoringSelection)
         } catch {
+            // Chrome can be too busy to answer while it prepares a page, or refuse for a moment.
+            if let previous { return .pending(ChromeCapture(pid: previous.pid, need: .focus)) }
             // A timeout or stale element leaves selection/protection unknown.
             return .complete(.blocked)
         }
@@ -53,6 +55,7 @@ enum CaptureAccessibility {
 
         var hit: AXUIElement?
         let status = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
+        if previous?.need == .focus { try check(status) }
         return try pointed(at: point, hit: hit, detail: detail, status: status,
                            previous: previous?.need == .focus ? nil : previous)
     }
@@ -65,7 +68,7 @@ enum CaptureAccessibility {
             try check(status)
             hitPath = try ancestry(of: hit)
             guard try !hitPath.contains(where: { try $0.isProtected }) else { return .complete(.blocked) }
-            if let previous, try !previous.matches(hit) { return .complete(.blocked) }
+            if let previous, hit?.pid != previous.pid { return .complete(.blocked) }
             guard !Task.isCancelled else { return .complete(.blocked) }
             let character = hit?.character(at: point)
             if let page = CapturePage.read(path: hitPath, at: point, character: character, detail: detail) {
