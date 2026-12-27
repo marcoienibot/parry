@@ -4,6 +4,8 @@ parry bundles [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) in [t
 
 parry sends Kokoro whole sentences when they fit in one request. This avoids pauses in the middle of a sentence, but a longer sentence can take more time to start, especially after a short one. The shortcut starts loading the model while parry is still looking for text. For long passages, parry prefers to split at punctuation, then between words. Kokoro highlights estimate word boundaries from each phrase’s duration. Installed macOS voices supply word ranges through the system speech synthesizer.
 
+Kokoro's phonemizer treats the period in “Dr. Smith” as the end of a sentence and skips ellipses and long dashes. parry rewrites these in the text it sends to Kokoro, such as “Dr Smith” and “I was, confused”. Highlights still follow the original text, and macOS voices receive it unchanged. The abbreviations are short lists in `SpeechAbbreviation.swift`. Anything ambiguous stays as written.
+
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 
 ## Comparing speech quality

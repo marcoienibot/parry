@@ -4,9 +4,34 @@ struct SpeechPhrase {
     let text: String
     let range: NSRange
 
-    /// Flatten hard wraps only for synthesis. Highlight offsets stay relative
-    /// to the original text, including both UTF-16 units of a CRLF.
-    var spokenText: String { String(text.map { $0.isNewline ? " " : $0 }) }
+    /// Flatten hard wraps and rewrite what eSpeak misreads only for synthesis. Highlight offsets
+    /// stay relative to the original text, including both UTF-16 units of a CRLF.
+    func spokenText(for voice: SpeechVoice) -> String {
+        // The helper rejects more than 4096 bytes.
+        let original = String(text.map { $0.isNewline ? " " : $0 }), limit = 4096
+        guard original.utf8.count <= limit else { return original }
+        let language = String(voice.phonemizer.prefix(2))
+        // Go line by line, like the splitter: “B. London” may be a new item, not the end of a name.
+        let lines = text.split(whereSeparator: \.isNewline).map { line in
+            let words = line.split { $0.isWhitespace }.map(String.init)
+            let bare = [""] + words.map { $0.trimmingCharacters(in: SpeechPhrases.delimiters) } + [""]
+            return words.enumerated().map { index, word in
+                SpeechAbbreviation.spoken(word, after: bare[index], before: bare[index + 2], in: language) ?? word
+            }.joined(separator: " ")
+        }
+        var spoken = lines.joined(separator: " ")
+        // eSpeak drops an ellipsis and a long dash along with the space around them.
+        if voice.language == "zh-CN" {
+            // Mandarin needs its own comma. A mark beside a curly quote is read as an English word, like “colon”.
+            // It would also read “100，200” as one number, so keep quoted numbers and ranges apart.
+            spoken = spoken.replacing(#/”([，,]?)(?=“?[0-9])|”(?=“)/#) { ($0.1 ?? "") + " " }.filter { !"“”".contains($0) }
+            spoken = spoken.replacing(#/([0-9]\s?[…—]++(?=\s?(?:US\$|[$€£¥￥])?\s?[0-9]))|[…—]++(?=[^。！？])/#) { $0.1 ?? "，" }
+        } else {
+            // Without a space, as in “1...5” or a URL, the dots aren't a pause.
+            spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
+        }
+        return spoken.utf8.count > limit ? original : spoken
+    }
 
     /// The model emits an unaligned waveform. Estimate onsets using word length
     /// and punctuation, resetting the clock at each actual phrase boundary.
@@ -30,7 +55,7 @@ struct SpeechPhrase {
 /// Split on demand, so a long Select All doesn't block the main thread or
 /// allocate an array of every phrase. Indices always advance by a whole character.
 struct SpeechPhrases: Sequence, IteratorProtocol {
-    private static let delimiters = CharacterSet(charactersIn: "\"'“”‘’«»()[]")
+    static let delimiters = CharacterSet(charactersIn: "\"'“”‘’«»()[]")
     private var remaining: Substring
     private var offset = 0
     // Keep ordinary sentences intact. Only use the shorter, adaptive word

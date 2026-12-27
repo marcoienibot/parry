@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import ParryCore
 
+private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: SpeechVoice.kokoro[0]) }
+
 @Test func speechPhrasesRetainUTF16Offsets() {
     let source = " 💡 Café 👋🏾 can be a little complicated, even in English!\n Oggi è giovedì. 今天的天气很好。"
     let phrases = Array(SpeechPhrases(source))
@@ -257,9 +259,9 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
 
 @Test func speechKeepsOrdinarySentencesIntactEvenAfterShortPlayback() {
     let sentence = "After the rain stopped we walked across the bridge and followed the river all the way home."
-    #expect(SpeechPhrases(sentence).map(\.spokenText) == [sentence])
+    #expect(SpeechPhrases(sentence).map(spoken) == [sentence])
     let sentences = ["Dr. Green arrived.", sentence, "She sat down, opened a book and started to read aloud to her friends."]
-    #expect(SpeechPhrases(sentences.joined(separator: " ")).map(\.spokenText) == sentences)
+    #expect(SpeechPhrases(sentences.joined(separator: " ")).map(\.text) == sentences)
     #expect(SpeechPhrases("Hi. It is good to see you!").map(\.text) == ["Hi. It is good to see you!"])
 }
 
@@ -277,7 +279,7 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
         #expect(SpeechPhrases(sentence).map(\.text) == [sentence])
     }
     let wrapped = "“Are you coming with us today?”\nshe asked quietly."
-    #expect(SpeechPhrases(wrapped).map(\.spokenText) == ["“Are you coming with us today?” she asked quietly."])
+    #expect(SpeechPhrases(wrapped).map(spoken) == ["“Are you coming with us today?” she asked quietly."])
     for opening in ["U.S. officials", "U.S. President", "J. K. Rowling", "St. Louis"] {
         var report = SpeechPhrases(opening + " " + String(repeating: "rain ", count: 24))
         #expect(report.next()?.text.hasPrefix(opening) == true)
@@ -351,6 +353,74 @@ func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [Str
     #expect(phrases.next()?.text == "The door closed.")
 }
 
+@Test(arguments: [
+    ("3", "Dr. Smith met Mr. Jones and Ms. Rivera.", "Dr Smith met Mr Jones and Miz Rivera."),
+    ("3", "“(Dr.\u{A0}Smith) left,” she said.", "“(Dr Smith) left,” she said."),
+    ("20", "We heard Jane A. Smith and J. R. R. Tolkien.", "We heard Jane Eh Smith and J R R Tolkien."),
+    ("3", "She was No. 1 on Jan. 5, see Fig. 3.", "She was number 1 on Jan 5, see Fig 3."),
+    ("3", "I was... confused … and tired.", "I was, confused, and tired."),
+    ("3", "We went to St. Louis.", "We went to St Louis."),
+    ("3", "The river—wide and\nslow — ran south.", "The river – wide and slow – ran south."),
+    ("28", "El Sr. García y la dra. Ruiz.", "El Sr García y la dra Ruiz."),
+    ("30", "Il a vu M. Dupont, Jean M. Martin et M. C. Escher.", "Il a vu monsieur Dupont, Jean M Martin et M C Escher."),
+    ("30", "Il y a 1\u{202F}234 personnes chez M. Dupont.", "Il y a 1 234 personnes chez monsieur Dupont."),
+    ("31", "कल डॉ. शर्मा आए।", "कल डॉक्टर शर्मा आए।"),
+    ("35", "Il dott. Rossi e l’avv. Verdi.", "Il dottor Rossi e l’avvocato Verdi."),
+    ("35", "Mr. Bean e il dr. House.", "mister Bean e il dottor House."),
+    ("42", "O Sr. Silva e a sra. Souza.", "O senhor Silva e a senhora Souza."),
+    ("45", "他说：“我……不知道——真的。", "他说：我，不知道，真的。"),
+    ("45", "“99”，100张，“7”,“8”，“好”“不好”", "99， 100张，7, 8，好 不好"),
+    ("45", "“1”“2”键，共100—200元，1—2—3或￥5 — ￥10万元。", "1 2键，共100—200元，1—2—3或￥5 — ￥10万元。"),
+    // Nothing to gain, or not enough to go on.
+    ("3", "At 10 a.m. on Friday, use e.g. Python, etc. in the U.S.", nil),
+    ("3", "Wait...", nil), ("3", "Really...?", nil), ("3", "Vitamin C. Doctors", nil), ("3", "Main St. The", nil),
+    ("3", "She yelled \"No.\" 3 people left.", nil), ("3", "We say \"Dr.\" Smith is in.", nil),
+    ("3", "It took 20 ms. Next we measured.", nil), ("28", "Tarda 20 ms. Luego medimos.", nil), ("3", "our prof. Students like it", nil),
+    ("3", "We support people with MS. Many live here.", nil), ("30", "C'est mon prof. Elle est là.", nil), ("31", "MR. Sharma आए।", nil),
+    ("3", "He lives on Main St. Boston is nice.", nil), ("3", "The 5th St. Subway station is shut.", nil),
+    ("3", "for i in 1...5 { git diff main...feature }", nil), ("3", "See https://example.com/a...b?q=test", nil),
+    ("3", "He said [...] “Well...” and left.", nil), ("3", "Really... ?", nil), ("45", "他说：等等……？", nil),
+    ("3", "../a/b – c -- d", nil), ("28", "La Sra. de la Cruz", nil), ("30", "Il a pris le plan M. Ensuite", nil),
+    ("35", "Carlo E. Gadda", nil), ("35", "Il dott. è via.", nil), ("45", "你好，“世界。", "你好，世界。"),
+] as [(String, String, String?)])
+func speechRewritesPunctuationOnlyForSynthesis(id: String, source: String, expected: String?) throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+    let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+    #expect(phrase.spokenText(for: voice) == expected ?? source)
+    #expect(phrase.onsets.allSatisfy { NSMaxRange($0.range) <= source.utf16.count })
+}
+
+@Test func speechRewritesEachLineOnItsOwn() {
+    let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
+    for source in [list, address] {
+        let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+        #expect(spoken(phrase) == source.replacingOccurrences(of: "\n", with: " "))
+    }
+}
+
+@Test func speechRewritesLongLeadersWithoutBacktracking() {
+    for mark in [".", "…", "...…"] {
+        let title = "Contents " + String(repeating: mark, count: 200)
+        for source in [title, title + "12", title + " 12"] {
+            let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+            #expect(spoken(phrase).hasPrefix("Contents"))
+            #expect(SpeechPhrases(source).map(spoken).first?.hasPrefix("Contents") == true)
+        }
+    }
+}
+
+@Test func speechSendsTheOriginalWhenARewriteIsTooLong() {
+    let source = "a—b" + String(repeating: "\u{301}", count: 2045)
+    let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+    #expect(spoken(phrase) == source)
+}
+
+@Test func speechKeepsAnEllipsisWithinASentence() {
+    let sentence = "I was... confused... and tired."
+    #expect(SpeechPhrases(sentence + " Then I slept.").map(\.text) == [sentence, "Then I slept."])
+    #expect(SpeechPhrases("I don't know... Maybe we can ask.").map(\.text) == ["I don't know...", "Maybe we can ask."])
+}
+
 @Test func speechKeepsLengthLimitsAroundAbbreviations() {
     #expect(SpeechPhrases("Choose Option A.\nOption B is shut.").map(\.text) == ["Choose Option A.", "Option B is shut."])
     #expect(SpeechPhrases("I saw John Smith Sr.\nThe guests have arrived.").map(\.text) == ["I saw John Smith Sr.", "The guests have arrived."])
@@ -413,14 +483,17 @@ func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [Str
         #expect(parts.dropFirst().joined() == token)
     }
     let decorated = String(repeating: "a" + String(repeating: "\u{301}", count: 40) + " ", count: 100)
-    #expect(SpeechPhrases(decorated).allSatisfy { $0.spokenText.utf8.count <= 4096 })
+    let dashes = String(repeating: "—a…", count: 100)
+    for source in [decorated, dashes] {
+        #expect(SpeechPhrases(source).allSatisfy { spoken($0).utf8.count <= 4096 })
+    }
 }
 
 @Test func speechRetainsOffsetsAcrossHardWrapsAndZeroWidthSpaces() throws {
     let source = "\u{200B}  Green\r\nparrots fly\nhigh.\n\n\u{200B}Next paragraph."
     let parts = Array(SpeechPhrases(source))
     let first = try #require(parts.first)
-    #expect(first.spokenText == "Green parrots fly high.")
+    #expect(spoken(first) == "Green parrots fly high.")
     #expect(first.range.location == 3)
     #expect(parts.count == 2)
     for part in parts {
