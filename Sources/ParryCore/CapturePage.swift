@@ -30,19 +30,33 @@ enum CapturePage {
         }
 
         func separator(after previous: Flow, from old: CGRect?, to next: CGRect?,
-                       last: Character?, first: Character?) -> String {
+                       last: Character?, run: String, apart: Bool) -> String {
             guard previous.block == block else { return "\n\n" }
+            let first = run.first, space = Flow.space(between: last, and: first)
+            // A hyphen that belongs to the word before doesn't start a row or follow a gap.
+            let dash = last?.isWhitespace != true && first.map("-‐‑".contains) == true
             if let old, let next, let gap = TextBox.gapOnSameLine(old, next) {
                 if gap == 0 { return "" }
                 // Tall paragraph frames in adjacent columns can overlap vertically.
                 if gap > 24 { return "\n\n" }
+                // Without a space, a clear gap parts cells or items. Inline styles can have some padding.
+                if !paragraph, apart || !(linked && previous.linked), gap > max(10, min(old.height, next.height) * 0.6),
+                   dash || space == " ", last.map("([{“‘«‹„（［｛「『【《〈".contains) != true { return "\n\n" }
             } else if !paragraph {
-                // In a group, list item or table cell, a link can wrap onto
+                // Next to a space, the text continues. Browsers drop the ones at the edges of a block,
+                // unless they indent a row.
+                let indented = run.hasPrefix("  ") || [last, first].contains("\u{A0}") || [last, first].contains("\u{3000}")
+                let continues = last?.isNewline != true && space == ""
+                // In a group, list item or table cell, a link can also wrap onto
                 // the next row. A larger vertical gap starts a new paragraph.
-                guard linked || previous.linked, let old, let next,
-                      max(old.minY - next.maxY, next.minY - old.maxY) <= 8 else { return "\n\n" }
+                // Text that spans several rows can start in the last row of the text before.
+                let below = old.flatMap { old in next.map { $0.minY > old.maxY - 6 } } ?? true
+                guard !apart, !(below && (dash || indented)), continues || linked || previous.linked else { return "\n\n" }
+                if let old, let next {
+                    if max(old.minY - next.maxY, next.minY - old.maxY) > (continues ? 24 : 8) { return "\n\n" }
+                } else if !continues { return "\n\n" }
             }
-            return Flow.space(between: last, and: first)
+            return space
         }
 
         static func space(between last: Character?, and first: Character?) -> String {
@@ -80,31 +94,51 @@ enum CapturePage {
             return previous
         }
         var lastFrame = hit.frame
+        // Chrome cuts frames off at the edge of the visible part, but not the bounds of text.
+        var cut: (element: AXUIElement, run: String)? = (hit.value(kAXValueAttribute) as? String).map { (hit, $0) }
+        func bounds(of run: String, in element: AXUIElement) -> CGRect? {
+            element.bounds(for: visible(NSRange(location: 0, length: run.utf16.count), in: run as NSString))
+        }
+        var left = false, apart = false // Out of one group and into the next since the last text
         var levels = [Level]()
 
+        func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
+            guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
+            defer { (left, apart) = (false, false) }
+            if run.allSatisfy(\.isWhitespace) {
+                text.append(run)
+                length += run.utf16.count
+                return
+            }
+            var place = frame
+            if frame?.isEmpty == true {
+                place = bounds(of: run, in: element)
+                if let cut { lastFrame = bounds(of: cut.run, in: cut.element) ?? lastFrame }
+                cut = nil
+            } else { cut = (element, run) }
+            let separator = flow.separator(after: previous, from: lastFrame, to: place,
+                                           last: text.last, run: run, apart: apart)
+            text.append(separator)
+            length += separator.utf16.count
+            if detail.measureLines { fragments.append((element, run, length, frame)) }
+            text.append(run)
+            length += run.utf16.count
+            previous = flow
+            lastFrame = place
+        }
+
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
-            // Descending uses the worker's stack. The iterative ancestry walk can go deeper.
+            // Descending uses the worker's stack, so keep this small. The iterative ancestry walk can go deeper.
             guard depth < 96, canContinue, seen.insert(element).inserted,
                   let attributes = try? element.pageAttributes() else { return }
             if attributes.role == kAXStaticTextRole {
-                guard let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return }
-                if run.allSatisfy(\.isWhitespace) {
-                    text.append(run)
-                    length += run.utf16.count
-                    return
-                }
-                let separator = flow.separator(after: previous, from: lastFrame, to: attributes.frame,
-                                               last: text.last, first: run.first)
-                text.append(separator)
-                length += separator.utf16.count
-                if detail.measureLines { fragments.append((element, run, length, attributes.frame)) }
-                text.append(run)
-                length += run.utf16.count
-                previous = flow
-                lastFrame = attributes.frame
+                append(element, frame: attributes.frame, flow: flow)
             } else if containers.contains(attributes.role) {
+                let inline = inline(role: attributes.role, subrole: attributes.subrole)
+                if left, !inline { apart = true }
                 _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1,
                              flow: flow.inside(element, role: attributes.role))
+                if !inline { left = true }
             }
         }
 
@@ -147,6 +181,7 @@ enum CapturePage {
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
             current = parent.element
+            if !inline(parent.element, role: parent.role) { left = true }
         }
 
         let page = root.element
@@ -196,10 +231,14 @@ enum CapturePage {
     /// Links and inline styles belong to the text around them. Any other group
     /// may be a paragraph, a column or a control.
     private static func inline(_ element: AXUIElement, role: String) -> Bool {
+        inline(role: role, subrole: role == kAXGroupRole ? element.value(kAXSubroleAttribute) as? String : nil)
+    }
+
+    private static func inline(role: String, subrole: String?) -> Bool {
         role == "AXLink" || role == kAXGroupRole && [
             "AXTimeGroup", "AXStrongStyleGroup", "AXEmphasisStyleGroup", "AXCodeStyleGroup", "AXInsertStyleGroup",
             "AXDeleteStyleGroup", "AXSubscriptStyleGroup", "AXSuperscriptStyleGroup"
-        ].contains(element.value(kAXSubroleAttribute) as? String)
+        ].contains(subrole)
     }
 
     /// A link or a style splits its line into several elements. Walk over the

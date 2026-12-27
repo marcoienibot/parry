@@ -523,6 +523,136 @@ import Testing
     }.value
 }
 
+/// Chrome cuts frames off at the edge of the visible part. What's below has the right
+/// horizontal position but no height, while the bounds of its text stay correct.
+@Test @MainActor func captureReadsCutOffTextLikeVisibleText() async throws {
+    final class Run: NSView {
+        var glyphs = [CGRect]()
+        var edge = CGFloat.zero
+        override func accessibilityFrame() -> NSRect {
+            var frame = glyphs.reduce(CGRect.null) { $0.union($1) }
+            frame.size.height = max(0, frame.maxY - max(edge, frame.minY))
+            frame.origin.y = max(edge, frame.minY)
+            return frame
+        }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
+        }
+        override func accessibilityNumberOfCharacters() -> Int { 0 }
+        override func accessibilityLine(for index: Int) -> Int { NSNotFound }
+    }
+
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    let window = NSWindow(contentRect: CGRect(x: 180, y: top - 700, width: 700, height: 600),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    func add(_ view: NSView, _ role: String, to parent: NSView?) {
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 600)
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+        parent?.addSubview(view)
+    }
+    let group = kAXGroupRole, link = "AXLink", bold = "AXStrongStyleGroup", code = "AXCodeStyleGroup", high = "AXSuperscriptStyleGroup"
+    // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
+    // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap,
+    // a tilde is the padding of a style, a caret starts much further down, and a hash is for large text.
+    let blocks: [(runs: [(parents: [String], text: String)], text: String)] = [
+        ([([bold], "One "), ([group], "|marked"), ([], " word.")], "One marked word."),
+        ([([], "One "), ([], "bold"), ([], " word.")], "One bold word."),
+        ([([], "A sentence that wraps /before "), ([], "bold text"), ([], ". It ends.")],
+         "A sentence that wraps before bold text. It ends."),
+        ([([], "The bold word starts a row "), ([], "|here"), ([], ".")], "The bold word starts a row here."),
+        ([([], "Code "), ([group], "|starts"), ([], " a row "), ([group], "|too"), ([], ".")], "Code starts a row too."),
+        ([([], "The note follows /this."), ([group, link], "["), ([group, link], "8"), ([group, link], "]")],
+         "The note follows this.[8]"),
+        ([([], "Next paragraph.")], "Next paragraph."),
+        ([([], "First line"), ([], "|second line")], "First line\n\nsecond line"), // <br>
+        ([([], "let a = 1\n"), ([], "|b"), ([], " = 2")], "let a = 1\n\n\nb = 2"),
+        ([([], "Lines end after "), ([group], "code"), ([], "|. More.")], "Lines end after code. More."),
+        ([([group], "One message "), ([group], "|another")], "One message \n\nanother"),
+        ([([], "Buy:"), ([], "|- two eggs"), ([], "|- some milk")], "Buy:\n\n- two eggs\n\n- some milk"),
+        ([([group], "Options"), ([group], "|- first")], "Options\n\n- first"),
+        ([([], "A parrot "), ([], "|- a green one"), ([], " - sings.")], "A parrot - a green one - sings."),
+        ([([], "First "), ([], "^Second")], "First \n\nSecond"),
+        ([([group], "Name"), ([group], "_Size"), ([group], "~Kind")], "Name\n\nSize Kind"),
+        ([([], "Flex one"), ([], "_Flex two")], "Flex one\n\nFlex two"),
+        ([([link], "Home"), ([link], "_Docs")], "Home Docs"),
+        ([([group, link], "Parrot"), ([group, link], "_Green")], "Parrot\n\nGreen"),
+        ([([group, link], "First item"), ([group], "|Next item")], "First item\n\nNext item"),
+        ([([], "Proven."), ([high, link], "[1]"), ([high, link], "|[2]")], "Proven.[1] [2]"),
+        ([([], "Dear Ann"), ([], "|\u{A0}"), ([], "|Second")], "Dear Ann\u{A0}\n\nSecond"),
+        ([([], "A verse"), ([], "|\u{A0}\u{A0}goes on")], "A verse\n\n\u{A0}\u{A0}goes on"),
+        ([([], "第一段。"), ([], "|\u{3000}\u{3000}第二段")], "第一段。\n\n\u{3000}\u{3000}第二段"),
+        ([([], "Buy:"), ([], "|  - two eggs")], "Buy:\n\n  - two eggs"),
+        ([([link], "- eggs"), ([link], "|- milk")], "- eggs\n\n- milk"),
+        ([([], "Change"), ([], "_-10%")], "Change\n\n-10%"),
+        ([([], "Run ("), ([code], "_let"), ([], "_) now")], "Run ( let) now"),
+        ([([], "#Zoomed"), ([], "#_text")], "Zoomed text"),
+        ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too"),
+        ([([], "A long text /here"), ([], "\u{A0}"), ([], ": it goes /on.")], "A long text here\u{A0}: it goes on."),
+        ([([link], "A wrapped /link"), ([], "\u{A0}and what /follows.")], "A wrapped link\u{A0}and what follows.")
+    ]
+    // Everything is visible, the edge is in the second row, or the first block is above it.
+    let edges = [1000, 130, 122]
+    for edge in edges {
+        let area = NSView()
+        add(area, "AXWebArea", to: window.contentView)
+        var y = 100
+        for block in blocks {
+            let paragraph = NSView()
+            add(paragraph, group, to: area)
+            var x = 240
+            var last: NSView?
+            for (parents, text) in block.runs {
+                let run = Run(), characters = text.filter { !"|/_~^#".contains($0) }, height = text.hasPrefix("#") ? 40 : 18
+                for character in text {
+                    if character == "|" || character == "/" { (x, y) = (240, y + 22); continue }
+                    if character == "#" { continue }
+                    if character == "^" { (x, y) = (240, y + 85); continue }
+                    if character == "_" || character == "~" { x += character == "_" ? 15 : 5; continue }
+                    run.glyphs.append(CGRect(x: x, y: Int(top) - y - height, width: 10, height: height))
+                    x += 10
+                }
+                run.edge = top - CGFloat(edge)
+                run.setAccessibilityValue(characters)
+                // The parts of a link share its group.
+                var parent = paragraph
+                if parents.count == 2, !"|_".contains(text.prefix(1)), let last { parent = last } else {
+                    for role in parents {
+                        let view = NSView(), style = role.hasSuffix("StyleGroup")
+                        add(view, style ? group : role, to: parent)
+                        if style { view.setAccessibilitySubrole(NSAccessibility.Subrole(rawValue: role)) }
+                        parent = view
+                    }
+                    last = parents.count == 2 ? parent : nil
+                }
+                add(run, kAXStaticTextRole, to: parent)
+            }
+            y += 38
+        }
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let title = window.title
+    try await Task.detached {
+        let app = AXUIElementCreateApplication(getpid())
+        let windows = try #require(app.value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        let areas = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement])
+        try #require(areas.count == edges.count)
+        for (area, edge) in zip(areas, edges) {
+            var hit = area
+            while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
+            let result = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .none)
+            guard case .complete(.found(let passage)) = result else { Issue.record("Missing text"); continue }
+            #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n"), "The visible part ends at \(edge)")
+        }
+    }.value
+}
+
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
     func marker(_ offset: UInt8) -> AXTextMarker {
         var byte = offset
