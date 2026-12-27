@@ -212,6 +212,29 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     #expect(multiple.upgrade(for: basic) == matching)
 }
 
+@Test @MainActor func macVoiceStartsWithTheBestOneForTheLanguageUnlessOneWasChosen() {
+    let basic = macVoice("com.apple.voice.compact.en-GB.Daniel", .default, name: "Daniel", language: "en-GB")
+    let enhanced = macVoice("com.apple.voice.enhanced.en-GB.Kate", .enhanced, name: "Kate", language: "en-GB")
+    let premium = macVoice("com.apple.voice.premium.en-GB.Serena", .premium, name: "Serena", language: "en-GB")
+    let eloquence = macVoice("com.apple.eloquence.en-GB.Reed", .default, name: "Reed", language: "en-GB")
+    let others = [macVoice("com.apple.voice.premium.en-US.Ava", .premium, name: "Ava"),
+                  macVoice("novelty", .premium, name: "Bells", language: "en-GB", novelty: true)]
+    let store = TestDefaults()
+    let reader = Reader(store: store, checkAccess: { _ in true })
+    reader.preferences.provider = .system
+    // The voice that macOS returns for the current language comes first.
+    for (voices, expected) in [([basic] + others, basic), ([basic, enhanced] + others, enhanced),
+                               ([basic, enhanced, premium] + others, premium), ([enhanced, basic, premium], enhanced),
+                               ([eloquence, basic, premium], eloquence)] {
+        reader.refreshVoices(voices)
+        #expect(reader.voice == expected.id)
+    }
+    #expect(Preferences.load(from: store).voices.isEmpty)
+    reader.voice = basic.id
+    reader.refreshVoices([basic, enhanced, premium])
+    #expect(reader.voice == basic.id)
+}
+
 @Test @MainActor func macVoiceSurvivesCompactIdentifierChangesAndRelaunch() throws {
     let store = TestDefaults()
     let fallback = macVoice("other", .default)

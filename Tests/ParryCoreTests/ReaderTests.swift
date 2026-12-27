@@ -312,7 +312,7 @@ import Testing
     preferences.save(to: store)
     let reader = Reader(store: store, checkAccess: { _ in true })
     reader.refreshVoices()
-    #expect(reader.voice == (reader.voices.first?.id ?? ""))
+    #expect(reader.voices.first { $0.id == reader.voice }?.language == reader.voices.first?.language)
     #expect(Preferences.load(from: store).voices == preferences.voices)
     if let installed = reader.voices.last {
         reader.preferences.voices["system"] = installed.id
