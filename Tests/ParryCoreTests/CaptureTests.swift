@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import CoreText
@@ -30,6 +31,51 @@ import Vision
     #expect(passage.words.map { text.substring(with: $0.range) } == ["one", "two", "three", "four"])
     #expect(passage.words.last?.rect.minX == CGFloat(document.range(of: "four").location))
     #expect(passage.lines.first?.rect.contains(point) == true)
+}
+
+@Test @MainActor func everyLetterFindsItsOwnLine() async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let view = NSTextView(frame: CGRect(x: 0, y: 0, width: 130, height: 400))
+    view.font = .systemFont(ofSize: 15)
+    view.string = "The 🦜 flew over the quiet harbor before sunrise.\r\n\nNobody on the boats noticed it."
+    let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    window.contentView = view
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    // This also makes the view use TextKit 1, which has the wrong line for the first letter of each one.
+    let text = view.string as NSString, layout = try #require(view.layoutManager)
+    let rows = (0..<text.length).map { index in
+        var glyphs = NSRange()
+        layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: index), effectiveRange: &glyphs)
+        return layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+    }
+    let title = window.title
+    let element = try await Task.detached {
+        let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        return try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first)
+    }.value
+    #expect(await Task.detached { rows.indices.map(element.line) }.value == rows)
+
+    let starts = Set(rows.map(\.location)).filter { NSMaxRange(rows[$0]) > $0 + 2 }.sorted()
+    #expect(starts.count >= 5)
+    let height = try #require(NSScreen.screens.first).frame.height
+    var detail = CaptureDetail.lines
+    detail.startAtWord = true
+    for start in starts {
+        let letter = view.accessibilityFrame(for: NSRange(location: start, length: 1))
+        let point = CGPoint(x: letter.midX, y: height - letter.midY)
+        let result = try await Task.detached { [detail] in
+            try CaptureAccessibility.pointed(at: point, hit: element, detail: detail)
+        }.value
+        guard case .complete(.found(let passage)) = result else { Issue.record("Nothing found at \(start)"); continue }
+        #expect(passage.startingAtPointedWord().text == text.substring(from: start))
+        #expect(passage.lines.allSatisfy { $0.rect.height < letter.height * 1.5 }, "Each line has its own marker")
+    }
 }
 
 @Test func pointedWordsTakePriorityEvenWhenTheHostReportsNothingVisible() throws {
