@@ -460,11 +460,40 @@ func speechRewritesOnlyClearNumbers(id: String, source: String, expected: String
 }
 
 @Test(arguments: [
+    ("2019年5月3日，2个，第2名，第29届，105人。", "二零一九年五月三日，两个，第二名，第二十九届，一百零五人。"),
+    ("08年01月05日，1990年代，90年代，2号，2月。", "零八年一月五日，一九九零年代，九十年代，二号，二月。"),
+    ("增长3.5%，2%，10万人，2万，2百，2.5个，100多人。", "增长百分之三点五，百分之二，十万人，两万，二百，二点五个，一百多人。"),
+    ("$42万，¥1,234，我有¥100元和$20美元。", "四十二万美元，一千二百三十四元，我有一百元和二十美元。"),
+    ("现在只要¥99", "现在只要九十九元"),
+    ("iPhone 15有 3 个摄像头，HK$100，5G网快40%。", "iPhone 15有 三 个摄像头，HK$100，5G网快百分之四十。"),
+    ("1到3个月，2、3个人，2015到2020年之间。", "一到三个月，两、三个人，二零一五到二零二零年之间。"),
+    ("用了2年，1、2个，第 2 名，第1、2名。", "用了两年，一、二个，第 二 名，第一、二名。"),
+    ("标价“￥99”，100张票。", "标价九十九元， 一百张票。"),
+    ("买了3个苹果、2个梨。", "买了三个苹果、两个梨。"),
+    // Never half of the numbers in a phrase.
+    ("从1到10，一共有35个。", nil), ("比分是3比2。", nil), ("他有2个号码，110和120。", nil), ("1米8的身高", nil),
+    // Shared scales, codes, durations, times and other notations.
+    ("预算是￥5至10万元。", nil), ("预算是￥5 至 10万元。", nil), ("预算是￥5至￥10万元。", nil), ("估值为￥5 万元。", nil),
+    ("售价￥100 元。", nil), ("总额为$100加元。", nil), ("价格为￥1，500元。", nil), ("票价为￥100—200元。", nil), ("发放“10”“20”元的券。", "发放10 20元的券。"), ("只要¥99起", nil), ("请拨110报警。", nil), ("毕业于985高校。", nil), ("人数达到12后，停止报名。", nil), ("007个", nil),
+    ("13812345678号", nil), ("房间302号", nil), ("有1200年历史", nil), ("距今1300年", nil), ("2年级", nil), ("10000000000000001元", nil),
+    ("9007199254740993元", nil), ("下午3:45分见。", nil), ("3-5天", nil), ("零下-5度", nil), ("1.2.3版", nil), ("1/3个", nil), ("¥1 234元", nil), ("$5 - 10万", nil),
+    ("I have ($5) and 5%.", nil),
+] as [(String, String?)])
+func speechSpellsOutClearMandarinNumbers(source: String, expected: String?) throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.language == "zh-CN" })
+    let phrase = SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count))
+    #expect(phrase.spokenText(for: voice) == expected ?? source)
+}
+
+@Test(arguments: [
     ("3", "At a meeting of the finance committee directors approved a bid of $42 million for a controlling interest in the holding company."),
     ("3", "At a meeting of the finance committee directors approved a bid of $42 to 45 million for a controlling interest in the holding company."),
     ("3", "The cost of the project is expected to increase from $5 to more than $10 million before construction is finished in September."),
     ("3", "The finance committee has now approved a total investment of $5 1/2 million for a controlling interest in the holding company and all of its subsidiaries."),
     ("28", "El Gobierno anunció este martes una nueva inversión de $42 millones de pesos para construir una nueva línea de trenes entre las dos ciudades."),
+    ("45", "该公司今天上午在北京举行的新闻发布会上宣布今年将向当地的慈善机构捐赠总计人民币￥5万元用于改善当地学校的教学设施。"),
+    ("45", "该公司今天上午在北京举行的新闻发布会上宣布今年将向当地的慈善机构捐赠总计人民币￥52000元用于改善当地学校的教学设施。"),
+    ("45", "根据本市最新公布的补贴标准，符合条件的家庭每月可以领取￥1，500元的住房补贴和交通补贴。"),
     ("35", "Pizzeria da Mario\nCapricciosa 9 €\nProsciutto e funghi 12 €\nMargherita 6 €\n4 formaggi 8 €\nDiavola 9 €\nPizza al prosciutto 10 €\nQuattro stagioni 11 €\nPizza vegetariana 8 €"),
 ])
 func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
