@@ -380,6 +380,7 @@ import Testing
     defer { helper.remove() }
     let speech = SpeechEngine(contents: helper.contents)
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    defer { reader.stop() }
     reader.lookup(for: .hover) { .unavailable }
     speech.prepare(provider: .system, quality: .full)
     // Neither should start a helper. Leave time for a wrong launch to appear.
