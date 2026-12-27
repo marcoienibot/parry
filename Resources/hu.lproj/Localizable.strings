@@ -19,6 +19,7 @@
 "loginInstall" = "Másolja a parry alkalmazást az Alkalmazások mappába, majd nyissa meg onnan.";
 "shortcut" = "Billentyűparancs";
 "shortcutHelp" = "Nyomja meg egyszer a felolvasáshoz, majd újra a leállításhoz. A kijelölt szöveg elsőbbséget élvez.";
+"startReadingFrom" = "Felolvasás kezdete";
 "record" = "Billentyűparancs rögzítése";
 "press" = "Nyomja le a billentyűket…";
 "invalid" = "Használjon betűt vagy számot a ⌘, ⌥ vagy ⌃ billentyűvel együtt.";
@@ -57,7 +58,7 @@
 "color" = "Szín";
 "opacity" = "Fedettség";
 "access" = "Kisegítő lehetőségek";
-"accessHelp" = "Engedélyezze a parry számára a kijelölt szöveg vagy a mutató alatti sortól a szöveg végéig tartó rész felolvasását.";
+"accessHelp" = "Engedélyezze a parry számára a kijelölt szöveg vagy a mutató helyétől a szöveg végéig tartó rész felolvasását.";
 "screen" = "Képernyőfelvétel";
 "screenHelp" = "Nem kötelező. Felismeri a szöveget képeken és olyan appokban, amelyek nem adnak hozzáférést a szöveghez. A képek ezen a Macen maradnak.";
 "accessSteps" = "Kattintson a + jelre, válassza ki a parryt, majd adja meg, mely appokból olvashat fel.";
@@ -72,7 +73,7 @@
 "failed" = "A szöveget nem sikerült felolvasni. Próbáljon másik hangot.";
 "reading" = "Felolvasás…";
 "ready" = "Kész";
-"guide" = "Jelöljön ki szöveget, vagy mutasson egy sorra, majd nyomja meg a billentyűparancsot.";
+"guide" = "Jelöljön ki szöveget, vagy mutasson oda, ahonnan a felolvasást kezdené, majd nyomja meg a billentyűparancsot.";
 "version" = "Verzió";
 "sourceCode" = "Forráskód";
 "checkUpdates" = "Frissítések keresése…";

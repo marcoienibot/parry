@@ -19,6 +19,7 @@
 "loginInstall" = "Kopiér parry til mappen Programmer, og åbn den derfra.";
 "shortcut" = "Tastaturgenvej";
 "shortcutHelp" = "Tryk én gang for at læse op og igen for at stoppe. Markeret tekst har forrang.";
+"startReadingFrom" = "Start oplæsning fra";
 "record" = "Optag genvej";
 "press" = "Tryk på en genvej…";
 "invalid" = "Brug et bogstav eller et tal sammen med ⌘, ⌥ eller ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Farve";
 "opacity" = "Opacitet";
 "access" = "Tilgængelighed";
-"accessHelp" = "Giv parry lov til at læse den markerede tekst op eller læse fra linjen under markøren til slutningen af teksten.";
+"accessHelp" = "Giv parry lov til at læse den markerede tekst op eller læse fra markørens position til slutningen af teksten.";
 "screen" = "Skærmoptagelse";
 "screenHelp" = "Valgfrit. Genkender tekst på billeder og i apps, der ikke giver adgang til tekst. Billederne forbliver på denne Mac.";
 "accessSteps" = "Klik på +, vælg parry, og vælg, hvilke apps den må læse fra.";
@@ -72,7 +73,7 @@
 "failed" = "Teksten kunne ikke læses op. Prøv en anden stemme.";
 "reading" = "Læser op…";
 "ready" = "Klar";
-"guide" = "Marker tekst, eller peg på en linje, og tryk derefter på genvejen.";
+"guide" = "Marker tekst, eller peg på det sted, hvor oplæsningen skal begynde, og tryk derefter på genvejen.";
 "version" = "Version";
 "sourceCode" = "Kildekode";
 "checkUpdates" = "Søg efter opdateringer…";

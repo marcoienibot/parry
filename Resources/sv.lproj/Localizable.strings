@@ -19,6 +19,7 @@
 "loginInstall" = "Kopiera parry till mappen Program och öppna det därifrån.";
 "shortcut" = "Kortkommando";
 "shortcutHelp" = "Tryck en gång för att läsa upp och en gång till för att stoppa. Markerad text har företräde.";
+"startReadingFrom" = "Börja läsa från";
 "record" = "Spela in kortkommando";
 "press" = "Tryck på ett kortkommando…";
 "invalid" = "Använd en bokstav eller siffra tillsammans med ⌘, ⌥ eller ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Färg";
 "opacity" = "Opacitet";
 "access" = "Hjälpmedel";
-"accessHelp" = "Tillåt parry att läsa upp markerad text eller läsa från raden under pekaren till slutet av texten.";
+"accessHelp" = "Tillåt parry att läsa upp markerad text eller läsa från pekarens position till slutet av texten.";
 "screen" = "Skärminspelning";
 "screenHelp" = "Valfritt. Känner igen text i bilder och i appar som inte ger tillgång till text. Bilderna stannar på den här Mac-datorn.";
 "accessSteps" = "Klicka på +, välj parry och välj sedan vilka appar den får läsa från.";
@@ -72,7 +73,7 @@
 "failed" = "Det gick inte att läsa upp texten. Prova en annan röst.";
 "reading" = "Läser upp…";
 "ready" = "Klar";
-"guide" = "Markera text eller peka på en rad och tryck sedan på kortkommandot.";
+"guide" = "Markera text eller peka där du vill att uppläsningen ska börja och tryck sedan på kortkommandot.";
 "version" = "Version";
 "sourceCode" = "Källkod";
 "checkUpdates" = "Sök efter uppdateringar…";

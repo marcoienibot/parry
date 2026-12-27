@@ -19,6 +19,7 @@
 "loginInstall" = "將 parry 複製到「應用程式」檔案夾，然後從該處打開。";
 "shortcut" = "鍵盤快速鍵";
 "shortcutHelp" = "按一次開始朗讀，再按一次停止。如果已選取文字，則只會朗讀選取的內容。";
+"startReadingFrom" = "朗讀起點";
 "record" = "錄製快速鍵";
 "press" = "請按下快速鍵…";
 "invalid" = "請搭配 ⌘、⌥ 或 ⌃ 使用字母或數字。";
@@ -47,8 +48,8 @@
 "preview" = "試聽";
 "sample" = "一隻綠色的鸚鵡飛過海面。";
 "scope" = "跟隨朗讀";
-"word" = "逐詞";
-"line" = "逐行";
+"word" = "字詞";
+"line" = "行";
 "off" = "關閉";
 "style" = "樣式";
 "fill" = "填滿";
@@ -57,7 +58,7 @@
 "color" = "顏色";
 "opacity" = "不透明度";
 "access" = "輔助使用";
-"accessHelp" = "允許 parry 朗讀所選文字，或從游標所在行讀到文字結尾。";
+"accessHelp" = "允許 parry 朗讀所選文字，或從游標所在位置讀到文字結尾。";
 "screen" = "螢幕錄製";
 "screenHelp" = "選用。辨識影像中的文字，以及不提供文字的 App 中的文字。影像只會留在這部 Mac 上。";
 "accessSteps" = "按一下「+」，選取 parry，然後選擇允許它讀取文字的 App。";
@@ -72,7 +73,7 @@
 "failed" = "無法朗讀這段文字。請試試其他聲音。";
 "reading" = "正在朗讀…";
 "ready" = "就緒";
-"guide" = "選取文字或將游標移至某一行，然後按下快速鍵。";
+"guide" = "選取文字或將游標移至想要開始朗讀的位置，然後按下快速鍵。";
 "version" = "版本";
 "sourceCode" = "原始碼";
 "checkUpdates" = "檢查更新…";

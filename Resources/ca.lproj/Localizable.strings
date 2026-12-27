@@ -19,6 +19,7 @@
 "loginInstall" = "Copia el parry a la carpeta Aplicacions i obre’l des d’allà.";
 "shortcut" = "Drecera de teclat";
 "shortcutHelp" = "Prem-la una vegada per llegir i una altra per aturar la lectura. El text seleccionat té prioritat.";
+"startReadingFrom" = "Comença a llegir des de";
 "record" = "Enregistra una drecera";
 "press" = "Prem una drecera…";
 "invalid" = "Fes servir una lletra o un número amb ⌘, ⌥ o ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Color";
 "opacity" = "Opacitat";
 "access" = "Accessibilitat";
-"accessHelp" = "Permet que parry llegeixi el text seleccionat o des de la línia sota el punter fins al final del text.";
+"accessHelp" = "Permet que parry llegeixi el text seleccionat o des de la posició del punter fins al final del text.";
 "screen" = "Gravació de la pantalla";
 "screenHelp" = "Opcional. Reconeix text en imatges i en apps que no donen accés al text. Les imatges es queden en aquest Mac.";
 "accessSteps" = "Fes clic a +, selecciona parry i tria de quines apps pot llegir el text.";
@@ -72,7 +73,7 @@
 "failed" = "No s’ha pogut llegir el text. Prova una altra veu.";
 "reading" = "S’està llegint…";
 "ready" = "A punt";
-"guide" = "Selecciona text o assenyala una línia i prem la drecera.";
+"guide" = "Selecciona text o assenyala on vols començar a llegir i prem la drecera.";
 "version" = "Versió";
 "sourceCode" = "Codi font";
 "checkUpdates" = "Cerca actualitzacions…";

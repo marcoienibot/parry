@@ -19,6 +19,7 @@
 "loginInstall" = "Copy parry to Applications and open it from there.";
 "shortcut" = "Keyboard shortcut";
 "shortcutHelp" = "Press once to read, again to stop. Selected text comes first.";
+"startReadingFrom" = "Start reading from";
 "record" = "Record shortcut";
 "press" = "Press a shortcut…";
 "invalid" = "Use a letter or number with ⌘, ⌥ or ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Color";
 "opacity" = "Opacity";
 "access" = "Accessibility";
-"accessHelp" = "Allow parry to read your selection or read from the line under the pointer to the end of the text.";
+"accessHelp" = "Allow parry to read your selection or read from the pointer to the end of the text.";
 "screen" = "Screen recording";
 "screenHelp" = "Optional. Recognize text in images and apps that don’t share text. Images stay on this Mac.";
 "accessSteps" = "Click +, select parry, then choose which apps it can read from.";
@@ -72,7 +73,7 @@
 "failed" = "Couldn’t read this text. Try another voice.";
 "reading" = "Reading…";
 "ready" = "Ready";
-"guide" = "Select text or point to a line, then press the shortcut.";
+"guide" = "Select text or point where you want to start, then press the shortcut.";
 "version" = "Version";
 "sourceCode" = "Source code";
 "checkUpdates" = "Check for Updates…";

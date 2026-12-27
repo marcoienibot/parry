@@ -19,6 +19,7 @@
 "loginInstall" = "Salin parry ke folder Aplikasi dan buka dari situ.";
 "shortcut" = "Pintasan papan kekunci";
 "shortcutHelp" = "Tekan sekali untuk membaca dan sekali lagi untuk berhenti. Teks yang dipilih diberi keutamaan.";
+"startReadingFrom" = "Mula membaca dari";
 "record" = "Rakam pintasan";
 "press" = "Tekan pintasan…";
 "invalid" = "Gunakan huruf atau nombor dengan ⌘, ⌥ atau ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Warna";
 "opacity" = "Kelegapan";
 "access" = "Kebolehcapaian";
-"accessHelp" = "Benarkan parry membaca teks yang dipilih atau membaca dari baris di bawah penuding hingga akhir teks.";
+"accessHelp" = "Benarkan parry membaca teks yang dipilih atau membaca dari kedudukan penuding hingga akhir teks.";
 "screen" = "Rakaman skrin";
 "screenHelp" = "Pilihan. Mengecam teks dalam imej dan app yang tidak memberikan akses kepada teks. Imej kekal pada Mac ini.";
 "accessSteps" = "Klik +, pilih parry, kemudian pilih app yang teksnya boleh dibaca oleh parry.";
@@ -72,7 +73,7 @@
 "failed" = "Teks ini tidak dapat dibaca. Cuba suara lain.";
 "reading" = "Sedang membaca…";
 "ready" = "Sedia";
-"guide" = "Pilih teks atau tuding pada baris, kemudian tekan pintasan.";
+"guide" = "Pilih teks atau letakkan penuding di tempat anda mahu mula membaca, kemudian tekan pintasan.";
 "version" = "Versi";
 "sourceCode" = "Kod sumber";
 "checkUpdates" = "Semak kemas kini…";

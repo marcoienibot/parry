@@ -74,6 +74,14 @@ extension Scope {
     }
 }
 
+extension Preferences {
+    func captureDetail(for trigger: Trigger) -> CaptureDetail {
+        var detail = scope.captureDetail
+        detail.startAtWord = trigger == .shortcut && startReadingFrom == .word
+        return detail
+    }
+}
+
 /// Speech reports UTF-16 positions within its utterance. When only part of
 /// the sample is spoken, the marker still uses the full text view's offsets.
 func previewRangeInSample(_ range: NSRange, selection: NSRange?) -> NSRange? {
@@ -442,7 +450,7 @@ struct Dwell {
     private func read(at point: CGPoint, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
         positionValid = true
-        let detail = preferences.scope.captureDetail
+        let detail = preferences.captureDetail(for: trigger)
         if local || NSApp.isActive {
             if let passage = sampleView?.passage(at: point, detail: detail) {
                 if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger, source: .sample) }

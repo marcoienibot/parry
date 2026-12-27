@@ -328,6 +328,7 @@ import Testing
     store.set(true, forKey: "introduced")
     var changed = Preferences()
     changed.hover = true
+    changed.startReadingFrom = .line
     changed.delay = 1.5
     changed.provider = .system
     changed.quality = .compact

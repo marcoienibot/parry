@@ -19,6 +19,7 @@
 "loginInstall" = "Nakili parry kwenye folda ya Programu na uifungue kutoka hapo.";
 "shortcut" = "Njia ya mkato ya kibodi";
 "shortcutHelp" = "Bonyeza mara moja ili kusoma na tena ili kusitisha. Maandishi yaliyochaguliwa yanapewa kipaumbele.";
+"startReadingFrom" = "Mwanzo wa kusoma";
 "record" = "Rekodi njia ya mkato";
 "press" = "Bonyeza vitufe vya njia ya mkato…";
 "invalid" = "Tumia herufi au tarakimu pamoja na ⌘, ⌥ au ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Rangi";
 "opacity" = "Ukolezi wa rangi";
 "access" = "Ufikivu";
-"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au isome kuanzia mstari ulio chini ya kishale hadi mwisho wa maandishi.";
+"accessHelp" = "Ruhusu parry isome maandishi yaliyochaguliwa au isome kuanzia mahali kishale kilipo hadi mwisho wa maandishi.";
 "screen" = "Kurekodi skrini";
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
 "accessSteps" = "Bofya +, chagua parry, kisha uchague programu ambazo inaweza kusoma maandishi yake.";
@@ -72,7 +73,7 @@
 "failed" = "Imeshindikana kusoma maandishi haya. Jaribu sauti nyingine.";
 "reading" = "Inasoma…";
 "ready" = "Tayari";
-"guide" = "Chagua maandishi au elekeza kishale kwenye mstari, kisha bonyeza vitufe vya njia ya mkato.";
+"guide" = "Chagua maandishi au elekeza kishale unapotaka usomaji uanze, kisha bonyeza vitufe vya njia ya mkato.";
 "version" = "Toleo";
 "sourceCode" = "Msimbo chanzo";
 "checkUpdates" = "Tafuta masasisho…";

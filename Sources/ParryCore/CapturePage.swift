@@ -52,7 +52,7 @@ enum CapturePage {
         }
     }
 
-    static func read(path: [AXUIElement], at point: CGPoint, detail: CaptureDetail) -> Passage? {
+    static func read(path: [AXUIElement], at point: CGPoint, character: Int?, detail: CaptureDetail) -> Passage? {
         guard let hit = path.first, hit.role == kAXStaticTextRole else { return nil }
         var ancestors = [(element: AXUIElement, role: String)]()
         for ancestor in path.dropFirst() {
@@ -61,10 +61,10 @@ enum CapturePage {
             if documents.contains(role) { break }
             guard containers.contains(role) else { return nil }
         }
-        guard let root = ancestors.last, documents.contains(root.role),
-              let first = CaptureAccessibility.pointedText(in: hit, at: point, detail: detail)
-                ?? CaptureAccessibility.label(in: hit, at: point, detail: detail)
-                ?? staticText(in: hit, at: point, detail: detail) else { return nil }
+        guard let root = ancestors.last, documents.contains(root.role) else { return nil }
+        guard let first = CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
+                ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
+                ?? staticText(in: hit, at: point, character: character, detail: detail) else { return nil }
 
         // Collect speech before measuring any more words. A long or offscreen
         // paragraph still belongs in the reading even when geometry runs out.
@@ -97,7 +97,7 @@ enum CapturePage {
                                                last: text.last, first: run.first)
                 text.append(separator)
                 length += separator.utf16.count
-                if detail != .none { fragments.append((element, run, length, attributes.frame)) }
+                if detail.measureLines { fragments.append((element, run, length, attributes.frame)) }
                 text.append(run)
                 length += run.utf16.count
                 previous = flow
@@ -151,15 +151,21 @@ enum CapturePage {
 
         let page = root.element
         var lines = Array(first.lines.prefix(1)) // The hit confirms this row even when the host clips it.
-        guard detail != .none, !Task.isCancelled, var viewport = page.frame else {
-            return wholeLine(of: Passage(text: text, lines: lines), first: first, hit: hit, levels: levels, detail: detail)
+        func finish(words: [TextBox] = [], viewport: CGRect = .infinite) -> Passage {
+            var passage = Passage(text: text, words: words, lines: lines)
+            // Joining runs changes the line's frame. Never retry a missed hit against it.
+            passage.pointedCharacter = first.pointedCharacter
+            return wholeLine(of: passage, first: first, hit: hit, levels: levels, detail: detail, viewport: viewport)
+        }
+        guard detail.measureLines, !Task.isCancelled, var viewport = page.frame else {
+            return finish()
         }
         // A web area can extend far beyond the browser's visible content.
         for ancestor in path.drop(while: { $0 != page }).dropFirst() {
             if let clip = ancestor.frame { viewport = viewport.intersection(clip) }
         }
         lines += first.lines.dropFirst().filter { viewport.contains($0.rect) }
-        var words = first.words.filter { viewport.contains($0.rect) }
+        var words = detail.measureWords ? first.words.filter { viewport.contains($0.rect) } : []
         let limit = ContinuousClock.now + .milliseconds(300)
         for (element, run, offset, frame) in fragments {
             guard !Task.isCancelled, .now < limit, lines.count < 128, words.count < 512 else { break }
@@ -176,8 +182,7 @@ enum CapturePage {
             lines += layout.lines.compactMap(shifted).prefix(128 - lines.count)
             words += layout.words.compactMap(shifted).prefix(512 - words.count)
         }
-        return wholeLine(of: Passage(text: text, words: words, lines: lines), first: first, hit: hit, levels: levels,
-                         detail: detail, viewport: viewport)
+        return finish(words: words, viewport: viewport)
     }
 
     /// The elements next to the pointed one, or next to one of its ancestors.
@@ -265,7 +270,7 @@ enum CapturePage {
                 }
                 if !forward {
                     prepend(piece + (gap(rect, frame) > 2 ? Flow.space(between: near, and: edge) : ""))
-                    if detail == .words {
+                    if detail.measureWords {
                         words = CaptureLayout.selection(text: piece, range: row, visible: nil, deadline: deadline,
                                                         lineAt: { _ in nil }, bounds: bounds).words + words
                     }
@@ -296,8 +301,10 @@ enum CapturePage {
         let line = TextBox(range: NSRange(location: 0, length: length), rect: pointed.rect.union(frame.intersection(viewport)))
         words = words.filter { viewport.contains($0.rect) }.map { shifted($0, by: -blank) }
             + passage.words.map { shifted($0, by: offset) }
-        return Passage(text: head + passage.text, words: Array(words.prefix(512)),
-                       lines: [line] + lines.map { shifted($0, by: offset) })
+        var result = Passage(text: head + passage.text, words: Array(words.prefix(512)),
+                             lines: [line] + lines.map { shifted($0, by: offset) })
+        result.pointedCharacter = passage.pointedCharacter.map { $0 + offset }
+        return result
     }
 
     private static func shifted(_ box: TextBox, by offset: Int) -> TextBox {
@@ -307,7 +314,8 @@ enum CapturePage {
     /// Web static text often supports AXBoundsForRange but not AXRangeForLine.
     /// Locate the physical row by its glyphs instead of guessing from the
     /// paragraph's height. CaptureLayout still verifies the horizontal hit.
-    private static func staticText(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
+    private static func staticText(in element: AXUIElement, at point: CGPoint, character: Int?,
+                                   detail: CaptureDetail) -> Passage? {
         guard let value = element.value(kAXValueAttribute) as? NSString, value.length > 0 else { return nil }
         let deadline = ContinuousClock.now + .milliseconds(750)
         var canContinue: Bool { !Task.isCancelled && .now < deadline }
@@ -315,7 +323,7 @@ enum CapturePage {
         func read(_ row: NSRange) -> Passage? {
             guard canContinue else { return nil }
             return CaptureLayout.pointed(at: point, line: row, raw: value.substring(with: row), detail: detail,
-                                         textFrom: value.substring(from:), visible: nil,
+                                         character: character, textFrom: value.substring(from:), visible: nil,
                                          lineAt: { visualLine(at: $0, text: value, in: element) },
                                          bounds: { element.bounds(for: visible($0, in: value)) })
         }

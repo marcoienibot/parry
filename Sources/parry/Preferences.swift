@@ -7,6 +7,7 @@ func L(_ key: String) -> String {
 }
 
 enum Scope: String, Codable, CaseIterable { case word, line, off }
+enum ReadingStart: String, Codable, CaseIterable { case word, line }
 enum Mark: String, Codable, CaseIterable { case fill, outline, underline }
 
 struct Tint: Codable, Equatable {
@@ -27,6 +28,7 @@ struct Preferences: Codable, Equatable {
     var hover = false
     var delay = 0.8
     var shortcut = Shortcut.standard
+    var startReadingFrom = ReadingStart.word
     var providerID = SpeechProvider.kokoro.rawValue
     var voices: [String: String] = [:]
     var quality = KokoroQuality.full
@@ -45,6 +47,7 @@ struct Preferences: Codable, Equatable {
         hover = (try? c.decode(Bool.self, forKey: .hover)) ?? hover
         delay = (try? c.decode(Double.self, forKey: .delay)) ?? delay
         shortcut = (try? c.decode(Shortcut.self, forKey: .shortcut)) ?? shortcut
+        startReadingFrom = (try? c.decode(ReadingStart.self, forKey: .startReadingFrom)) ?? startReadingFrom
         providerID = (try? c.decode(String.self, forKey: .providerID)) ?? providerID
         if SpeechProvider(rawValue: providerID) == nil { providerID = SpeechProvider.kokoro.rawValue }
         voices = (try? c.decode([String: String].self, forKey: .voices)) ?? voices

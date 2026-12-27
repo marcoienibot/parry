@@ -19,6 +19,7 @@
 "loginInstall" = "Sao chép parry vào thư mục Ứng dụng rồi mở từ đó.";
 "shortcut" = "Phím tắt";
 "shortcutHelp" = "Nhấn một lần để đọc và nhấn lần nữa để dừng. Văn bản được chọn sẽ được ưu tiên.";
+"startReadingFrom" = "Bắt đầu đọc từ";
 "record" = "Ghi phím tắt";
 "press" = "Nhấn phím tắt…";
 "invalid" = "Dùng một chữ cái hoặc chữ số cùng với ⌘, ⌥ hoặc ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Màu";
 "opacity" = "Độ mờ đục";
 "access" = "Trợ năng";
-"accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc đọc từ dòng bên dưới con trỏ đến hết văn bản.";
+"accessHelp" = "Cho phép parry đọc văn bản đã chọn hoặc đọc từ vị trí con trỏ đến hết văn bản.";
 "screen" = "Ghi màn hình";
 "screenHelp" = "Không bắt buộc. Nhận dạng văn bản trong hình ảnh và ứng dụng không cho phép truy cập văn bản. Hình ảnh không rời khỏi máy Mac này.";
 "accessSteps" = "Bấm vào +, chọn parry, rồi chọn các ứng dụng mà parry được phép đọc văn bản.";
@@ -72,7 +73,7 @@
 "failed" = "Không thể đọc văn bản này. Hãy thử giọng khác.";
 "reading" = "Đang đọc…";
 "ready" = "Sẵn sàng";
-"guide" = "Chọn văn bản hoặc trỏ vào một dòng, sau đó nhấn phím tắt.";
+"guide" = "Chọn văn bản hoặc trỏ vào vị trí bạn muốn bắt đầu đọc, sau đó nhấn phím tắt.";
 "version" = "Phiên bản";
 "sourceCode" = "Mã nguồn";
 "checkUpdates" = "Kiểm tra bản cập nhật…";

@@ -4,8 +4,16 @@ import Foundation
 import ScreenCaptureKit
 import Vision
 
-/// Hover retains the line frame in every mode so dwell suppression can use it.
-public enum CaptureDetail: Sendable { case words, lines, none }
+/// The reading start and the highlight are independent. Even with highlighting
+/// off, a shortcut may need word positions on the pointed row.
+public struct CaptureDetail: Sendable, Equatable {
+    public static let words = CaptureDetail(measureLines: true, measureWords: true)
+    public static let lines = CaptureDetail(measureLines: true, measureWords: false)
+    public static let none = CaptureDetail(measureLines: false, measureWords: false)
+
+    let measureLines, measureWords: Bool
+    package var startAtWord = false
+}
 
 package enum CaptureResult: Sendable {
     case found(Passage)
@@ -34,7 +42,9 @@ public final class TextCapture: Sendable {
     package func readResult(at point: CGPoint, allowOCR: Bool, detail: CaptureDetail,
                             ignoringSelection: Int? = nil) async -> CaptureResult {
         guard point.x.isFinite, point.y.isFinite, !Task.isCancelled else { return .blocked }
-        return await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
+        let result = await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
+        guard detail.startAtWord, case .found(let passage) = result else { return result }
+        return .found(passage.startingAtPointedWord())
     }
 }
 
@@ -119,13 +129,14 @@ enum CaptureOCR {
         let text = candidate.string
         let full = NSRange(location: 0, length: text.utf16.count)
         let lines = [TextBox(range: full, rect: line)]
-        guard detail == .words else { return Passage(text: text, lines: lines) }
+        guard detail.measureWords || detail.startAtWord else { return Passage(text: text, lines: lines) }
         var words = [TextBox]()
         text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, range, _, _ in
             if let observation = try? candidate.boundingBox(for: range) {
                 words.append(TextBox(range: NSRange(range, in: text), rect: screenRect(observation.boundingBox, in: crop)))
             }
         }
-        return Passage(text: text, words: words, lines: lines)
+        let passage = Passage(text: text, words: words, lines: lines)
+        return detail.startAtWord ? passage.locatingWord(under: point) : passage
     }
 }

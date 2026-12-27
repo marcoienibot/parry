@@ -19,6 +19,7 @@
 "loginInstall" = "Kopioi parry Ohjelmat-kansioon ja avaa se sieltä.";
 "shortcut" = "Näppäinoikotie";
 "shortcutHelp" = "Aloita lukeminen painamalla kerran ja lopeta painamalla uudelleen. Valittu teksti on etusijalla.";
+"startReadingFrom" = "Lukemisen aloituskohta";
 "record" = "Tallenna oikotie";
 "press" = "Paina näppäinoikotietä…";
 "invalid" = "Käytä kirjainta tai numeroa yhdessä näppäimen ⌘, ⌥ tai ⌃ kanssa.";
@@ -57,7 +58,7 @@
 "color" = "Väri";
 "opacity" = "Peittävyys";
 "access" = "Käyttöapu";
-"accessHelp" = "Anna parrylle lupa lukea valittu teksti tai lukea osoittimen alla olevalta riviltä tekstin loppuun asti.";
+"accessHelp" = "Anna parrylle lupa lukea valittu teksti tai lukea osoittimen kohdalta tekstin loppuun asti.";
 "screen" = "Näytön tallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
 "accessSteps" = "Klikkaa +, valitse parry ja valitse, mistä apeista se saa lukea.";
@@ -72,7 +73,7 @@
 "failed" = "Tekstiä ei voitu lukea. Kokeile toista ääntä.";
 "reading" = "Luetaan…";
 "ready" = "Valmis";
-"guide" = "Valitse teksti tai osoita riviä ja paina sitten näppäinoikotietä.";
+"guide" = "Valitse teksti tai osoita kohtaa, josta haluat aloittaa, ja paina sitten näppäinoikotietä.";
 "version" = "Versio";
 "sourceCode" = "Lähdekoodi";
 "checkUpdates" = "Etsi päivityksiä…";

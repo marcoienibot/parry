@@ -19,6 +19,7 @@
 "loginInstall" = "Skopírujte parry do priečinka Aplikácie a otvorte ho odtiaľ.";
 "shortcut" = "Klávesová skratka";
 "shortcutHelp" = "Jedným stlačením spustíte čítanie a ďalším ho zastavíte. Označený text má prednosť.";
+"startReadingFrom" = "Začiatok čítania";
 "record" = "Zaznamenať skratku";
 "press" = "Stlačte klávesovú skratku…";
 "invalid" = "Použite písmeno alebo číslicu spolu s ⌘, ⌥ alebo ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Farba";
 "opacity" = "Krytie";
 "access" = "Prístupnosť";
-"accessHelp" = "Povoľte apke parry čítať označený text alebo čítať od riadka pod ukazovateľom až do konca textu.";
+"accessHelp" = "Povoľte apke parry čítať označený text alebo čítať od pozície ukazovateľa až do konca textu.";
 "screen" = "Nahrávanie obrazovky";
 "screenHelp" = "Voliteľné. Rozpozná text na obrázkoch a v apkách, ktoré neposkytujú prístup k textu. Obrázky zostanú na tomto Macu.";
 "accessSteps" = "Kliknite na +, vyberte parry a zvoľte apky, z ktorých môže čítať.";
@@ -72,7 +73,7 @@
 "failed" = "Tento text sa nepodarilo prečítať. Skúste iný hlas.";
 "reading" = "Čítanie…";
 "ready" = "Pripravené";
-"guide" = "Označte text alebo ukážte na riadok a stlačte klávesovú skratku.";
+"guide" = "Označte text alebo ukážte, odkiaľ začať čítať, a stlačte klávesovú skratku.";
 "version" = "Verzia";
 "sourceCode" = "Zdrojový kód";
 "checkUpdates" = "Vyhľadať aktualizácie…";

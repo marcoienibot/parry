@@ -30,10 +30,69 @@ public struct Passage: Equatable, Sendable {
     public let words: [TextBox]
     public let lines: [TextBox]
     public let isSelection: Bool
+
+    // Resolved before web runs are joined and their highlights clipped to the viewport.
+    var pointedCharacter: Int?
+
     public init(text: String, words: [TextBox] = [], lines: [TextBox] = [], isSelection: Bool = false) {
         self.text = text
         self.words = words
         self.lines = lines
         self.isSelection = isSelection
+    }
+
+    /// Prefer an exact box to a caret at a word boundary. Overlapping boxes or
+    /// a host returning the whole line for a partial range need a native hit.
+    func locatingWord(under point: CGPoint, fallback: Int? = nil) -> Passage {
+        guard let line = lines.first else { return self }
+        var result = self
+        result.pointedCharacter = fallback.flatMap { NSLocationInRange($0, line.range) ? $0 : nil }
+        var hit: Int?
+        for word in words where NSLocationInRange(word.range.location, line.range) {
+            // A glyph at a web wrap can span two rows. Allow the same vertical
+            // rounding as the row hit, without extending words into the gaps.
+            guard word.rect.height <= line.rect.height * 1.5,
+                  word.rect.insetBy(dx: 0, dy: -3).contains(point) else { continue }
+            if word.range != line.range, word.rect.contains(line.rect) { continue }
+            guard hit == nil else { return result }
+            hit = word.range.location
+        }
+        if let hit { result.pointedCharacter = hit }
+        return result
+    }
+
+    /// Resolve the word after joining web runs. A style change can split one
+    /// word into several boxes, and a preceding link can shift all the offsets.
+    package func startingAtPointedWord() -> Passage {
+        guard !isSelection, let line = lines.first, let index = pointedCharacter,
+              NSLocationInRange(index, line.range) else { return self }
+        let source = text as NSString
+        var start = 0
+        source.enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, range, _, stop in
+            if NSLocationInRange(index, range) { start = range.location }
+            if NSMaxRange(range) > index { stop.pointee = true }
+        }
+        // Keep signs in “−5” and “$100”, but leave the hyphen in “well-known” behind.
+        var prefix = String.Index(utf16Offset: start, in: text)
+        if text[prefix...].first?.isNumber == true, text[..<prefix].last?.isCurrencySymbol == true {
+            let currency = ["US$", "R$"].first { text[..<prefix].hasSuffix($0) }
+            text.formIndex(&prefix, offsetBy: -(currency?.count ?? 1))
+            // In “$10–$20” the dash separates amounts, but “$” belongs to the second one.
+            if let c = text[..<prefix].last, c.isPunctuation || c.isMathSymbol { start = prefix.utf16Offset(in: text) }
+        }
+        while let c = text[..<prefix].last, c.isPunctuation || c.isMathSymbol || c.isCurrencySymbol {
+            text.formIndex(before: &prefix)
+        }
+        if text[..<prefix].last?.isWhitespace != false { start = prefix.utf16Offset(in: text) }
+        guard start > 0 else { return self }
+        // Keep the entire first row's rectangle for line highlighting and dwell
+        // suppression. Only the text and its UTF-16 offsets change.
+        func rebased(_ box: TextBox) -> TextBox? {
+            let end = NSMaxRange(box.range) - start
+            let location = max(0, box.range.location - start)
+            guard end > location else { return nil }
+            return TextBox(range: NSRange(location: location, length: end - location), rect: box.rect)
+        }
+        return Passage(text: source.substring(from: start), words: words.compactMap(rebased), lines: lines.compactMap(rebased))
     }
 }

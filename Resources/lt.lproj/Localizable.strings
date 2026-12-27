@@ -19,6 +19,7 @@
 "loginInstall" = "Nukopijuokite „parry“ į programų aplanką ir atidarykite iš jo.";
 "shortcut" = "Klavišų derinys";
 "shortcutHelp" = "Paspauskite kartą, kad pradėtumėte skaityti, ir dar kartą, kad sustabdytumėte. Pirmenybė teikiama pažymėtam tekstui.";
+"startReadingFrom" = "Skaitymo pradžia";
 "record" = "Įrašyti derinį";
 "press" = "Paspauskite klavišų derinį…";
 "invalid" = "Naudokite raidę arba skaitmenį kartu su ⌘, ⌥ arba ⌃.";
@@ -57,7 +58,7 @@
 "color" = "Spalva";
 "opacity" = "Nepermatomumas";
 "access" = "Prieinamumas";
-"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba skaityti nuo eilutės po žymikliu iki teksto pabaigos.";
+"accessHelp" = "Leiskite „parry“ skaityti pažymėtą tekstą arba skaityti nuo žymiklio vietos iki teksto pabaigos.";
 "screen" = "Ekrano įrašymas";
 "screenHelp" = "Nebūtina. Atpažįsta tekstą vaizduose ir programose, kurios nesuteikia prieigos prie teksto. Vaizdai lieka šiame „Mac“ kompiuteryje.";
 "accessSteps" = "Spustelėkite +, pasirinkite „parry“, tada nurodykite, iš kurių programų galima skaityti.";
@@ -72,7 +73,7 @@
 "failed" = "Nepavyko perskaityti šio teksto. Išbandykite kitą balsą.";
 "reading" = "Skaitoma…";
 "ready" = "Paruošta";
-"guide" = "Pažymėkite tekstą arba užveskite žymiklį ant eilutės ir paspauskite klavišų derinį.";
+"guide" = "Pažymėkite tekstą arba užveskite žymiklį ten, kur norite pradėti skaityti, ir paspauskite klavišų derinį.";
 "version" = "Versija";
 "sourceCode" = "Pirminis kodas";
 "checkUpdates" = "Ieškoti naujinių…";

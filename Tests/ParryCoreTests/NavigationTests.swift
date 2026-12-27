@@ -60,7 +60,7 @@ import Testing
 }
 
 @Test func settingsSearchIncludesShortcutInstructions() {
-    for key in ["record", "guide", "press"] {
+    for key in ["record", "guide", "press", "startReadingFrom", "word", "line"] {
         #expect(Page.general.matches(L(key)))
     }
 }
