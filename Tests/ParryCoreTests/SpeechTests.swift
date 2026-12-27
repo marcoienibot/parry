@@ -393,6 +393,22 @@ func speechRewritesPunctuationOnlyForSynthesis(id: String, source: String, expec
     #expect(phrase.onsets.allSatisfy { NSMaxRange($0.range) <= source.utf16.count })
 }
 
+private func highlighted(_ source: String) -> [String] {
+    SpeechPhrases(source).flatMap(\.onsets).map { (source as NSString).substring(with: $0.range) }
+}
+
+@Test func speechKeepsEtAlWithTheFollowingVerb() {
+    let source = "Smith et al. found the same pattern."
+    #expect(SpeechPhrases(source).map(\.text) == [source])
+    #expect(highlighted(source) == ["Smith", "et", "al", "found", "the", "same", "pattern"])
+    #expect(SpeechPhrases("Smith et al. (2019) agree.").map(spoken) == ["Smith et al (2019) agree."])
+    #expect(SpeechPhrases("They asked Smith et al. 3 people responded.").map(\.text)
+        == ["They asked Smith et al.", "3 people responded."])
+    for end in ["We asked Al.", "See Smith et al."] {
+        #expect(SpeechPhrases(end + " They agreed.").map(\.text) == [end, "They agreed."])
+    }
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
