@@ -8,7 +8,7 @@ frameworks="$contents/Frameworks"
 resources="$contents/Resources"
 model="$resources/Kokoro"
 licenses="$resources/SpeechLicenses"
-mkdir -p "$cache/licenses" "$frameworks" "$contents/Helpers" "$model" "$licenses"
+mkdir -p "$cache/licenses" "$frameworks" "$contents/Helpers" "$resources" "$licenses"
 temp=$(mktemp -d "$cache/stage.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 
@@ -47,12 +47,14 @@ tar xjf "$cache/kokoro.tar.bz2" -C "$temp"
 # Both v1.0 archives have identical voices, language data and licenses.
 tar xjf "$cache/kokoro-full.tar.bz2" -C "$temp" "$full/model.onnx"
 cp "$temp/$lib/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$frameworks/"
+rm -rf "$model"
+mkdir "$model"
 cp -R "$temp/$weights/"{model.int8.onnx,tokens.txt,voices.bin,espeak-ng-data,lexicon-zh.txt,LICENSE} "$model/"
-cp "$temp/$full/model.onnx" "$model/"
-# Idle threads sleep instead of spinning. Full precision also skips repacking its
-# weights, which shortens loading and saves memory.
+# Idle threads sleep instead of spinning. Full precision also uses its weights from the
+# mapped file, without repacking or copying them, which saves memory.
 echo SessionConfig.session.intra_op.allow_spinning=0 | tee "$model/model.int8.cfg" > "$model/model.cfg"
-echo SessionConfig.session.disable_prepacking=1 >> "$model/model.cfg"
+printf 'SessionConfig.session.%s=1\n' disable_prepacking use_memory_mapped_ort_model \
+    use_ort_model_bytes_for_initializers >> "$model/model.cfg"
 cp "$cache/licenses/"{eSpeak-GPL,piper-phonemize,ONNX-Notices,ONNX-Runtime,Sherpa}.txt docs/speech.md "$licenses/"
 
 helper="$contents/Helpers/parry-speech"
@@ -61,6 +63,17 @@ xcrun clang -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=27.0 -I"$cache" S
 for file in "$frameworks/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$helper"; do
     codesign --force --sign - "$file"
 done
+
+# ONNX Runtime can only map models in its own format, so let the helper load the original and save it.
+helper=$(realpath "$helper")
+(
+    cd "$temp/$weights"
+    mv "../$full/model.onnx" model.ort
+    printf 'SessionConfig.session.%s\n' load_model_format=ONNX save_model_format=ORT \
+        optimized_model_filepath=mapped.ort > model.cfg
+    "$helper" < /dev/null
+)
+mv "$temp/$weights/mapped.ort" "$model/model.ort"
 
 if [[ ${2-} == --sources ]]; then
     fetch espeak.zip e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd "https://github.com/${espeak%/*}/archive/${espeak##*/}.zip"

@@ -12,18 +12,18 @@ Choose the voice that matches the text. The 49 Kokoro choices cover American and
 
 In **Voice → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
 
-The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. On an M1 Pro, the helper peaked at about 630 MiB with full precision and 450 MiB with 8-bit weights. Both generate audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
+The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. On an M1 Pro, the helper peaked at about 250 MiB with full precision and 500 MiB with 8-bit weights. That leaves out the full-precision weights that are mapped from disk, up to 310 MiB. With them, full precision takes about 575 MiB while macOS has memory to spare. Both generate audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
 
-The helper uses four CPU threads for full precision and two for 8-bit weights. Each model has an ONNX Runtime settings file beside it, `model.cfg` or `model.int8.cfg`. sherpa-onnx reads it at startup and exits if it is missing. For both models, idle threads sleep instead of spinning. Full precision also skips repacking its weights while loading.
+The helper uses four CPU threads for full precision and two for 8-bit weights. Each model has an ONNX Runtime settings file beside it, `model.cfg` or `model.int8.cfg`. sherpa-onnx reads it at startup and exits if it is missing. For both models, idle threads sleep instead of spinning. Full precision also maps its weights from disk instead of copying or repacking them. macOS can drop mapped weights when memory is short and read them again later.
 
-These are medians of three runs on an M1 Pro, compared with two threads and ONNX Runtime's defaults:
+These are medians of three runs on an M1 Pro, compared with two threads and ONNX Runtime's defaults. The memory row compares the original full-precision model with the mapped one. The speeds were measured before the model was mapped, which didn't noticeably change them:
 
 | | Defaults | Bundled settings |
 | --- | --- | --- |
 | Full precision, cold start to first audio (91 characters) | 2.68 s | 1.79 s |
 | Full precision, time per second of audio | 0.44 s | 0.28 s |
 | Full precision, CPU time per second of audio | 0.87 s | 0.87 s |
-| Full precision, peak memory | 671 MiB | 633 MiB |
+| Full precision, peak memory without mapped weights | 724 MiB | 253 MiB |
 | 8-bit, time per second of audio | 0.65 s | 0.66 s |
 | 8-bit, CPU time per second of audio | 0.95 s | 0.79 s |
 
@@ -42,7 +42,7 @@ With a built app, run `PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swif
 
 ## Building the helper
 
-Run `scripts/prepare-speech.sh path/to/parry.app/Contents --sources` from the repository root on Apple silicon with the macOS 27 Command Line Tools. The script checks downloaded archives and notices against pinned SHA-256 digests, writes the ONNX Runtime settings, builds the helper, signs its libraries and executable, and writes `.work/speech/parry-speech-sources.zip` for redistribution alongside the DMG. Omit `--sources` for a local development build.
+Run `scripts/prepare-speech.sh path/to/parry.app/Contents --sources` from the repository root on Apple silicon with the macOS 27 Command Line Tools. The script checks downloaded archives and notices against pinned SHA-256 digests, writes the ONNX Runtime settings, builds the helper, signs its libraries and executable, uses the helper to convert the full-precision model, and writes `.work/speech/parry-speech-sources.zip` for redistribution alongside the DMG. Omit `--sources` for a local development build.
 
 The stand-alone parry-speech helper is distributed under GPL-3.0-or-later without warranty. It reads UTF-8 input from a private pipe and writes PCM WAV output, without most of the silence before the voice. See the [parry release](https://github.com/marcoienibot/parry/releases) for source archives, build instructions and the app source. The helper's linked libraries include the components below. The app contains licenses and notices in Contents/Resources/SpeechLicenses and the model license in Contents/Resources/Kokoro.
 
@@ -50,4 +50,4 @@ The stand-alone parry-speech helper is distributed under GPL-3.0-or-later withou
 - [eSpeak NG](https://github.com/csukuangfj/espeak-ng/tree/ed530aa113046142eb5115cf2fc9157854d0ffe1) by Jonathan Duddington and contributors, GPL-3.0-or-later. Includes pronunciation data.
 - [piper-phonemize](https://github.com/csukuangfj/piper-phonemize/tree/f3ff95afc03640bc1399e113e83361192a2fafb4) by Michael Hansen, MIT.
 - [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) by Microsoft, MIT.
-- Kokoro by hexgrad, Apache-2.0.
+- Kokoro by hexgrad, Apache-2.0. `model.ort` is the full-precision `model.onnx` from the sherpa-onnx archive, changed by the build into ONNX Runtime's own format so that it can be mapped. The weights are the same, and ONNX Runtime applied its graph optimizations. Each conversion gives a file with a different checksum.

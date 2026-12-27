@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
     alarm(30);
     const int compact = argc == 2;
     SherpaOnnxOfflineTtsConfig config = {0};
-    config.model.kokoro.model = compact ? "model.int8.onnx" : "model.onnx";
+    config.model.kokoro.model = compact ? "model.int8.onnx" : "model.ort";
     config.model.kokoro.voices = "voices.bin";
     config.model.kokoro.tokens = "tokens.txt";
     config.model.kokoro.data_dir = "espeak-ng-data";

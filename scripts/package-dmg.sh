@@ -47,7 +47,7 @@ done
 shopt -s nullglob
 for resource in Frameworks/{libonnxruntime,libsherpa-onnx-c-api}.dylib \
     Resources/parry.icns Resources/*.svg Resources/*.txt Resources/*.lproj/Localizable.strings \
-    Resources/Kokoro/{model,model.int8}.{onnx,cfg} \
+    Resources/Kokoro/{model.ort,model.int8.onnx,model.cfg,model.int8.cfg} \
     Resources/Kokoro/{tokens.txt,voices.bin,lexicon-zh.txt,LICENSE} \
     Resources/Kokoro/espeak-ng-data/{phondata,phonindex,phontab} \
     Resources/SpeechLicenses/{eSpeak-GPL,piper-phonemize,ONNX-Notices,ONNX-Runtime,Sherpa}.txt \
