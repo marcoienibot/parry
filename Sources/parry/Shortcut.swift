@@ -69,8 +69,11 @@ struct Shortcut: Codable, Equatable {
         guard handler != nil else { return false }
         var next: EventHotKeyRef?
         let id = EventHotKeyID(signature: 0x50525259, id: 1)
-        guard RegisterEventHotKey(shortcut.code, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &next) == noErr
-        else { return false }
+        let target = GetApplicationEventTarget()
+        // A shared registration succeeds silently under another app's exclusive hot key.
+        guard RegisterEventHotKey(shortcut.code, shortcut.modifiers, id, target, UInt32(kEventHotKeyExclusive), &next) == noErr,
+              UnregisterEventHotKey(next) == noErr,
+              RegisterEventHotKey(shortcut.code, shortcut.modifiers, id, target, 0, &next) == noErr else { return false }
         if let reference { UnregisterEventHotKey(reference) }
         reference = next
         return true

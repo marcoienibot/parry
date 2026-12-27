@@ -312,6 +312,12 @@ struct Dwell {
         stop()
     }
 
+    func retryShortcut() {
+        guard !recording, !hotKey.isRegistered, shortcutError != nil, hotKey.register(preferences.shortcut) else { return }
+        shortcutError = nil
+        onStatusChange?()
+    }
+
     func beginRecording() {
         guard !recording else { return }
         recording = true
