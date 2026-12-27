@@ -150,7 +150,7 @@ enum CapturePage {
             let layout = CaptureLayout.selection(text: run, range: range, visible: nil, detail: detail,
                                                  deadline: limit, lineAt: { index in
                 visualLine(at: index, text: run as NSString, in: element)
-            }, bounds: element.bounds)
+            }, bounds: { element.bounds(for: visible($0, in: run as NSString)) })
             func shifted(_ box: TextBox) -> TextBox? {
                 guard viewport.contains(box.rect) else { return nil }
                 return TextBox(range: NSRange(location: offset + box.range.location, length: box.range.length),
@@ -166,45 +166,100 @@ enum CapturePage {
     /// Locate the physical row by its glyphs instead of guessing from the
     /// paragraph's height. CaptureLayout still verifies the horizontal hit.
     private static func staticText(in element: AXUIElement, at point: CGPoint, detail: CaptureDetail) -> Passage? {
-        guard let value = element.value(kAXValueAttribute) as? NSString,
-              let row = line(at: point.y, text: value, bounds: element.bounds) else { return nil }
-        return CaptureLayout.pointed(at: point, line: row, raw: value.substring(with: row), detail: detail,
-                                     textFrom: value.substring(from:), visible: nil,
-                                     lineAt: { visualLine(at: $0, text: value, in: element) },
-                                     bounds: element.bounds)
+        guard let value = element.value(kAXValueAttribute) as? NSString, value.length > 0 else { return nil }
+        let deadline = ContinuousClock.now + .milliseconds(750)
+        var canContinue: Bool { !Task.isCancelled && .now < deadline }
+        func bounds(_ range: NSRange) -> CGRect? { canContinue ? element.bounds(for: range) : nil }
+        func read(_ row: NSRange) -> Passage? {
+            guard canContinue else { return nil }
+            return CaptureLayout.pointed(at: point, line: row, raw: value.substring(with: row), detail: detail,
+                                         textFrom: value.substring(from:), visible: nil,
+                                         lineAt: { visualLine(at: $0, text: value, in: element) },
+                                         bounds: { element.bounds(for: visible($0, in: value)) })
+        }
+        var start = 0
+        while let row = line(at: point.y, from: start, text: value, bounds: bounds) {
+            if let passage = read(row) { return passage }
+            // The pointer can be in a later column, or past the end of a tightly spaced row.
+            start = NSMaxRange(row)
+        }
+        // A drop cap also reaches down beside the next rows.
+        guard bounds(value.rangeOfComposedCharacterSequence(at: 0))?.contains(point) == true,
+              let row = row(from: 0, text: value, bounds: bounds) else { return nil }
+        return read(row.range)
     }
 
     private static func visualLine(at index: Int, text: NSString, in element: AXUIElement) -> NSRange? {
         if let range = element.line(at: index) { return range }
-        guard let glyph = element.bounds(for: text.rangeOfComposedCharacterSequence(at: index)) else { return nil }
-        return line(at: glyph.midY, text: text, bounds: element.bounds)
+        return row(from: index, text: text, bounds: element.bounds)?.range
     }
 
-    static func line(at y: CGFloat, text: NSString, bounds: (NSRange) -> CGRect?) -> NSRange? {
-        func boundary(before: (CGRect) -> Bool) -> Int? {
-            var low = 0, high = text.length
-            while low < high {
-                let glyph = text.rangeOfComposedCharacterSequence(at: low + (high - low) / 2)
-                guard !Task.isCancelled else { return nil }
-                var box = bounds(glyph)
-                // Browsers can omit the bounds of a collapsed space at a
-                // wrap. Assign it to the preceding visible character's row.
-                if box?.isEmpty != false {
-                    guard text.rangeOfCharacter(from: .whitespacesAndNewlines, range: glyph).location != NSNotFound
-                    else { return nil }
-                    let previous = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted,
-                                                         options: .backwards,
-                                                         range: NSRange(location: 0, length: glyph.location))
-                    if previous.location == NSNotFound { low = NSMaxRange(glyph); continue }
-                    box = bounds(text.rangeOfComposedCharacterSequence(at: previous.location))
-                }
-                guard let rect = box, !rect.isEmpty else { return nil }
-                if before(rect) { low = NSMaxRange(glyph) } else { high = glyph.location }
-            }
-            return low
+    /// Rows go down the page, but each column starts at the top again.
+    static func line(at y: CGFloat, from index: Int = 0, text: NSString, bounds: (NSRange) -> CGRect?) -> NSRange? {
+        var index = index
+        // Safari can measure a whole row a point shorter than its letters.
+        while let next = end(from: index, text: text, bounds: bounds, while: { $0.maxY <= y - 2 }) {
+            let skipped = visible(NSRange(location: index, length: next - index), in: text).length > 0
+            guard let row = row(from: skipped ? next : index, text: text, bounds: bounds) else { return nil }
+            index = NSMaxRange(row.range)
+            if row.box.minY > y {
+                index = end(from: index, text: text, bounds: bounds, while: { $0.minY > y }) ?? text.length
+            } else if row.box.maxY > y { return row.range }
         }
-        guard let start = boundary(before: { $0.maxY <= y }),
-              let end = boundary(before: { $0.minY <= y }), end > start else { return nil }
-        return NSRange(location: start, length: end - start)
+        return nil
+    }
+
+    private static func row(from start: Int, text: NSString,
+                            bounds: (NSRange) -> CGRect?) -> (range: NSRange, box: CGRect)? {
+        let rest = visible(NSRange(location: start, length: text.length - start), in: text)
+        guard rest.length > 0 else { return nil }
+        var first = text.rangeOfComposedCharacterSequence(at: rest.location)
+        guard var box = bounds(first) else { return nil }
+        let top = box.origin
+        // In Safari, a drop cap or the letter at a wrap can span several rows. Measure from the next one.
+        if NSMaxRange(first) < text.length {
+            let next = text.rangeOfComposedCharacterSequence(at: NSMaxRange(first))
+            if let second = bounds(next), second.height * 1.5 < box.height { (first, box) = (next, second) }
+        }
+        guard let end = end(from: first.location, text: text, bounds: bounds, while: {
+            $0.height < box.height * 1.5 && TextBox.gapOnSameLine($0, box) != nil
+        }), end > start else { return nil }
+        return (NSRange(location: start, length: end - start), box.union(CGRect(origin: top, size: .zero)))
+    }
+
+    /// Extend a range from `start` while its bounds fit. Chrome places the rows
+    /// of later columns over the first column, so the position of one glyph
+    /// can't tell which row it belongs to. A growing range only gets larger.
+    private static func end(from start: Int, text: NSString, bounds: (NSRange) -> CGRect?,
+                            while fits: (CGRect) -> Bool) -> Int? {
+        var low = start, high = text.length, step = 64
+        var last: (glyph: NSRange, box: CGRect)?
+        while low < high {
+            guard !Task.isCancelled else { return nil }
+            let glyph = text.rangeOfComposedCharacterSequence(at: low + min(step, (high - low) / 2))
+            // Include the last letter that fits. In Safari, the next one can span a wrap when measured alone.
+            let from = last?.glyph.location ?? low
+            let range = visible(NSRange(location: from, length: NSMaxRange(glyph) - from), in: text)
+            if NSMaxRange(range) > low {
+                guard let box = bounds(range) else { return nil } // Moving on could leave out this letter.
+                guard fits(box) else { high = glyph.location; continue }
+                last = (text.rangeOfComposedCharacterSequence(at: NSMaxRange(range) - 1), box)
+            }
+            low = NSMaxRange(glyph)
+            step *= 2
+        }
+        // Safari can also leave the first letter of the next row out of the bounds.
+        if let last, last.glyph.location > start, let own = bounds(last.glyph),
+           TextBox.gapOnSameLine(own, last.box) == nil { return last.glyph.location }
+        return low
+    }
+
+    /// Leave out the spaces around the text. At a wrap, Chrome has no bounds for
+    /// a space, and Safari's span both rows.
+    private static func visible(_ range: NSRange, in text: NSString) -> NSRange {
+        let ink = CharacterSet.whitespacesAndNewlines.inverted
+        let first = text.rangeOfCharacter(from: ink, range: range)
+        guard first.length > 0 else { return NSRange(location: range.location, length: 0) }
+        return first.union(text.rangeOfCharacter(from: ink, options: .backwards, range: range))
     }
 }
