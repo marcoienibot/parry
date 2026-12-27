@@ -22,3 +22,15 @@ import Testing
         preferences.style = .fill
     }
 }
+
+@Test func checkmarkHasEnoughContrastOnEverySwatch() {
+    func luminance(_ tint: Tint) -> Double {
+        func linear(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(tint.r) + 0.7152 * linear(tint.g) + 0.0722 * linear(tint.b)
+    }
+    let mark = luminance(Tint(color: Tint.checkmark))
+    for swatch in Tint.palette {
+        let color = luminance(swatch)
+        #expect((max(mark, color) + 0.05) / (min(mark, color) + 0.05) >= 3)
+    }
+}
