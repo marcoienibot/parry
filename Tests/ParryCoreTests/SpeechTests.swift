@@ -435,6 +435,38 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test func speechReadsEnglishYearsAndDecades() {
+    let source = "It opened in 1889 and closed in 1905."
+    #expect(SpeechPhrases(source).map(spoken) == ["It opened in 18 89 and closed in 19 oh 5."])
+    #expect(highlighted(source) == ["It", "opened", "in", "1889", "and", "closed", "in", "1905"])
+    for (year, expected) in [("1984", "19 84"), ("in 1900", "in 19 hundred"), ("the 1960s", "the 19 sixties"),
+                             ("In 2024, we left.", "In 20 24, we left."), ("2000", "2000"), ("2009", "2009")] {
+        #expect(SpeechPhrases(year).map(spoken) == [expected])
+    }
+    #expect(highlighted("1984") == ["1984"])
+    #expect(highlighted("the 1960s") == ["the", "1960s"])
+    let pair = "From 1939 to 1945, in 1889 by Eiffel, July 1976."
+    #expect(SpeechPhrases(pair).map(spoken) == ["From 19 39 to 19 45, in 18 89 by Eiffel, July 19 76."])
+    #expect(highlighted(pair) == ["From", "1939", "to", "1945", "in", "1889", "by", "Eiffel", "July", "1976"])
+    #expect(SpeechPhrases("the 1950s and 1960s, late 1970s").map(spoken) == ["the 19 fifties and 19 sixties, late 19 seventies"])
+    #expect(SpeechPhrases("the mid-1960s, 1970s–1980s").map(spoken) == ["the mid-19 sixties, 19 seventies–19 eighties"])
+    for link in [" and ", " or ", "–", " - "] {
+        #expect(SpeechPhrases("in 1889\(link)1905").map(spoken) == ["in 18 89\(link)19 oh 5"])
+    }
+    #expect(SpeechPhrases("(1960s), “1970s”").map(spoken) == ["(19 sixties), “19 seventies”"])
+    for other in ["Choose from 1024 or 4096 bytes.", "Use 1080 by 1920 pixels.", "Return values in 1080 by 1920 pixels.",
+                  "Multiply 1536 by 1024 and round down.", "Choose from 1024 and 4096 bytes.", "from 1024 to 4096 bytes",
+                  "Use --timeout=1440s to retry.", "Wait 1200–1440s.", "1000", "1009", "from 1000 to 5000", "1024 is a power of two", "1500 to 2000 people came",
+                  "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "in 1500 kg", "1889 miles", "in 1905.25",
+                  "at 1905 hours", "in 1250 dollars", "in 1984:30", "in 1984%", "in 1500 2000", "1984-05-01"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(SpeechPhrases("$1984").map(spoken) == ["1984 dollars"])
+    #expect(SpeechNumber.spoken("in 1889", in: "it", isCut: (false, false)) == "in 1889")
+    #expect(SpeechNumber.spoken("1889", in: "en", isCut: (true, false)) == "1889")
+    #expect(SpeechNumber.spoken("in 1889", in: "en", isCut: (false, true)) == "in 1889")
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
