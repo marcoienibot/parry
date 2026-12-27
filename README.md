@@ -91,7 +91,8 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 ### Try it
 
 - In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines.
-- **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. This affects the shortcut and **Read now**. If parry can only locate the line, it starts there.
+- **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. If parry can only locate the line, it starts there.
+- **Read now** in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
 - To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Pause on a different line to restart there. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Shortcuts used by parry’s menus, such as **⌘C** or **⌘F**, are unavailable for new recordings. Press Escape to cancel.
 

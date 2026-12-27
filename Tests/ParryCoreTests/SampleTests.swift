@@ -76,6 +76,26 @@ import Testing
     return (window, sample)
 }
 
+@Test @MainActor func readingWithoutAPointIgnoresTextUnderThePointer() throws {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    let reader = Reader(store: TestDefaults())
+    defer { reader.stop() }
+    reader.sampleView = sample
+    let word = sample.accessibilityFrame(for: NSRange(location: 4, length: 6))
+    let screen = try #require(NSScreen.screens.first)
+    reader.toggle(at: CGPoint(x: word.midX, y: screen.frame.height - word.midY), local: true)
+    #expect(reader.active == .shortcut)
+    reader.stop()
+    // The whole sample, like Listen, instead of the pointed word.
+    reader.toggle(at: nil, local: true)
+    #expect(reader.active == .preview)
+    reader.stop()
+    sample.setSelectedRange(NSRange(location: 4, length: 6))
+    reader.toggle(at: nil, local: true)
+    #expect(reader.active == .shortcut)
+}
+
 @Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }

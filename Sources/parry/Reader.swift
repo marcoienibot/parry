@@ -489,19 +489,19 @@ struct Dwell {
         }
     }
 
-    func toggle(at point: CGPoint? = nil, local: Bool = false) {
+    /// Without a point, only a selection is read.
+    func toggle(at point: CGPoint? = CGEvent(source: nil)?.location, local: Bool = false) {
         // A pending hover lookup must yield to a deliberate shortcut.
         if playing != nil || active == .shortcut { stop(); return }
-        guard let point = point ?? CGEvent(source: nil)?.location else { return }
         read(at: point, trigger: .shortcut, local: local)
     }
 
-    private func read(at point: CGPoint, trigger: Trigger, local: Bool = false) {
+    private func read(at point: CGPoint?, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
         positionValid = true
         let detail = preferences.captureDetail(for: trigger)
         if local || NSApp.isActive {
-            if let passage = sampleView?.passage(at: point, detail: detail) {
+            if let passage = sampleView?.passage(at: point, detail: detail), point != nil || passage.isSelection {
                 if dwell.remember(passage, trigger: trigger) { play(passage, trigger: trigger, source: .sample) }
             } else if trigger == .shortcut {
                 // Away from the text, use Listen's inline marker for the full sample.
@@ -517,7 +517,7 @@ struct Dwell {
         }
         guard canRead(.frontmost, trigger: trigger) else { return }
         let previous = dwell.selectionToSkip(for: trigger)
-        lookup(for: trigger, pointedApp: { ReadingTarget.at(point) }) { [capture, screen] in
+        lookup(for: trigger, pointedApp: { point.flatMap { ReadingTarget.at($0) } }) { [capture, screen] in
             await capture.readResult(at: point, allowOCR: screen, detail: detail, ignoringSelection: previous)
         }
     }
