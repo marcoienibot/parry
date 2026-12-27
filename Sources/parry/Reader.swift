@@ -140,6 +140,7 @@ struct Dwell {
                 oldValue.quality != preferences.quality {
                 feedback = nil
                 stop()
+                speech.releaseUnused(provider: preferences.provider, quality: preferences.quality)
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
             if oldValue.speed != preferences.speed { speech.setSpeed(preferences.speed) }

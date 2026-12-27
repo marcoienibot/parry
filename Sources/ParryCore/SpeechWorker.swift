@@ -22,6 +22,13 @@ final class SpeechWorker {
         }
     }
 
+    /// Unload the model unless it has this quality.
+    func unload(unless quality: KokoroQuality?) {
+        queue.async { [self] in
+            if filter?.quality != quality { filter = nil }
+        }
+    }
+
     func render(_ text: String, voice: SpeechVoice, speed: Double, quality: KokoroQuality,
                 completion: @escaping @MainActor (Data?) -> Void) -> SpeechJob {
         let job = SpeechJob()

@@ -396,6 +396,75 @@ import Testing
     #expect(loading)
 }
 
+@Test(arguments: [
+    { $0.preferences.quality = .compact },
+    { $0.preferences.provider = .system },
+    {
+        var both = $0.preferences
+        both.provider = .system
+        both.quality = .compact
+        $0.preferences = both
+    }
+] as [@MainActor @Sendable (Reader) -> Void])
+@MainActor func choosingAnotherModelReleasesTheLoadedOne(choose: @MainActor @Sendable (Reader) -> Void) async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("reply; cat > /dev/null")
+    defer { helper.remove() }
+    let speech = SpeechEngine(contents: helper.contents)
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    speech.prepare(provider: .kokoro, quality: .full)
+    try #require(try await eventually { helper.isRunning })
+    reader.voice = "2"
+    reader.preferences.speed = 1.3
+    reader.preferences.scope = .line
+    // An answer comes from the same helper, unless one of those has released it.
+    await withCheckedContinuation { done in
+        speech.speak("Hello", provider: .kokoro, voice: reader.voice, speed: 1, onRange: { _ in }) { _ in done.resume() }
+    }
+    #expect(helper.launches == [""])
+    choose(reader)
+    #expect(try await eventually { !helper.isRunning })
+    reader.restoreDefaults()
+    #expect(helper.launches == [""])
+    speech.prepare(provider: .kokoro, quality: .full)
+    #expect(try await eventually { helper.launches == ["", ""] && helper.isRunning })
+}
+
+@Test @MainActor func restoringDefaultsReleasesTheSmallerModel() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let speech = SpeechEngine(contents: helper.contents)
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    reader.preferences.quality = .compact
+    speech.prepare(provider: .kokoro, quality: .compact)
+    try #require(try await eventually { helper.isRunning })
+    reader.restoreDefaults()
+    #expect(try await eventually { !helper.isRunning })
+    #expect(helper.launches == ["--compact"])
+}
+
+@Test @MainActor func switchingModelsQuicklyLeavesOneHelper() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("echo $$ >> pids; cat > /dev/null")
+    defer { helper.remove() }
+    let speech = SpeechEngine(contents: helper.contents)
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    func running() -> Int {
+        let pids = try? String(contentsOf: helper.contents.appendingPathComponent("Resources/Kokoro/pids"), encoding: .utf8)
+        return (pids ?? "").split(separator: "\n").compactMap { pid_t($0) }.filter { kill($0, 0) == 0 }.count
+    }
+    for _ in 0..<10 {
+        for quality in [KokoroQuality.compact, .full] {
+            reader.preferences.quality = quality
+            speech.prepare(provider: .kokoro, quality: quality)
+        }
+    }
+    #expect(try await eventually { helper.launches.last == "" && helper.isRunning && running() == 1 })
+    reader.preferences.provider = .system
+    #expect(try await eventually { running() == 0 })
+}
+
 @Test @MainActor func pointerChangesCancelPendingShortcutReads() async {
     _ = NSApplication.shared
     let reader = Reader(store: TestDefaults())
