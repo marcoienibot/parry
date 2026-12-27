@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Foundation
 
 public enum SpeechResult: Sendable {
@@ -51,6 +52,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var pendingSpeed: Task<Void, Never>?
     private var onRange: ((NSRange) -> Void)?
     private var completion: ((SpeechResult) -> Void)?
+
+    /// Where a reading plays. macOS moves it to the speakers when headphones disconnect.
+    var device: () -> AudioHardwareDevice? = { try? AudioHardwareSystem.shared.defaultOutputDevice }
 
     private let worker: SpeechWorker
     private var session = UUID()
@@ -120,6 +124,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
         self.onRange = onRange
         self.completion = completion
+        watchOutput()
         rate = min(1.6, max(0.6, speed))
         switch provider {
         case .system:
@@ -138,6 +143,20 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         let callback = completion
         stop()
         callback?(result)
+    }
+
+    /// Stops if a device used in the last second disconnected. After a switch to another one, it's still there.
+    /// macOS never keeps using a disconnected device, so the current one doesn't need a check.
+    private func watchOutput() {
+        Task { [weak self, session] in
+            var recent = [AudioHardwareDevice]()
+            while let self, self.session == session {
+                let current = self.device()
+                if recent.contains(where: { $0.id != current?.id && (try? $0.isAlive) != true }) { return self.finish(.completed) }
+                recent = recent.suffix(9) + [current].compactMap { $0 }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
     }
 
     /// Changes the speed of the current reading, if there is one. Kokoro follows on its own.
