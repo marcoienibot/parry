@@ -32,6 +32,179 @@ private final class Pages: NSView {
     }
 }
 
+/// Answers like a page in Chrome: the selection is a single text without any breaks, joined from all elements.
+private final class SelectedPage: NSView {
+    struct Place { var run = 0, index = 0 }
+    /// An element, what a selection of it has, and the paragraph around it. Asking the element here would confuse AppKit.
+    struct Run { let view: NSView, value: String, text: String, block: Int }
+    var runs = [Run]()
+    var start = Place(), end = Place()
+    var isBackwards = false, delay = 0.0
+    /// The markers' texts that parry asked for, the ones up to another text past the selection, and whether an answer gets lost
+    var asked = [String](), strays = [String](), isLost = { false }
+    var text: String { parts.joined() }
+    /// What each element adds to the selection
+    var parts: [String] { parts(from: start, to: end) }
+
+    private func parts(from: Place, to: Place) -> [String] {
+        runs.indices.map { i in
+            // A wrap can hide the space at the start.
+            let text = runs[i].text as NSString, hidden = max(0, runs[i].value.utf16.count - text.length)
+            let end = i < to.run ? text.length : i == to.run ? to.index - hidden : 0
+            let start = i > from.run ? 0 : i == from.run ? max(0, from.index - hidden) : end
+            return start < end ? text.substring(with: NSRange(location: start, length: end - start)) : ""
+        }
+    }
+    /// A reading has every letter and space of the selection. It can only have more spaces between two paragraphs, and the
+    /// one that a wrap hides at the start of a text.
+    func isRead(as reading: String) -> Bool {
+        var edges = Set<Int>(), hidden = Set<Int>(), ends = [Int](), next = 0, block: Int?, last: Character = " "
+        for (run, part) in zip(runs, parts) where !part.isEmpty {
+            let isImage = part == "\u{FFFC}" // Not spoken, so it can be on either side
+            if !isImage {
+                if let block, block != run.block { edges.formUnion(ends) }
+                (block, ends) = (run.block, [])
+            }
+            if run.value.first?.isWhitespace == true, !last.isWhitespace, !part.first!.isWhitespace { hidden.insert(next) }
+            last = part.last!
+            next += part.utf16.count
+            ends.append(next)
+        }
+        let selected = Array(text.utf16)
+        next = 0
+        for letter in reading.utf16 {
+            if next < selected.count, selected[next] == letter { next += 1; continue }
+            if letter == 32, hidden.remove(next) != nil { continue }
+            guard edges.contains(next), Unicode.Scalar(letter)?.properties.isWhitespace == true else { return false }
+        }
+        return next == selected.count
+    }
+    /// An image is a paragraph of its own, even inside a sentence.
+    private func isLast(_ i: Int) -> Bool {
+        guard let next = runs[(i + 1)...].first(where: { !$0.text.isEmpty }) else { return true }
+        return next.block != runs[i].block || [next.text, runs[i].text].contains("\u{FFFC}")
+    }
+    private func marker(_ place: Place) -> AXTextMarker {
+        withUnsafeBytes(of: place) { AXTextMarkerCreate(kCFAllocatorDefault, $0.bindMemory(to: UInt8.self).baseAddress!, $0.count) }
+    }
+    private func place(_ marker: Any?) -> Place {
+        UnsafeRawPointer(AXTextMarkerGetBytePtr(marker as! AXTextMarker)).loadUnaligned(as: Place.self)
+    }
+    private func range(_ from: Place, _ to: Place) -> AXTextMarkerRange { AXTextMarkerRangeCreate(kCFAllocatorDefault, marker(from), marker(to)) }
+
+    override func accessibilitySelectedText() -> String? { text }
+    override func accessibilitySelectedTextRange() -> NSRange {
+        NSRange(location: parts(from: Place(), to: start).joined().utf16.count, length: text.utf16.count)
+    }
+    @available(*, deprecated) override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] {
+        super.accessibilityAttributeNames() + [.init(rawValue: "AXSelectedTextMarkerRange")]
+    }
+    @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        guard attribute.rawValue == "AXSelectedTextMarkerRange" else { return super.accessibilityAttributeValue(attribute) }
+        return isBackwards ? range(end, start) : range(start, end)
+    }
+    @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
+        super.accessibilityParameterizedAttributeNames() + [
+            "AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker", "AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange",
+            "AXLengthForTextMarkerRange", "AXNextParagraphEndTextMarkerForTextMarker"
+        ].map(NSAccessibility.ParameterizedAttribute.init)
+    }
+    @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.ParameterizedAttribute, forParameter parameter: Any?) -> Any? {
+        guard attribute.rawValue.contains("TextMarker") else { return super.accessibilityAttributeValue(attribute, forParameter: parameter) }
+        Thread.sleep(forTimeInterval: delay)
+        if isLost() { return nil }
+        switch attribute.rawValue {
+        case "AXTextMarkerRangeForUnorderedTextMarkers":
+            let places = (parameter as! [AXTextMarker]).map(place).sorted { ($0.run, $0.index) < ($1.run, $1.index) }
+            return range(places[0], places[1])
+        // Never a group, but the first text or control in it
+        case "AXUIElementForTextMarker": return runs[place(parameter).run...].first { !$0.value.isEmpty || !$0.text.isEmpty }?.view
+        case "AXTextMarkerRangeForUIElement":
+            guard let run = runs.firstIndex(where: { $0.view === parameter as? NSView }) else { return nil }
+            return range(Place(run: run), Place(run: run, index: runs[run].value.utf16.count))
+        case "AXStringForTextMarkerRange", "AXLengthForTextMarkerRange":
+            let range = parameter as! AXTextMarkerRange
+            let from = place(AXTextMarkerRangeCopyStartMarker(range)), to = place(AXTextMarkerRangeCopyEndMarker(range))
+            let text = parts(from: from, to: to).joined()
+            guard attribute.rawValue == "AXStringForTextMarkerRange" else { return text.utf16.count }
+            if to.index == 0, parts(from: end, to: to).contains(where: { !$0.isEmpty }) { strays.append(text) }
+            asked.append(text)
+            return text
+        case "AXNextParagraphEndTextMarkerForTextMarker":
+            let place = place(parameter)
+            for run in runs.indices[place.run...] {
+                // A line break ends one too.
+                let value = runs[run].value as NSString, from = run == place.run ? min(place.index + 1, value.length) : 0
+                let line = value.range(of: "\n", range: NSRange(location: from, length: value.length - from))
+                if line.length > 0 { return marker(Place(run: run, index: line.location)) }
+                if isLast(run), run > place.run || place.index < value.length { return marker(Place(run: run, index: value.length)) }
+            }
+            return nil
+        default: return nil
+        }
+    }
+    /// Adds a text in its own elements. Without a selected text it's hidden, and an image has a sign for it.
+    func add(_ value: String, selected: String, in roles: [String], of block: (view: NSView, id: Int), frame: CGRect) {
+        var parent = block.view
+        for role in roles {
+            let view = NSView()
+            show(view, role.hasSuffix("StyleGroup") || role == "protected" ? kAXGroupRole : role, in: parent, frame: frame)
+            if role.hasSuffix("StyleGroup") { view.setAccessibilitySubrole(.init(rawValue: role)) }
+            if role == "protected" { view.setAccessibilitySubrole(.secureTextField) }
+            parent = view
+        }
+        let text = SelectedText()
+        text.setAccessibilityValue(value)
+        text.setAccessibilityIdentifier("\(runs.count)")
+        show(text, value.isEmpty ? kAXImageRole : value.hasPrefix("•") ? "AXListMarker" : kAXStaticTextRole, in: parent, frame: frame)
+        runs.append(.init(view: text, value: value, text: selected, block: block.id))
+    }
+    func addBlock(_ role: String = kAXGroupRole, id: Int, in parent: NSView? = nil, frame: CGRect) -> NSView {
+        let view = NSView()
+        show(view, role, in: parent ?? self, frame: frame)
+        runs.append(.init(view: view, value: "", text: "", block: id))
+        return view
+    }
+    /// Reads the selection like parry does, from another thread.
+    func reading(ignoring: Int? = nil) -> Task<CaptureResult?, any Error> {
+        let title = window!.title, index = superview!.subviews.firstIndex(of: self)!
+        (asked, SelectedText.requests) = ([], [])
+        return Task.detached {
+            let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+            let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+            let areas = try #require(target.value(kAXChildrenAttribute) as? [AXUIElement]).filter { $0.role == "AXWebArea" }
+            return try CaptureAccessibility.selection(in: areas[index], ignoringSelection: ignoring)
+        }
+    }
+}
+
+private final class SelectedText: WebText {
+    nonisolated(unsafe) static var requests = [String](), delay = 0.0
+    override func accessibilityValue() -> Any? {
+        Self.requests.append(super.accessibilityValue() as? String ?? "")
+        Thread.sleep(forTimeInterval: Self.delay)
+        return super.accessibilityValue()
+    }
+    override func accessibilityFrame(for range: NSRange) -> NSRect { accessibilityFrame() }
+}
+
+@MainActor private func show(_ view: NSView, _ role: String, in parent: NSView?, frame: CGRect? = nil) {
+    view.frame = CGRect(x: 0, y: 0, width: 700, height: 600)
+    view.setAccessibilityElement(true)
+    view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
+    if let frame { view.setAccessibilityFrame(frame) }
+    parent?.addSubview(view)
+}
+
+@MainActor private func hiddenWindow() -> NSWindow {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let window = NSWindow(contentRect: CGRect(x: 180, y: 300, width: 700, height: 600), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.title = UUID().uuidString
+    return window
+}
+
 // Some tests have a time limit and others block the main thread, so run one at a time.
 @Suite(.serialized, .onScreen) struct CapturePageTests {
 
@@ -573,15 +746,22 @@ private final class Pages: NSView {
 @Test @MainActor func captureReadsCutOffTextLikeVisibleText() async throws {
     final class Run: WebText {
         var glyphs = [CGRect]()
-        var edge = CGFloat.zero
+        var edge = CGFloat.zero, isFirst = false
+        /// Whether Chrome only has a place for the pointed text
+        nonisolated(unsafe) static var isBare = false
+        /// Where the visible part starts
+        nonisolated(unsafe) static var start = CGFloat.infinity
         override func accessibilityFrame() -> NSRect {
             var frame = glyphs.reduce(CGRect.null) { $0.union($1) }
+            // Chrome leaves one point of a frame above it.
+            guard frame.minY < Self.start else { return CGRect(x: frame.minX, y: Self.start - 1, width: frame.width, height: 1) }
+            frame.size.height = min(frame.maxY, Self.start) - frame.minY
             frame.size.height = max(0, frame.maxY - max(edge, frame.minY))
             frame.origin.y = max(edge, frame.minY)
             return frame
         }
         override func accessibilityFrame(for range: NSRange) -> NSRect {
-            glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
+            Self.isBare && !isFirst ? .zero : glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) }
         }
     }
 
@@ -602,9 +782,11 @@ private final class Pages: NSView {
     let away = "AXLink to another page", section = "AXLink to a section of it", same = "The first parent of the previous run"
     // The blocks as Chrome exposes them. Bold and italic text have no element of their own. Text starts
     // where the previous one ended unless it follows a bar, and a slash marks a wrap. An underscore is a gap,
-    // a tilde is the padding of a style, a caret starts much further down, and a hash is for large text.
+    // a tilde is the padding of a style, a caret starts much further down, a hash is for large text, and an at
+    // sign for text that's only there for screen readers.
     let blocks: [(runs: [(parents: [String], text: String)], text: String)] = [
         ([([bold], "One "), ([group], "|marked"), ([], " word.")], "One marked word."),
+        ([([], "@For screen readers")], "For screen readers"),
         ([([], "One "), ([], "bold"), ([], " word.")], "One bold word."),
         ([([], "A sentence that wraps /before "), ([], "bold text"), ([], ". It ends.")],
          "A sentence that wraps before bold text. It ends."),
@@ -657,31 +839,34 @@ private final class Pages: NSView {
         ([([], "#Zoomed"), ([], "#_text")], "Zoomed text"),
         ([([], "The "), ([group], "~let"), ([], "~, or a"), ([group], "~var"), ([], "~too")], "The let, or a var too"),
         ([([], "A long text /here"), ([], "\u{A0}"), ([], ": it goes /on.")], "A long text here\u{A0}: it goes on."),
-        ([([link], "A wrapped /link"), ([], "\u{A0}and what /follows.")], "A wrapped link\u{A0}and what follows.")
+        ([([link], "A wrapped /link"), ([], "\u{A0}and what /follows.")], "A wrapped link\u{A0}and what follows."),
+        ([([link], "A link"), ([], " in text that wraps /twice, up to /the third "), ([link], "row"), ([], ".")],
+         "A link in text that wraps twice, up to the third row.")
     ]
-    // Everything is visible, the edge is in the second row, or the first block is above it.
-    let edges = [1000, 130, 122]
+    // Everything is visible, the edge is in the first row of the last block, in the second row, or the first block is above it.
+    let edges = [3000, 2021, 130, 122]
     for edge in edges {
-        let area = NSView()
+        let area = SelectedPage()
         add(area, "AXWebArea", to: window.contentView)
         area.setAccessibilityURL(URL(string: "page#top"))
-        var y = 100
+        var y = 100, count = 0
         for block in blocks {
             let paragraph = NSView()
             add(paragraph, group, to: area)
             var x = 240
             var last: NSView?, outer: NSView?
-            for (parents, text) in block.runs {
-                let run = Run(), characters = text.filter { !"|/_~^#".contains($0) }, height = text.hasPrefix("#") ? 40 : 18
+            for (i, (parents, text)) in block.runs.enumerated() {
+                let run = Run(), characters = text.filter { !"|/_~^#@".contains($0) }, height = text.hasPrefix("#") ? 40 : text.hasPrefix("@") ? 1 : 18
                 for character in text {
                     if character == "|" || character == "/" { (x, y) = (240, y + 22); continue }
-                    if character == "#" { continue }
+                    if character == "#" || character == "@" { continue }
                     if character == "^" { (x, y) = (240, y + 85); continue }
                     if character == "_" || character == "~" { x += character == "_" ? 15 : 5; continue }
                     run.glyphs.append(CGRect(x: x, y: Int(top) - y - height, width: 10, height: height))
                     x += 10
                 }
                 run.edge = top - CGFloat(edge)
+                run.isFirst = area.runs.isEmpty
                 run.setAccessibilityValue(characters)
                 // The parts of a link share its group.
                 var parent = paragraph
@@ -698,9 +883,14 @@ private final class Pages: NSView {
                     last = parents.count == 2 ? parent : nil
                 }
                 add(run, kAXStaticTextRole, to: parent)
+                // Chrome tells a paragraph from a style, so only a row of groups has several.
+                let isApart = block.runs.allSatisfy { $0.parents.first == group } && parent !== area.runs.last?.view.superview
+                if i == 0 || isApart { count += 1 }
+                area.runs.append(.init(view: run, value: characters, text: characters, block: count))
             }
             y += 38
         }
+        area.end = .init(run: area.runs.count - 1, index: area.runs.last!.text.utf16.count)
     }
     window.orderFrontRegardless()
     defer { window.close() }
@@ -719,14 +909,306 @@ private final class Pages: NSView {
             #expect(passage.text == blocks.map(\.text).joined(separator: "\n\n").replacing("·", with: "\u{2005}"), "The visible part ends at \(edge)")
             // The highlight looks for a word in the element that showed it, whatever the pauses before.
             let text = passage.text as NSString
-            #expect(passage.sources.count == blocks.flatMap(\.runs).count { !$0.text.allSatisfy { $0.isWhitespace || "|/_~^#".contains($0) } })
+            #expect(passage.sources.count == blocks.flatMap(\.runs).count { !$0.text.allSatisfy { $0.isWhitespace || "|/_~^#@".contains($0) } })
             for source in passage.sources {
                 #expect(source.element.value(kAXValueAttribute) as? String == source.text)
                 let shown = text.substring(with: NSRange(location: source.start, length: source.text.utf16.count))
                 #expect(shown == source.text || shown.allSatisfy { $0 == "\u{2005}" }) // A reference mark
             }
+            if edge == edges[0] {
+                Run.isBare = true
+                defer { Run.isBare = false }
+                guard case .complete(.found(let bare)) = try CaptureAccessibility.pointed(at: CGPoint(x: 245, y: 109), hit: hit, detail: .lines)
+                else { Issue.record("Missing text"); continue }
+                #expect(bare.text == passage.text)
+            }
+            // The same text is selected, and part of it scrolled away. Only a new paragraph adds something to it, not a gap or a wrap.
+            let selected = blocks.map { block in
+                block.runs.allSatisfy { $0.parents.first == group } ? block.text : block.runs.map(\.text).joined().filter { !"|/_~^#@".contains($0) }
+            }.joined(separator: "\n\n")
+            for start in [0] + stride(from: 104, to: 2200, by: 23) {
+                Run.start = top - CGFloat(start)
+                guard case .found(let selection) = try CaptureAccessibility.selection(in: area, ignoringSelection: nil) else {
+                    Issue.record("Missing selection")
+                    continue
+                }
+                #expect(selection.text == selected, "The visible part starts at \(start)")
+                #expect(selection.sources.map(\.element) == passage.sources.map(\.element))
+                for source in selection.sources {
+                    #expect((selection.text as NSString).substring(with: NSRange(source.spoken)) == source.text)
+                }
+            }
+            Run.start = .infinity
         }
     }.value
+}
+
+/// Chrome joins the paragraphs of a selection and doesn't say where it is. The elements know both.
+@Test @MainActor func captureFindsTheElementsOfAWebSelection() async throws {
+    let group = kAXGroupRole, link = "AXLink", bold = "AXStrongStyleGroup", code = "AXCodeStyleGroup", button = kAXButtonRole
+    // Each block has its own row, and a plus is the padding of a style. The selection leaves out what Chrome hides, and has a sign for an image.
+    let blocks: [[(role: String?, text: String, selected: String)]] = [
+        [(nil, "The green parrot flew over the ", ""), (link, "quiet harbor", ""), (nil, " before ", ""), (bold, "sunrise", ""), (nil, ".", "")],
+        [(nil, "• ", ""), (nil, "Fresh ", ""), (link, "bread", "")],
+        [(nil, "• ", ""), (nil, "Two eggs", "")],
+        [(nil, "Press ", ""), (button, "Save", ""), (nil, " now. ", ""), (nil, "", "\u{FFFC}"), (nil, " Save it all, all, all.", "")],
+        [(link, "docs", ""), (link, " (external)", "-"), (nil, " here", "here"), (link, " (external)", "")],
+        [("protected", "Secret", ""), (nil, "The end.", "")],
+        [(nil, "Eat ", ""), (link, "a ", "-"), (nil, "apple", ""), (nil, " ", ""), (bold, "pie", ""), (nil, " ", "")],
+        [(nil, "Go to ", ""), (button, "orange", ""), (nil, " or ", ""), (link, "red", ""), (nil, " soon.", "")],
+        [(nil, "Choose ", ""), (button, "Canada", ""), (bold, " Can ", ""), (nil, "I?", "")],
+        [(nil, "Some code", ""), (button, "Copy", "")],
+        [(nil, "Then run it.", "")],
+        [(nil, "Begin ", ""), (button, "Agree", "")],
+        [(nil, "Agree", "")],
+        [(nil, "Returns ", ""), (code, "+Promise", ""), (nil, "+s. Blue", ""), (group, "+berry", ""), (nil, "+ pie", "")],
+        [(link, "a", "-"), (nil, "an", ""), (nil, " end", "")],
+        [(nil, "let a\nlet b", "")],
+        [(nil, "—", "")],
+        [(nil, "One row", ""), (nil, "\n", ""), (nil, "+and the next", "")], // <br>
+        [("AXSuperscriptStyleGroup", "[1]", ""), (nil, " A note.", "")],
+        [(nil, "Sent", ""), (group, "+to", ""), ("protected", "PIN", "")],
+        [(nil, "Unlock ", ""), (button, "Open", ""), ("toolbar", "Password", ""), (nil, " it", "")],
+        [(link, "plumage", ""), (nil, " et un ", "et un "), (group, "+nid", ""), (nil, " vide", "vide")],
+        [("deep", "Down here", "")]
+    ]
+    let window = hiddenWindow(), page = SelectedPage(), whole = window.frame
+    show(page, "AXWebArea", in: window.contentView)
+    for (row, runs) in blocks.enumerated() {
+        var frame = CGRect(x: whole.minX, y: whole.maxY - CGFloat(row * 40 + 30), width: 700, height: 20)
+        let block = page.addBlock(id: row, frame: frame)
+        frame.size.width = 0
+        for (role, padded, selected) in runs {
+            let text = padded.filter { $0 != "+" }
+            frame.origin.x = frame.maxX + (padded.hasPrefix("+") ? 3 : 0)
+            frame.size.width = text.isEmpty ? 60 : CGFloat(text.count * 10)
+            let roles = role == "deep" ? Array(repeating: group, count: CaptureAccessibility.maximumDepth)
+                : role == "toolbar" ? [kAXToolbarRole, "protected"] : role.map { [$0] } ?? []
+            page.add(text, selected: selected == "-" ? "" : selected.isEmpty ? text : selected, in: roles, of: (block, row), frame: frame)
+            if selected == "-" { frame.size.width = 0 }
+        }
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    func read(_ from: (String, Int), _ to: (String, Int), ignoring: Int? = nil) async throws -> CaptureResult? {
+        func place(_ spot: (text: String, index: Int)) throws -> SelectedPage.Place {
+            // A name such as "3" is the block itself.
+            let block = Int(spot.text).map { n in page.runs.indices.filter { page.runs[$0].view.superview === page }[n] }
+            return .init(run: try #require(block ?? page.runs.lastIndex { $0.value == spot.text }), index: spot.index)
+        }
+        (page.start, page.end) = (try place(from), try place(to))
+        return try await page.reading(ignoring: ignoring).value
+    }
+    let parrot = "The green parrot flew over the ", save = " Save it all, all, all."
+    let cases: [(from: (String, Int), to: (String, Int), text: String, sources: [String])] = [
+        ((parrot, 4), (parrot, 9), "green", ["green"]),
+        ((parrot, 18), ("sunrise", 3), "lew over the quiet harbor before sun", ["lew over the ", "quiet harbor", " before ", "sun"]),
+        (("sunrise", 3), ("bread", 5), "rise.\n\n• Fresh bread", ["rise", ".", "Fresh ", "bread"]),
+        (("bread", 0), ("Two eggs", 3), "bread\n\n• Two", ["bread", "Two"]),
+        // A triple click also selects the start of the next block.
+        (("Two eggs", 0), ("Press ", 0), "Two eggs", ["Two eggs"]),
+        (("1", 0), ("3", 0), "• Fresh bread\n\n• Two eggs", ["Fresh ", "bread", "Two eggs"]),
+        // The same words before, in and after a button
+        (("Press ", 0), (save, 13), "Press Save now. \u{FFFC} Save it all,", ["Press ", " now. ", " Save it all,"]),
+        (("Press ", 0), ("Save", 2), "Press Sa", ["Press "]),
+        ((save, 14), (save, 17), "all", ["all"]),
+        // The space at a wrap isn't in Chrome's text, but the element has it. The first "(external)" isn't selected.
+        (("docs", 0), (" (external)", 11), "docs here (external)", ["docs", "here", " (external)"]),
+        (("plumage", 0), (" vide", 5), "plumage et un nid vide", ["plumage", "et un ", "nid", "vide"]),
+        ((" et un ", 0), ("nid", 3), "et un nid", ["et un ", "nid"]),
+        ((" now. ", 1), ("docs", 4), "now. \u{FFFC} Save it all, all, all.\n\ndocs", ["now. ", save, "docs"]),
+        (("Eat ", 0), ("pie", 3), "Eat apple pie", ["Eat ", "apple", "pie"]),
+        (("Go to ", 0), (" soon.", 6), "Go to orange or red soon.", ["Go to ", " or ", "red", " soon."]),
+        (("Choose ", 0), ("I?", 2), "Choose Canada Can I?", ["Choose ", " Can ", "I?"]),
+        (("Some code", 0), ("Then run it.", 12), "Some codeCopy\n\nThen run it.", ["Some code", "Then run it."]),
+        // Only the button is selected, not the same word in the next block.
+        (("Begin ", 0), ("12", 0), "Begin Agree", ["Begin "]),
+        (("Begin ", 0), ("Agree", 5), "Begin Agree\n\nAgree", ["Begin ", "Agree"]),
+        // Padding isn't a space, and a hidden "a" isn't the start of "an".
+        (("Returns ", 0), (" end", 4), "Returns Promises. Blueberry pie\n\nan end", ["Returns ", "Promise", "s. Blue", "berry", " pie", "an", " end"]),
+        ((" end", 0), ("One row", 0), " end\n\nlet a\nlet b\n\n—", [" end", "let a\nlet b", "—"]),
+        (("One row", 0), ("and the next", 12), "One row\nand the next", ["One row", "and the next"]),
+        // Someone who selects a reference mark wants to hear it.
+        (("and the next", 8), (" A note.", 8), "next\n\n[1] A note.", ["next", "[1]", " A note."]),
+        (("[1]", 1), (" A note.", 8), "1] A note.", ["1]", " A note."]),
+        // Select All starts inside a button at the top of a page.
+        (("Save", 0), (save, 13), "Save now. \u{FFFC} Save it all,", [" now. ", " Save it all,"])
+    ]
+    for isBackwards in [false, true] {
+        page.isBackwards = isBackwards
+        for (from, to, text, sources) in cases {
+            guard case .found(let passage) = try await read(from, to) else { Issue.record("Nothing selected in “\(text)”"); continue }
+            #expect(passage.text == text && passage.isSelection)
+            #expect(page.isRead(as: passage.text))
+            #expect(passage.sources.map(\.text) == sources)
+            for source in passage.sources {
+                #expect((passage.text as NSString).substring(with: NSRange(source.spoken)) == source.text)
+                #expect(try await Task.detached { try source.element.string(in: source.range) }.value == source.text)
+            }
+        }
+    }
+    // Any other selection, also from or to the middle of a word
+    page.isBackwards = false
+    for from in page.runs.indices.dropLast() {
+        for to in from..<min(from + 9, page.runs.count - 1) {
+            for (start, end) in [(0, page.runs[to].value.utf16.count), (page.runs[from].value.utf16.count / 2, min(1, page.runs[to].value.utf16.count))] {
+                (page.start, page.end) = (.init(run: from, index: start), .init(run: to, index: end))
+                if page.text.allSatisfy(\.isWhitespace) { continue }
+                guard case .found(let passage) = try await page.reading().value else { Issue.record("Nothing selected in “\(page.text)”"); continue }
+                #expect(page.isRead(as: passage.text), "“\(page.text)” is read as “\(passage.text)”")
+            }
+        }
+    }
+    // Nothing is asked after the end, even if a space is left.
+    _ = try await read((parrot, 4), ("sunrise", 3))
+    #expect(!SelectedText.requests.contains(".") && !SelectedText.requests.contains("Fresh "))
+    let end = try #require(page.runs.firstIndex { $0.value == "pie" }) + 2
+    page.runs.insert(.init(view: page, value: "end", text: "", block: 6), at: end)
+    _ = try await read(("Eat ", 0), ("end", 0))
+    #expect(page.text == "Eat apple pie " && !SelectedText.requests.contains("Go to "))
+    page.runs.remove(at: end)
+    // Protected text keeps its place in the selection, but parry doesn't ask for it or for anything after it.
+    guard case .found(let around) = try await read(("docs", 0), ("The end.", 8)) else { Issue.record("Missing selection"); return }
+    #expect(around.text == "docs here (external)SecretThe end." && around.sources.map(\.text) == ["docs", "here", " (external)"])
+    #expect(!SelectedText.requests.contains("Secret") && !page.asked.contains { $0.contains("Secret") })
+    _ = try await read(("Sent", 0), ("to", 2))
+    #expect(!page.asked.contains { $0.contains("PIN") })
+    // The next text comes after a password that isn't selected.
+    guard case .found(let unlock) = try await read(("Unlock ", 0), ("Open", 4)) else { Issue.record("Missing selection"); return }
+    #expect(unlock.text == "Unlock Open" && !page.asked.contains { $0.contains("Password") })
+    #expect(page.strays.isEmpty)
+    // Without an answer, the text is read as before.
+    for (from, to) in [(("Secret", 0), ("The end.", 8)), (("docs", 0), ("Secret", 6)), (("Down here", 0), ("Down here", 4))] {
+        guard case .found(let passage) = try await read(from, to) else { Issue.record("Missing selection"); return }
+        #expect(passage.text == page.text.replacing("docshere", with: "docs here") && !SelectedText.requests.contains("Secret"))
+        #expect(passage.sources.map(\.text) == (to.0 == "Secret" ? ["docs", "here", " (external)"] : [page.text]))
+    }
+    // No answer isn't an empty one. Without knowing about the button, "Agree" could be the paragraph after it.
+    page.isLost = { page.asked.last == "Agree" }
+    for (from, to) in [(("Begin ", 0), ("12", 0)), (("Begin ", 0), ("Agree", 5))] {
+        guard case .found(let passage) = try await read(from, to) else { Issue.record("Missing selection"); return }
+        #expect(passage.text == page.text && passage.sources.map(\.text) == ["Begin "])
+    }
+    // The page can change in the meantime.
+    let now = try #require(page.runs.firstIndex { $0.value == " now. " }), old = page.runs[now]
+    (page.start, page.end) = (.init(run: now - 1), .init(run: now, index: 4))
+    let selected = page.text
+    page.isLost = {
+        page.runs[now] = .init(view: old.view, value: old.value, text: "now", block: old.block)
+        return false
+    }
+    guard case .found(let changed) = try await page.reading().value else { Issue.record("Missing selection"); return }
+    #expect(changed.text == selected)
+    page.isLost = { false }
+    page.runs[now] = old
+    // Hovering reads a selection once, although its text has more breaks than Chrome's.
+    var dwell = Dwell()
+    guard case .found(let list) = try await read(("bread", 0), ("Two eggs", 8)) else { Issue.record("Missing selection"); return }
+    #expect(dwell.remember(list) && !dwell.remember(list) && list.text != page.text)
+    guard case .blocked = try await read(("bread", 0), ("Two eggs", 8), ignoring: dwell.selectionToSkip(for: .hover)) else {
+        Issue.record("A duplicate must stop capture")
+        return
+    }
+    // A slow page doesn't hold up the reading. The rest is read as Chrome joined it.
+    SelectedText.delay = 0.25
+    let start = ContinuousClock.now
+    guard case .found(let slow) = try await read((parrot, 0), ("The end.", 8)) else { Issue.record("Missing selection"); return }
+    #expect(.now - start < .milliseconds(1100))
+    #expect(page.isRead(as: slow.text) && slow.text.hasSuffix("Press Save now. \u{FFFC} Save it all, all, all.docshere (external)SecretThe end."))
+    #expect((1...3).contains(slow.sources.count))
+    // The limit includes the search for the first and last element.
+    (SelectedText.delay, page.delay) = (0, 0.3)
+    let search = ContinuousClock.now
+    guard case .found(let plain) = try await read((parrot, 0), ("The end.", 8)) else { Issue.record("Missing selection"); return }
+    #expect(.now - search < .milliseconds(1100) && plain.text == page.text)
+    // A request that starts before the limit is the last one.
+    page.delay = 0.126
+    let few = ContinuousClock.now
+    guard case .found = try await read(("Press ", 0), (save, 13)) else { Issue.record("Missing selection"); return }
+    #expect(.now - few < .milliseconds(1100))
+    let stopped = page.reading()
+    try await Task.sleep(for: .milliseconds(100))
+    stopped.cancel()
+    await #expect(throws: CancellationError.self) { try await stopped.value }
+}
+
+/// Chrome's own words and spaces stay the same whatever a page looks like. parry only adds breaks between
+/// paragraphs and the spaces that a wrap hides.
+@Test @MainActor func captureOnlyPartsTheParagraphsOfAnySelection() async throws {
+    struct Dice: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return state ^ (state >> 33)
+        }
+        mutating func pick<T>(_ from: [T]) -> T { from.randomElement(using: &self)! }
+    }
+    var dice = Dice(state: 7), losses = Dice(state: 11), breaks = 0, spaces = 0
+    let words = ["a", "an", "apple", "New", "New York", "1", "100", "Agree", "(", ".", "s", "- x", "喜欢", "喜", "one two one"]
+    let group = kAXGroupRole, link = "AXLink", button = kAXButtonRole, styles = ["AXCodeStyleGroup", "AXStrongStyleGroup"]
+    let window = hiddenWindow(), left = window.frame.minX
+    let pages = (0..<12).map { _ in
+        let page = SelectedPage()
+        show(page, "AXWebArea", in: window.contentView)
+        var frame = CGRect(x: left, y: window.frame.maxY, width: 0, height: 20), block: NSView?
+        for id in 0..<8 {
+            // The next row, a list in an item, or the next column
+            let role = dice.pick([group, group, "AXHeading", kAXCellRole]), isNested = dice.pick([true, false, false, false])
+            frame.origin = role == kAXCellRole ? CGPoint(x: frame.maxX + 30, y: frame.minY) : CGPoint(x: left, y: frame.minY - 40)
+            block = page.addBlock(role, id: id, in: isNested ? block : nil, frame: frame)
+            if dice.pick([true, false, false]) { page.add("• ", selected: "• ", in: [], of: (block!, id), frame: frame) }
+            for _ in 0..<dice.pick([1, 2, 4, 6]) {
+                // A plain group can be a style too, such as a mark.
+                let roles = dice.pick([[], [], [], [link], [link, styles[0]], [styles[1]], [group], [button], dice.pick([[], ["protected"]])])
+                let value = roles == ["protected"] ? "Secret" : dice.pick([" ", ""]) + dice.pick(words) + dice.pick([" ", "", ""])
+                let isWrapped = dice.pick([true, false, false, false]), isImage = roles.isEmpty && dice.pick([true] + Array(repeating: false, count: 7))
+                frame.origin = isWrapped ? CGPoint(x: left, y: frame.minY - 22) : CGPoint(x: frame.maxX + dice.pick([0, 0, 0, 3, 15, 30]), y: frame.minY)
+                frame.size.width = CGFloat(value.count * 10)
+                // A wrap can hide the space before it, and Chrome can hide a text for screen readers.
+                let shown = isWrapped && dice.pick([true, false]) ? String(value.drop(while: \.isWhitespace)) : value
+                page.add(isImage ? "" : value, selected: isImage ? "\u{FFFC}" : dice.pick([true] + Array(repeating: false, count: 7)) ? "" : shown,
+                         in: roles, of: (block!, id), frame: frame)
+            }
+        }
+        return page
+    }
+    window.orderFrontRegardless()
+    defer { window.close() }
+    for round in 0..<360 {
+        let page = pages[round % pages.count], isLossy = round % 3 == 0
+        page.isLost = { isLossy && Int.random(in: 0..<30, using: &losses) == 0 }
+        let ends = (0..<2).map { _ in
+            let run = page.runs.indices.randomElement(using: &dice)!
+            return SelectedPage.Place(run: run, index: Int.random(in: 0...page.runs[run].value.utf16.count, using: &dice))
+        }.sorted { ($0.run, $0.index) < ($1.run, $1.index) }
+        (page.start, page.end) = (ends[0], ends[1])
+        let parts = page.parts
+        if page.text.allSatisfy(\.isWhitespace) { continue }
+        guard case .found(let passage) = try await page.reading().value else { Issue.record("Nothing selected in “\(page.text)”"); continue }
+        #expect(page.isRead(as: passage.text), "\(page.text.debugDescription) is read as \(passage.text.debugDescription)")
+        breaks += passage.text.components(separatedBy: "\n\n").count - 1
+        // Each source is the selected part of its element, in the right place.
+        let ids = await Task.detached { passage.sources.map { ($0.element.value(kAXIdentifierAttribute) as? String).flatMap { Int($0) } } }.value
+        func ink(_ text: String) -> Int { text.count { !$0.isWhitespace } }
+        for case (let source, let id?) in zip(passage.sources, ids) {
+            #expect(source.text == parts[id] && (page.runs[id].value as NSString).substring(with: source.range) == source.text)
+            #expect((passage.text as NSString).substring(with: NSRange(source.spoken)) == source.text)
+            #expect(ink((passage.text as NSString).substring(to: source.start)) == ink(parts[..<id].joined()), "“\(source.text)” in “\(passage.text)”")
+        }
+        #expect(!SelectedText.requests.contains("Secret") && !page.asked.contains { $0.contains("Secret") } && page.strays.isEmpty)
+        if isLossy || page.runs[ends[0].run...ends[1].run].contains(where: { $0.value == "Secret" }) { continue }
+        // With every answer, nothing is left out but a button, a bullet and an image.
+        let all = parts.indices.filter { i in
+            ink(parts[i]) > 0 && page.runs[i].view.accessibilityRole() == .staticText && page.runs[i].view.superview?.accessibilityRole() != .button
+        }
+        #expect(ids.compactMap(\.self).filter { ink(parts[$0]) > 0 } == all, "“\(passage.text)”")
+        // Neither is the space that a wrap hides.
+        for (last, source) in zip(passage.sources, passage.sources.dropFirst()) where source.location > 0 && last.text.last?.isWhitespace == false {
+            #expect(last.spoken.upperBound < source.start, "“\(source.text)” in “\(passage.text)”")
+            spaces += 1
+        }
+    }
+    #expect(breaks > 300 && spaces > 10)
 }
 
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
@@ -787,9 +1269,9 @@ private final class Pages: NSView {
 
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let top = try #require(NSScreen.screens.first).frame.height
-    let stack = Pages(), window = try await hittableWindow(CGSize(width: 700, height: 300), stack, at: CGPoint(x: 180, y: top - 400))
+    let stack = Pages(), window = try await hittableWindow(CGSize(width: 700, height: 600), stack, at: CGPoint(x: 180, y: top - 400))
     func add(_ view: NSView, _ role: String, to parent: NSView?, style: String? = nil) {
-        view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 600)
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
         if let style { view.setAccessibilitySubrole(NSAccessibility.Subrole(rawValue: style)) }
@@ -932,7 +1414,7 @@ private final class Pages: NSView {
         // The marker covers all of a drop cap, unlike the line that hover reads once.
         func marker(for line: TextBox, on page: Int) -> CGRect {
             let letter = CGRect(x: 200, y: 172, width: 10, height: 60)
-            return line.rect.union(pages[page].runs[0].text == "T" ? letter : .null).intersection(CGRect(x: 180, y: 100, width: 700, height: 300))
+            return line.rect.union(pages[page].runs[0].text == "T" ? letter : .null).intersection(CGRect(x: 180, y: 100, width: 700, height: 600))
         }
         func read(_ run: Int, of page: Int, at point: CGPoint, _ detail: CaptureDetail) throws -> Passage? {
             let runs = try #require(areas[page].value(kAXChildrenAttribute) as? [AXUIElement]).suffix(pages[page].runs.count)

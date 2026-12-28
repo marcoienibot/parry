@@ -129,8 +129,8 @@ private extension NSWindow {
 }
 
 private extension Passage {
-    init(text: String, sources: [TextSource]) {
-        self.init(text: text)
+    init(text: String, sources: [TextSource], isSelection: Bool = false) {
+        self.init(text: text, isSelection: isSelection)
         self.sources = sources
     }
 }
@@ -345,6 +345,10 @@ private final class EstimatingPage: NSView {
         page.estimate = sibling
         #expect(await position(of: word, in: line, wholeLine: true) == whole)
     }
+    // Text that isn't selected can really cover the line.
+    page.estimate = right
+    #expect(await position(of: one, in: Passage(text: left.text, sources: [sources[0]], isSelection: true), wholeLine: true) == left.box(one))
+    page.estimate = left
     // A style can end inside a word.
     let both = left.box(two).union(right.box(NSRange(location: 0, length: 5)))
     #expect(await position(of: NSRange(location: 4, length: 8), in: passage(separator: "")) == both)
@@ -400,6 +404,27 @@ private final class EstimatingPage: NSView {
             #expect(page.hits == 5) // The word, both ends of its part and the far end of the others
         }
     }
+    // A selection can start and stop inside an element.
+    let selected = Passage(text: "ec sans", sources: [TextSource(element: sources[2].element, text: "ec", location: 1, start: 0),
+                                                      TextSource(element: sources[3].element, text: " sans", location: 0, start: 2)])
+    #expect(await position(of: NSRange(location: 0, length: 2), in: selected, wholeLine: true)
+        == link.box(NSRange(location: 1, length: 2)).union(rest.box(NSRange(location: 0, length: 5))))
+    // Without the text around it, Chrome tells whether a wrap hides the first space or the last one, or there's no marker.
+    for (isLate, answers) in [(true, true), (false, true), (true, false)] {
+        (and.isLate, and.cut, and.answers) = (isLate, isLate ? 0 : 1, answers)
+        for (word, location) in [("et", 1), ("un", 4), (" et", 0)] {
+            let source = TextSource(element: sources[1].element, text: word, location: location, start: 5)
+            // The space before a button is selected too.
+            let part = Passage(text: " Save\(word)", sources: [TextSource(element: sources[3].element, text: " ", location: 5, start: 0), source],
+                               isSelection: true)
+            let letters = and.box(NSRange(location: max(location, 1) - (isLate ? 1 : 0), length: 2))
+            for wholeLine in [false, true] {
+                let marker = await position(of: (part.text as NSString).range(of: word.trimmingCharacters(in: .whitespaces)), in: part, wholeLine: wholeLine)
+                #expect(marker == (answers ? letters : nil), "\(word)")
+            }
+        }
+    }
+    (and.isLate, and.cut, and.answers) = (true, 0, true)
     // Another window of the same app covers the start of the last part.
     let cover = try await hittableWindow(CGSize(width: 20, height: 20), NSView(), at: CGPoint(x: window.frame.minX + 91, y: window.frame.minY + 50))
     #expect(await position(of: range("et"), in: passage, wholeLine: true) == and.box(NSRange(location: 0, length: 2)))
@@ -532,6 +557,8 @@ private final class Host: WebText {
     var rowLength: Int?
     /// Whether a wrap hides the first space, and how many of the last letters have no place
     var isLate = false, cut = 0
+    /// Whether it says which of its letters it shows, like Chrome
+    var answers = true
     /// Whether the app counts its letters, unlike Chrome
     var counts = false
     var scrolled: CGFloat = 0
@@ -546,7 +573,7 @@ private final class Host: WebText {
     /// Whether the app only shares the frame of the whole text
     private var isLabel: Bool { [.title, .label].contains(shares) }
     override func isAccessibilityElement() -> Bool { true }
-    override func accessibilityRole() -> NSAccessibility.Role? { isLabel ? .button : .textArea }
+    override func accessibilityRole() -> NSAccessibility.Role? { isLabel ? .button : .staticText }
     override func accessibilityTitle() -> String? { shares == .title ? text : nil }
     override func accessibilityValue() -> Any? { [.ranges, .value, .label].contains(shares) ? log("value", text) : nil }
     override func isAccessibilityProtectedContent() -> Bool { log("protected", protects) }
@@ -559,6 +586,16 @@ private final class Host: WebText {
         guard shares == .ranges, NSMaxRange(range) <= text.utf16.count else { return nil }
         let answer = (text as NSString).substring(with: range)
         return log("string", isBroken && requests.contains("bounds") ? answer + " and more" : answer)
+    }
+    @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
+        super.accessibilityParameterizedAttributeNames() + ["AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange"].map { .init(rawValue: $0) }
+    }
+    @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.ParameterizedAttribute, forParameter parameter: Any?) -> Any? {
+        guard attribute.rawValue.contains("TextMarker") else { return super.accessibilityAttributeValue(attribute, forParameter: parameter) }
+        guard answers else { return nil }
+        let marker = AXTextMarkerCreate(kCFAllocatorDefault, [0], 1)
+        return attribute.rawValue == "AXStringForTextMarkerRange" ? String(text.dropFirst(isLate ? 1 : 0))
+            : AXTextMarkerRangeCreate(kCFAllocatorDefault, marker, marker)
     }
     override func accessibilitySelectedText() -> String? {
         (text as NSString).substring(with: NSRange(location: selected.location, length: min(7, text.utf16.count - selected.location)))

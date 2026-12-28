@@ -112,7 +112,7 @@ struct Dwell {
         } else {
             lastLine = passage.isSelection ? nil : passage.lines.first.map { ($0.rect, false) }
         }
-        let key = passage.isSelection ? passage.text.hashValue : nil
+        let key = passage.selectionHash
         defer { lastSelection = key }
         return trigger == .shortcut || key == nil || key != lastSelection
     }
