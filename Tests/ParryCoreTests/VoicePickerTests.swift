@@ -1,5 +1,5 @@
 import AVFoundation
-import Foundation
+import SwiftUI
 import Testing
 @testable import ParryCore
 @testable import parry
@@ -267,4 +267,60 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     reopened.refreshVoices([fallback, replacement])
     #expect(reopened.previewVoice == replacement.id)
     reopened.stop()
+}
+
+@Test @MainActor func theWholeRowExpandsTheDownloadInstructions() async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
+    reader.preferences.provider = .system
+    reader.refreshVoices([macVoice("premium", .premium)])
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 200, width: 500, height: 300), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = NSHostingView(rootView: Form {
+        VoicePicker(reader: reader, choosing: .constant(false))
+    }.formStyle(.grouped))
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    // SwiftUI has no elements for VoiceOver until something asks the app for them.
+    func elements(in element: AXUIElement) -> [AXUIElement] {
+        [element] + (element.value(kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap(elements)
+    }
+    func row() -> AXUIElement? {
+        let rows = elements(in: AXUIElementCreateApplication(getpid())).filter { $0.value(kAXDescriptionAttribute) as? String == L("downloadVoices") }
+        return rows.count == 1 && rows[0].role == kAXDisclosureTriangleRole ? rows[0] : nil
+    }
+    // What VoiceOver announces. Asking all the time would keep SwiftUI from updating it.
+    func isExpanded(_ expected: Bool) async throws -> Bool {
+        for _ in 0..<5 {
+            try await Task.sleep(for: .milliseconds(200))
+            if row()?.value(kAXValueAttribute) as? Bool == expected { return true }
+        }
+        return false
+    }
+    try #require(try await isExpanded(false))
+    let top = try #require(NSScreen.screens.first).frame.height
+    // The arrow, the text, the end of the row, and above and below the text
+    for (x, y) in [(27, 0), (60, 0), (440, 0), (200, -18), (200, 18)] as [(CGFloat, CGFloat)] {
+        for expected in [true, false] {
+            let frame = try #require(row()?.frame)
+            let point = window.convertPoint(fromScreen: NSPoint(x: frame.minX + x, y: top - frame.midY - y))
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try #require(NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(try await isExpanded(expected), "\(x) \(y)")
+        }
+    }
+    // Asking through AXUIElement would stop the test's run loop.
+    func nodes(in parent: NSObject) -> [NSObject] {
+        [parent] + (parent.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(nodes)
+    }
+    let node = try #require(window.contentView.flatMap { nodes(in: $0).first { $0.value(forKey: "accessibilityLabel") as? String == L("downloadVoices") } })
+    node.perform(NSSelectorFromString("accessibilityPerformPress"))
+    #expect(try await isExpanded(true))
 }
