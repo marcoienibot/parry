@@ -9,11 +9,17 @@
 "pause" = "暂停";
 "resume" = "继续";
 "paused" = "已暂停";
+"previousSentence" = "上一句";
+"nextSentence" = "下一句";
+"slower" = "减速";
+"faster" = "加速";
 "settings" = "设置…";
 "quit" = "退出 parry";
 "hover" = "悬停时朗读";
 "hoverHelp" = "将指针停在要开始朗读的位置。";
 "delay" = "悬停延迟";
+"banner" = "朗读时显示控制栏";
+"bannerHelp" = "暂停、跳转句子或更改语速。拖动控制栏可移动位置，拖动边缘可调整大小。";
 "launchAtLogin" = "登录时打开";
 "loginApproval" = "在系统设置中允许…";
 "loginFailed" = "无法更改“登录时打开”设置";

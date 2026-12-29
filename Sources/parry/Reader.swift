@@ -99,6 +99,9 @@ struct Dwell {
         if !keepingSelection { lastSelection = nil }
     }
 
+    /// The same where the banner was
+    mutating func silence(_ rect: CGRect) { lastLine = (rect, true) }
+
     func selectionToSkip(for trigger: Trigger) -> Int? {
         trigger == .hover ? lastSelection : nil
     }
@@ -122,6 +125,7 @@ struct Dwell {
     private let store: UserDefaults
     private let checkAccess: (String?) -> Bool
     private let pressedMouseButtons: @MainActor () -> Int
+    private let pointer: @MainActor () -> CGPoint?
     @Published var preferences: Preferences {
         didSet {
             guard oldValue != preferences else { return }
@@ -134,7 +138,8 @@ struct Dwell {
                 speech.releaseUnused(provider: preferences.provider, quality: preferences.quality)
                 if oldValue.providerID != preferences.providerID { refreshVoices() }
             }
-            if oldValue.speed != preferences.speed { speech.setSpeed(preferences.speed) }
+            if oldValue.speed != preferences.speed { setSpeed(preferences.speed) }
+            if oldValue.banner != preferences.banner { updateBanner() }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
                 oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { mark() }
         }
@@ -162,6 +167,23 @@ struct Dwell {
     private let capture = TextCapture()
     private let highlight = Highlight()
     let notice = Notice()
+    private(set) lazy var banner = Banner(
+        press: { [weak self] in self?.press($0) },
+        entered: { [weak self] in
+            // On the way to the controls, the pointer chooses no text.
+            self?.pendingHover?.cancel()
+            self?.cancelLookup()
+        },
+        moved: { [weak self] in
+            self?.preferences.bannerPlaces[$0] = $1
+            // The banner may have covered the word.
+            self?.steady = .now
+            self?.mark()
+        })
+    /// The speed of this reading. The banner doesn't change the one in Settings.
+    private var speed = 1.0
+    /// Whether another app's text is read aloud, also while paused.
+    private var isAloud = false { didSet { updateBanner() } }
     private var keyMonitor: Any?
     private var localShortcut: Any?
     private var movementMonitor: Any?
@@ -181,10 +203,12 @@ struct Dwell {
     init(store: UserDefaults = .standard,
          checkAccess: @escaping (String?) -> Bool = { TextCapture.checkAccess(to: $0) },
          pressedMouseButtons: @escaping @MainActor () -> Int = { NSEvent.pressedMouseButtons },
+         pointer: @escaping @MainActor () -> CGPoint? = { CGEvent(source: nil)?.location },
          speech: SpeechEngine? = nil) {
         self.store = store
         self.checkAccess = checkAccess
         self.pressedMouseButtons = pressedMouseButtons
+        self.pointer = pointer
         self.speech = speech ?? SpeechEngine()
         hasAnyAccess = checkAccess(nil)
         preferences = Preferences.load(from: store)
@@ -408,6 +432,8 @@ struct Dwell {
     func pointerInteraction(_ event: NSEvent, local: Bool = false) {
         // Two fingers resting on a trackpad, as for a right-click, send a scroll without any movement.
         if event.type == .scrollWheel, event.scrollingDeltaX == 0, event.scrollingDeltaY == 0 { return }
+        // Nothing moves under the banner.
+        if banner.owns(event.window) { return }
         pointerInteraction(event.type, local: local)
     }
 
@@ -519,7 +545,7 @@ struct Dwell {
 
     private func moved(to point: CGPoint, sample: Bool) {
         guard !recording, active == nil || active == .hover, NSEvent.pressedMouseButtons == 0,
-              dwell.moved(to: point) else { return }
+              sample || banner.frame?.contains(point) != true, dwell.moved(to: point) else { return }
         pendingHover?.cancel()
         cancelLookup()
         let delay = preferences.delay
@@ -531,8 +557,8 @@ struct Dwell {
             // check that the pointer is still where the external event was.
             if sample {
                 self.read(at: point, trigger: .hover, local: true)
-            } else if !NSApp.isActive, let now = CGEvent(source: nil)?.location,
-                      hypot(point.x - now.x, point.y - now.y) < 6 {
+            } else if !NSApp.isActive, let now = self.pointer(),
+                      hypot(point.x - now.x, point.y - now.y) < 6, self.banner.frame?.contains(now) != true {
                 self.read(at: now, trigger: .hover)
             }
         }
@@ -650,14 +676,47 @@ struct Dwell {
     func togglePause() {
         guard canPause else { return }
         if isPaused { speech.resume() } else { speech.pause() }
-        // Keep it until the user stops it, also when hover started it.
-        cancelLookup()
-        notice.hide()
-        if active == .hover { active = .shortcut }
+        keepReading()
+        updateBanner()
         // The menu can cover the word until it has closed, and the text may have moved during the pause.
         steady = .now
         mark()
         onStatusChange?()
+    }
+
+    /// After a control was used, a reading goes on until the user stops it, also when hover started it.
+    private func keepReading() {
+        cancelLookup()
+        notice.hide()
+        if active == .hover { active = .shortcut }
+    }
+
+    func press(_ button: BannerButton) {
+        switch button {
+        case .playPause: togglePause()
+        case .stop: stop()
+        case .previous, .next:
+            keepReading()
+            speech.skip(forward: button == .next)
+        case .slower, .faster:
+            keepReading()
+            setSpeed(min(1.6, max(0.6, ((speed + (button == .faster ? 0.1 : -0.1)) * 10).rounded() / 10)))
+        }
+    }
+
+    private func setSpeed(_ speed: Double) {
+        self.speed = speed
+        speech.setSpeed(speed)
+        updateBanner()
+    }
+
+    func updateBanner() {
+        guard isAloud, preferences.banner else {
+            // The text behind it isn't chosen either.
+            if let frame = banner.frame, let pointer = pointer(), frame.contains(pointer) { dwell.silence(frame) }
+            return banner.hide()
+        }
+        banner.show(speed: speed, isPaused: isPaused, places: preferences.bannerPlaces)
     }
 
     // Both the shortcut and hover can start in Settings or another app.
@@ -677,9 +736,11 @@ struct Dwell {
         self.previewVoice = previewVoice
         previewRange = nil
         feedback = nil
+        speed = preferences.speed
+        isAloud = isAloud && source == .external
         onStatusChange?()
         let current = generation
-        speech.speak(passage.text, provider: preferences.provider, voice: previewVoice ?? voice, speed: preferences.speed,
+        speech.speak(passage.text, provider: preferences.provider, voice: previewVoice ?? voice, speed: speed,
                      quality: preferences.quality) {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.
@@ -687,10 +748,14 @@ struct Dwell {
             self.notice.hide()
             if source == .sample {
                 self.previewRange = previewRangeInSample(range, selection: previewSelection)
-            } else { self.marked?.range = range }
+            } else {
+                self.marked?.range = range
+                if !self.isAloud { self.isAloud = true }
+            }
         } completion: { [weak self] result in
             guard let self, self.generation == current else { return }
             self.playing = nil
+            self.isAloud = false
             self.marked = nil
             self.notice.hide()
             self.previewRange = nil
@@ -714,6 +779,7 @@ struct Dwell {
         pendingHover?.cancel()
         speech.stop()
         playing = nil
+        isAloud = false
         marked = nil
         notice.hide()
         previewRange = nil

@@ -9,11 +9,17 @@
 "pause" = "Metti in pausa";
 "resume" = "Riprendi";
 "paused" = "In pausa";
+"previousSentence" = "Frase precedente";
+"nextSentence" = "Frase successiva";
+"slower" = "Più lento";
+"faster" = "Più veloce";
 "settings" = "Impostazioni…";
 "quit" = "Esci da parry";
 "hover" = "Leggi al passaggio del puntatore";
 "hoverHelp" = "Tieni fermo il puntatore nel punto da cui vuoi iniziare la lettura.";
 "delay" = "Tempo di attesa";
+"banner" = "Mostra i controlli durante la lettura";
+"bannerHelp" = "Metti in pausa, salta da una frase all’altra o cambia la velocità. Trascina i controlli per spostarli, o un bordo per ridimensionarli.";
 "launchAtLogin" = "Apri al login";
 "loginApproval" = "Approva in Impostazioni di Sistema…";
 "loginFailed" = "Impossibile modificare “Apri al login”";

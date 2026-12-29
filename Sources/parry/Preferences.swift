@@ -28,6 +28,9 @@ struct Tint: Codable, Equatable {
 struct Preferences: Codable, Equatable {
     var hover = false
     var delay = 0.8
+    var banner = true
+    /// Where the banner was moved to, for each display
+    var bannerPlaces: [String: BannerPlace] = [:]
     var shortcut = Shortcut.standard
     var startReadingFrom = ReadingStart.word
     var providerID = SpeechProvider.kokoro.rawValue
@@ -47,6 +50,8 @@ struct Preferences: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hover = (try? c.decode(Bool.self, forKey: .hover)) ?? hover
         delay = (try? c.decode(Double.self, forKey: .delay)) ?? delay
+        banner = (try? c.decode(Bool.self, forKey: .banner)) ?? banner
+        bannerPlaces = (try? c.decode([String: BannerPlace].self, forKey: .bannerPlaces)) ?? bannerPlaces
         shortcut = (try? c.decode(Shortcut.self, forKey: .shortcut)) ?? shortcut
         startReadingFrom = (try? c.decode(ReadingStart.self, forKey: .startReadingFrom)) ?? startReadingFrom
         providerID = (try? c.decode(String.self, forKey: .providerID)) ?? providerID

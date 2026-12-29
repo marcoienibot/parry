@@ -9,11 +9,17 @@
 "pause" = "Pauziraj";
 "resume" = "Nastavi";
 "paused" = "Pauzirano";
+"previousSentence" = "Prethodna rečenica";
+"nextSentence" = "Sljedeća rečenica";
+"slower" = "Sporije";
+"faster" = "Brže";
 "settings" = "Postavke…";
 "quit" = "Zatvori parry";
 "hover" = "Čitaj pri zadržavanju pokazivača";
 "hoverHelp" = "Držite pokazivač mirno na mjestu od kojeg želite započeti čitanje.";
 "delay" = "Odgoda čitanja";
+"banner" = "Prikaži kontrole tijekom čitanja";
+"bannerHelp" = "Pauzirajte, preskačite rečenice ili promijenite brzinu. Povucite kontrole da ih premjestite ili rub da im promijenite veličinu.";
 "launchAtLogin" = "Otvori pri prijavi";
 "loginApproval" = "Dopusti u Postavkama sustava…";
 "loginFailed" = "Nije moguće promijeniti otvaranje pri prijavi";

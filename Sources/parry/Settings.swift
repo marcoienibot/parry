@@ -27,7 +27,7 @@ enum Page: String, CaseIterable {
     var terms: [String] {
         switch self {
         case .general:
-            ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
+            ["hover", "hoverHelp", "delay", "banner", "bannerHelp", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
              "reset", "resetAll", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
         case .voice:
@@ -196,6 +196,8 @@ struct Settings: View {
             if reader.preferences.hover {
                 Level("delay", value: $reader.preferences.delay, range: 0.3...3, step: 0.1, suffix: " s")
             }
+            Toggle(isOn: $reader.preferences.banner) { Explanation("banner", "bannerHelp") }
+                .accessibilityLabel(L("banner")).accessibilityHint(L("bannerHelp"))
             LoginToggle(login: login)
         }
         if let warning = reader.accessWarning {

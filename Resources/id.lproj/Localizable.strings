@@ -9,11 +9,17 @@
 "pause" = "Jeda";
 "resume" = "Lanjutkan";
 "paused" = "Dijeda";
+"previousSentence" = "Kalimat sebelumnya";
+"nextSentence" = "Kalimat berikutnya";
+"slower" = "Lebih lambat";
+"faster" = "Lebih cepat";
 "settings" = "Pengaturan…";
 "quit" = "Keluar dari parry";
 "hover" = "Bacakan saat ditunjuk";
 "hoverHelp" = "Diamkan penunjuk di posisi awal pembacaan yang diinginkan.";
 "delay" = "Jeda sebelum membaca";
+"banner" = "Tampilkan kontrol saat membaca";
+"bannerHelp" = "Jeda, lewati kalimat, atau ubah kecepatan. Seret kontrol untuk memindahkannya, atau seret tepinya untuk mengubah ukurannya.";
 "launchAtLogin" = "Buka saat masuk";
 "loginApproval" = "Izinkan di Pengaturan Sistem…";
 "loginFailed" = "Pengaturan Buka saat Masuk tidak dapat diubah";

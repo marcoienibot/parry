@@ -992,6 +992,11 @@ private static func phrase(seconds: Int) -> Data {
     scroll(to: 1000)
     try await settles(at: nil)
     #expect(reader.isPaused && reader.marked?.range == word)
+    // It does when the banner moves, which may have covered it.
+    view.scrolled = 0
+    let banner = try #require(NSApp.windows.lazy.compactMap { $0.contentView as? BannerView }.first { $0.window?.isVisible == true })
+    banner.dropped(try #require(banner.window).frame)
+    #expect(try await eventually { Self.markerFrame() == marker })
     // Nothing tells that the text moved, so it looks for the word when the reading goes on.
     view.scrolled = 20
     reader.togglePause()

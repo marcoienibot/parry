@@ -9,11 +9,17 @@
 "pause" = "Pausa";
 "resume" = "Återuppta";
 "paused" = "Pausad";
+"previousSentence" = "Föregående mening";
+"nextSentence" = "Nästa mening";
+"slower" = "Långsammare";
+"faster" = "Snabbare";
 "settings" = "Inställningar…";
 "quit" = "Avsluta parry";
 "hover" = "Läs upp när pekaren vilar";
 "hoverHelp" = "Håll pekaren stilla där du vill att uppläsningen ska börja.";
 "delay" = "Väntetid före uppläsning";
+"banner" = "Visa reglage under uppläsning";
+"bannerHelp" = "Pausa, hoppa över meningar eller ändra hastigheten. Dra reglagen för att flytta dem, eller dra i en kant för att ändra storleken.";
 "launchAtLogin" = "Öppna vid inloggning";
 "loginApproval" = "Godkänn i Systeminställningar…";
 "loginFailed" = "Det gick inte att ändra Öppna vid inloggning";

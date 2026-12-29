@@ -65,7 +65,9 @@ private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: S
 /// shell script in which `$launch` counts from 1 and `reply` answers a request with audio.
 struct FakeHelper {
     let contents = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private var log: URL { contents.appendingPathComponent("Resources/Kokoro/launches") }
+    private var log: URL { file("launches") }
+    /// A file beside the ones that the script reads and writes
+    func file(_ name: String) -> URL { contents.appendingPathComponent("Resources/Kokoro/\(name)") }
 
     init(_ script: String) throws {
         let files = FileManager.default
@@ -100,8 +102,8 @@ struct FakeHelper {
 
     /// Answers every request with a voice and a silence of these lengths.
     /// The voice is just its first and last sample, too short and quiet to hear.
-    static func silent(seconds: Double, silence: Double = 0.2) throws -> FakeHelper {
-        let helper = try FakeHelper("while read request; do cat reply; done")
+    static func silent(seconds: Double, silence: Double = 0.2, script: String = "while read request; do cat reply; done") throws -> FakeHelper {
+        let helper = try FakeHelper(script)
         var samples = [Int16](repeating: 0, count: Int((seconds + silence) * 24_000))
         (samples[0], samples[Int(seconds * 24_000)]) = (328, 328)
         let size = UInt32(samples.count * 2)
@@ -403,6 +405,7 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
     ("en", "The next panel features J. K. Rowling and her coauthor."), ("en", "The author was Jane A. Smith."),
     ("en", "We read “The Hobbit” by J. R. R. Tolkien."), ("en", "They saw Robert F. O'Brien leave."),
     ("en", "For help, see Fig. 3 in the manual."), ("en", "She finished No. 1 in the world."),
+    ("en", "The trip takes approx. 5 hours by boat."),
     ("en", "The store closed on Jan. 5 for good."), ("en", "We talked to Sen. Rivera about it."),
     ("en", "The study was led by Dr. He Jiankui."), ("en", "The house belongs to Mr. A. Lee and Dr. Le."),
     ("en", "You should call Dr. A, our GP."), ("en", "We saw John Smith Sr. at noon."),
@@ -1088,7 +1091,7 @@ func speechContinuesFromTheLastReportedWord(voice: String, text: String, reporte
 }
 
 /// Records what a Mac voice would say. The test reports its progress.
-private final class SilentSynthesizer: AVSpeechSynthesizer {
+final class SilentSynthesizer: AVSpeechSynthesizer {
     var queue = [AVSpeechUtterance]()
     var stops = [AVSpeechBoundary]()
     override func speak(_ utterance: AVSpeechUtterance) { queue.append(utterance) }

@@ -9,11 +9,17 @@
 "pause" = "Pune în pauză";
 "resume" = "Reia";
 "paused" = "În pauză";
+"previousSentence" = "Propoziția anterioară";
+"nextSentence" = "Propoziția următoare";
+"slower" = "Mai lent";
+"faster" = "Mai rapid";
 "settings" = "Configurări…";
 "quit" = "Închide parry";
 "hover" = "Citire la indicare";
 "hoverHelp" = "Țineți cursorul nemișcat în locul de unde doriți să înceapă citirea.";
 "delay" = "Timp de așteptare";
+"banner" = "Afișează comenzile în timpul citirii";
+"bannerHelp" = "Puneți în pauză, săriți peste propoziții sau schimbați viteza. Trageți comenzile pentru a le muta sau o margine pentru a le redimensiona.";
 "launchAtLogin" = "Deschide la inițierea sesiunii";
 "loginApproval" = "Aprobă în Configurări sistem…";
 "loginFailed" = "Nu s-a putut modifica deschiderea la inițierea sesiunii";

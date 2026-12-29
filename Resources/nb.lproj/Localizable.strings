@@ -9,11 +9,17 @@
 "pause" = "Sett på pause";
 "resume" = "Fortsett";
 "paused" = "På pause";
+"previousSentence" = "Forrige setning";
+"nextSentence" = "Neste setning";
+"slower" = "Langsommere";
+"faster" = "Raskere";
 "settings" = "Innstillinger…";
 "quit" = "Avslutt parry";
 "hover" = "Les opp ved peking";
 "hoverHelp" = "Hold pekeren i ro der du vil at opplesingen skal starte.";
 "delay" = "Ventetid før opplesing";
+"banner" = "Vis kontroller under opplesing";
+"bannerHelp" = "Sett på pause, hopp over setninger eller endre hastigheten. Dra i kontrollene for å flytte dem, eller i en kant for å endre størrelsen.";
 "launchAtLogin" = "Åpne ved pålogging";
 "loginApproval" = "Godkjenn i Systeminnstillinger…";
 "loginFailed" = "Kunne ikke endre Åpne ved pålogging";

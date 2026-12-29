@@ -44,8 +44,13 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     /// at once, a Mac voice needs seconds to start.
     private var parts: [(utterance: AVSpeechUtterance, start: Int, ranges: SpeechRanges)] = []
     private var text: NSString = ""
-    /// Where the next part starts in the text.
+    /// Where a reading starts in the text, or the next part for a Mac voice.
     private var position = 0
+    /// The words reported last.
+    private var spoken = NSRange()
+    /// Reads on from there once nobody has asked for another sentence for a moment.
+    private var pendingStart: Task<Void, Never>?
+    private var provider = SpeechProvider.kokoro
     private var voice: AVSpeechSynthesisVoice?
     /// The voice finishes its word before it continues at a new speed.
     private var isChangingSpeed = false
@@ -59,9 +64,11 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     private let worker: SpeechWorker
     private var session = UUID()
-    private var job: SpeechJob?
+    private var job: (render: SpeechJob, range: NSRange)?
     private var phrases = SpeechPhrases()
     private var next = SpeechPrefetch<AVAudioPlayer>()
+    /// The latest audio, so that going back or on by a sentence doesn't have to wait for it again.
+    private var rendered: [(phrase: SpeechPhrase, audio: Data)] = []
     /// The current phrase is last. The one before it may still be playing its final silence.
     private var playing: [(audio: AVAudioPlayer, cues: Task<Void, Never>)] = []
     /// When the next voice should start on the audio clock, or nil while it's too early to tell.
@@ -102,16 +109,24 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         session = UUID()
         onRange = nil
         completion = nil
-        pendingSpeed?.cancel()
         pauseEnd?.cancel()
         pauseEnd = nil
+        silence()
+        text = ""
+        job?.render.cancel()
+        job = nil
+        rendered = []
+    }
+
+    /// Drops everything that waits to be spoken.
+    private func silence() {
+        pendingStart?.cancel()
+        pendingStart = nil
+        pendingSpeed?.cancel()
         if !parts.isEmpty {
             parts = []
             synthesizer.stopSpeaking(at: .immediate)
         }
-        text = ""
-        job?.cancel()
-        job = nil
         for (audio, cues) in playing {
             cues.cancel()
             audio.stop()
@@ -134,17 +149,50 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         self.completion = completion
         watchOutput()
         rate = min(1.6, max(0.6, speed))
+        self.provider = provider
+        self.quality = quality
+        self.voice = provider == .kokoro || voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
+        speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
+        (self.text, position, spoken) = (text as NSString, 0, NSRange())
+        readOn()
+    }
+
+    /// Reads on from `position`.
+    private func readOn() {
+        pendingStart = nil
         switch provider {
-        case .system:
-            self.voice = voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
-            (self.text, position) = (text as NSString, 0)
-            utter()
+        case .system: utter()
         case .kokoro:
-            speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
-            self.quality = quality
-            phrases = SpeechPhrases(text, language: String(speaker.phonemizer.prefix(2)))
+            phrases = SpeechPhrases(text.substring(from: position), language: language, offset: position)
             prefetch()
         }
+    }
+
+    private var language: String { String((provider == .kokoro ? speaker.phonemizer : voice?.language ?? "").prefix(2)) }
+
+    private func report(_ words: NSRange) {
+        spoken = words
+        onRange?(words)
+    }
+
+    /// Goes to the next sentence, or back to the start of this one or the one before. A paused reading stays paused.
+    public func skip(forward: Bool) {
+        guard completion != nil else { return }
+        if let part = parts.first, let word = part.ranges.countedWord {
+            spoken = NSRange(location: part.start + word.location, length: word.length)
+        }
+        let text = SpeechPhrases.hidingCitations(in: self.text as String) as NSString
+        guard let start = SpeechSentence.start(in: text, from: spoken, forward: forward, language: language) else { return }
+        silence()
+        position = start
+        // Fast presses only read the sentence they end at.
+        pendingStart = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.3))
+            while let pause = self?.pauseEnd, !Task.isCancelled { await pause.value }
+            if !Task.isCancelled { self?.readOn() }
+        }
+        // The next press counts from here, also before the voice starts.
+        report(SpeechSentence.firstWord(in: text, from: start))
     }
 
     private func finish(_ result: SpeechResult) {
@@ -246,25 +294,39 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     // Render one phrase at a time until two are ready to follow the current one.
     private func prefetch() {
-        guard job == nil, !next.isFull else { return }
-        guard var phrase = phrases.next() else {
+        guard pendingStart == nil, !next.isFull else { return }
+        var rest = phrases
+        guard var phrase = rest.next() else {
             next.add(.finished(playing.isEmpty ? .empty : .completed))
             playNext()
             return
         }
+        if let (phrase, data) = rendered.last(where: { $0.phrase.range == phrase.range }) {
+            phrases = rest
+            let audio = try? AVAudioPlayer(data: data)
+            audio?.enableRate = true
+            audio?.prepareToPlay()
+            next.add(audio.map { .ready($0, phrase) } ?? .finished(.failed))
+            playNext()
+            return
+        }
+        guard job?.range != phrase.range else { return }
+        // The reading skipped what is rendered now. Loading Kokoro again is usually faster than waiting for that.
+        job?.render.cancel()
         phrase.speed = rate
-        job = worker.render(phrase.spokenText(for: speaker), voice: speaker, speed: rate, quality: quality) { [weak self, session, phrase] data in
+        job = (worker.render(phrase.spokenText(for: speaker), voice: speaker, speed: rate, quality: quality) { [weak self, session, phrase] data in
             guard let self, self.session == session else { return }
             self.job = nil
-            if let data, let audio = try? AVAudioPlayer(data: data) {
-                audio.enableRate = true
-                audio.prepareToPlay()
-                self.next.add(.ready(audio, phrase))
-            } else {
+            var rest = self.phrases
+            if let data {
+                self.rendered = self.rendered.suffix(7) + [(phrase, data)]
+            } else if self.pendingStart == nil, rest.next()?.range == phrase.range {
                 self.next.add(.finished(.failed))
+                return self.playNext()
             }
-            self.playNext()
-        }
+            // The reading may have skipped this phrase meanwhile. Then this looks for the one it needs.
+            self.prefetch()
+        }, phrase.range)
     }
 
     private func playNext() {
@@ -307,7 +369,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
                 }
                 guard let self, !Task.isCancelled else { return }
                 if let range = cue.range {
-                    self.onRange?(range)
+                    self.report(range)
                 } else {
                     let rate = Double(audio.rate)
                     let end = audio.deviceCurrentTime + (timing.voice.upperBound - audio.currentTime) / rate
@@ -344,7 +406,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         Task { @MainActor in
             guard parts.first?.utterance === current, let words = parts[0].ranges.words(at: range),
                   !isChangingSpeed else { return }
-            onRange?(NSRange(location: parts[0].start + words.location, length: words.length))
+            report(NSRange(location: parts[0].start + words.location, length: words.length))
         }
     }
 

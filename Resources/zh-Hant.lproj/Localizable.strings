@@ -9,11 +9,17 @@
 "pause" = "暫停";
 "resume" = "繼續";
 "paused" = "已暫停";
+"previousSentence" = "上一句";
+"nextSentence" = "下一句";
+"slower" = "減速";
+"faster" = "加速";
 "settings" = "設定…";
 "quit" = "結束 parry";
 "hover" = "游標停留時朗讀";
 "hoverHelp" = "將游標停在要開始朗讀的位置。";
 "delay" = "停留時間";
+"banner" = "朗讀時顯示控制列";
+"bannerHelp" = "暫停、跳轉句子或更改語速。拖移控制列可移動位置，拖移邊緣可調整大小。";
 "launchAtLogin" = "登入時開啟";
 "loginApproval" = "在「系統設定」中允許…";
 "loginFailed" = "無法更改「登入時開啟」設定";

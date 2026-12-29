@@ -9,11 +9,17 @@
 "pause" = "Posa en pausa";
 "resume" = "Reprèn";
 "paused" = "En pausa";
+"previousSentence" = "Frase anterior";
+"nextSentence" = "Frase següent";
+"slower" = "Més lent";
+"faster" = "Més ràpid";
 "settings" = "Configuració…";
 "quit" = "Surt de parry";
 "hover" = "Llegeix en passar-hi el punter";
 "hoverHelp" = "Deixa el punter quiet on vols començar la lectura.";
 "delay" = "Temps d’espera";
+"banner" = "Mostra els controls durant la lectura";
+"bannerHelp" = "Posa en pausa, salta frases o canvia la velocitat. Arrossega els controls per moure’ls, o una vora per canviar-ne la mida.";
 "launchAtLogin" = "Obre en iniciar la sessió";
 "loginApproval" = "Autoritza a la Configuració del Sistema…";
 "loginFailed" = "No s’ha pogut canviar l’opció d’obrir en iniciar la sessió";

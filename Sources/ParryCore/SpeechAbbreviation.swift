@@ -7,7 +7,7 @@ enum SpeechAbbreviation {
     private static let connectors: Set<String> = ["e.g.", "i.e.", "vs.", "ee."]
     /// Part of the number that follows. “no.”, “mar.” and “APR.” are also words.
     private static let numbered: Set<String> = [
-        "No.", "n.", "núm.", "fig.", "p.", "pp.", "pag.", "pág.", "ch.", "cap.", "vol.", "art.",
+        "No.", "n.", "núm.", "fig.", "p.", "pp.", "pag.", "pág.", "ch.", "cap.", "vol.", "art.", "approx.",
         "jan.", "feb.", "Mar.", "Apr.", "jun.", "jul.", "aug.", "sep.", "sept.", "oct.", "nov.", "dec.",
     ]
     /// Exceptions by language, as in “modern art.”, “the next gen.” or “John Smith Sr.”.

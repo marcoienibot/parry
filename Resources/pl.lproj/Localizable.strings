@@ -9,11 +9,17 @@
 "pause" = "Wstrzymaj";
 "resume" = "Wznów";
 "paused" = "Wstrzymano";
+"previousSentence" = "Poprzednie zdanie";
+"nextSentence" = "Następne zdanie";
+"slower" = "Wolniej";
+"faster" = "Szybciej";
 "settings" = "Ustawienia…";
 "quit" = "Zakończ parry";
 "hover" = "Czytaj po wskazaniu";
 "hoverHelp" = "Zatrzymaj wskaźnik w miejscu, od którego chcesz zacząć czytanie.";
 "delay" = "Opóźnienie po wskazaniu";
+"banner" = "Pokazuj przyciski sterowania podczas czytania";
+"bannerHelp" = "Wstrzymuj czytanie, pomijaj zdania lub zmieniaj szybkość. Przeciągnij przyciski, aby je przenieść, albo krawędź, aby zmienić ich rozmiar.";
 "launchAtLogin" = "Otwieraj przy logowaniu";
 "loginApproval" = "Zatwierdź w Ustawieniach systemowych…";
 "loginFailed" = "Nie udało się zmienić ustawienia otwierania przy logowaniu";

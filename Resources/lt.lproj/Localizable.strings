@@ -9,11 +9,17 @@
 "pause" = "Pristabdyti";
 "resume" = "Tęsti";
 "paused" = "Pristabdyta";
+"previousSentence" = "Ankstesnis sakinys";
+"nextSentence" = "Kitas sakinys";
+"slower" = "Lėčiau";
+"faster" = "Greičiau";
 "settings" = "Nustatymai…";
 "quit" = "Baigti darbą su „parry“";
 "hover" = "Skaityti užvedus žymiklį";
 "hoverHelp" = "Laikykite žymiklį nejudantį ten, kur norite pradėti skaityti.";
 "delay" = "Delsa užvedus žymiklį";
+"banner" = "Skaitant rodyti valdiklius";
+"bannerHelp" = "Pristabdykite, peršokite sakinius arba pakeiskite greitį. Vilkite valdiklius, kad juos perkeltumėte, arba kraštą, kad pakeistumėte jų dydį.";
 "launchAtLogin" = "Paleisti prisijungus";
 "loginApproval" = "Leisti sistemos nuostatose…";
 "loginFailed" = "Nepavyko pakeisti paleidimo prisijungus nuostatos";

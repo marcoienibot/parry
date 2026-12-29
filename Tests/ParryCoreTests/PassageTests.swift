@@ -48,6 +48,18 @@ import Testing
     #expect((dwell.moved(to: CGPoint(x: -110, y: 36))) == true)
 }
 
+@Test func dwellReadsNothingWhereTheBannerWasUntilThePointerLeaves() {
+    var dwell = Dwell()
+    let line = Passage(text: "one bird", lines: [TextBox(range: NSRange(location: 0, length: 8), rect: CGRect(x: 0, y: 30, width: 900, height: 16))])
+    dwell.silence(CGRect(x: 100, y: 20, width: 300, height: 50))
+    for x in [200.0, 210, 390] {
+        #expect((dwell.moved(to: CGPoint(x: x, y: 40))) == true)
+        #expect((dwell.remember(line)) == false)
+    }
+    #expect((dwell.moved(to: CGPoint(x: 420, y: 40))) == true)
+    #expect((dwell.remember(line)) == true)
+}
+
 @Test func preferencesSurviveSwitchesAndRejectDamagedSettings() {
     let store = TestDefaults()
     var p = Preferences()

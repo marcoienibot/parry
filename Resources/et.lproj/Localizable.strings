@@ -9,11 +9,17 @@
 "pause" = "Tee paus";
 "resume" = "Jätka";
 "paused" = "Pausil";
+"previousSentence" = "Eelmine lause";
+"nextSentence" = "Järgmine lause";
+"slower" = "Aeglasemalt";
+"faster" = "Kiiremini";
 "settings" = "Seaded…";
 "quit" = "Sulge parry";
 "hover" = "Loe osutamisel ette";
 "hoverHelp" = "Hoia kursorit paigal kohas, kust soovid ettelugemist alustada.";
 "delay" = "Viivitus osutamisel";
+"banner" = "Näita ettelugemise ajal juhtnuppe";
+"bannerHelp" = "Tee paus, liigu lausete vahel või muuda kiirust. Juhtnuppude teisaldamiseks lohista neid, suuruse muutmiseks lohista serva.";
 "launchAtLogin" = "Käivita sisselogimisel";
 "loginApproval" = "Luba süsteemiseadetes…";
 "loginFailed" = "Sisselogimisel käivitamise seadet ei saanud muuta";

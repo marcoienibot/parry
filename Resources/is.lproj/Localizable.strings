@@ -9,11 +9,17 @@
 "pause" = "Gera hlé";
 "resume" = "Halda áfram";
 "paused" = "Í hléi";
+"previousSentence" = "Fyrri setning";
+"nextSentence" = "Næsta setning";
+"slower" = "Hægar";
+"faster" = "Hraðar";
 "settings" = "Stillingar…";
 "quit" = "Hætta í parry";
 "hover" = "Lesa þegar bendillinn staldrar við";
 "hoverHelp" = "Haltu bendlinum kyrrum þar sem lesturinn á að hefjast.";
 "delay" = "Biðtími fyrir lestur";
+"banner" = "Sýna stýringar við lestur";
+"bannerHelp" = "Gerðu hlé, hoppaðu á milli setninga eða breyttu hraðanum. Dragðu stýringarnar til að færa þær eða brún til að breyta stærð þeirra.";
 "launchAtLogin" = "Opna við innskráningu";
 "loginApproval" = "Samþykkja í kerfisstillingum…";
 "loginFailed" = "Ekki tókst að breyta stillingu um opnun við innskráningu";
