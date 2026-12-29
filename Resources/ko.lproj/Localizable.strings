@@ -12,7 +12,7 @@
 "settings" = "설정…";
 "quit" = "parry 종료";
 "hover" = "포인터를 올려 읽기";
-"hoverHelp" = "읽기를 시작할 줄 위에 포인터를 가만히 두세요.";
+"hoverHelp" = "읽기를 시작할 위치에 포인터를 가만히 두세요.";
 "delay" = "읽기 전 대기 시간";
 "launchAtLogin" = "로그인 시 열기";
 "loginApproval" = "시스템 설정에서 승인…";

@@ -54,9 +54,9 @@ extension Scope {
 }
 
 extension Preferences {
-    func captureDetail(for trigger: Trigger) -> CaptureDetail {
+    var captureDetail: CaptureDetail {
         var detail = scope.captureDetail
-        detail.startAtWord = trigger == .shortcut && startReadingFrom == .word
+        detail.startAtWord = startReadingFrom == .word
         return detail
     }
 }
@@ -547,7 +547,7 @@ struct Dwell {
 
     private func read(at point: CGPoint?, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
-        let detail = preferences.captureDetail(for: trigger)
+        let detail = preferences.captureDetail
         if local || NSApp.isActive {
             if let sampleView, let passage = sampleView.passage(at: point, detail: detail), point != nil || passage.isSelection {
                 guard dwell.remember(passage, trigger: trigger) else { return }

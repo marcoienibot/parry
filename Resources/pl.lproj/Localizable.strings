@@ -12,7 +12,7 @@
 "settings" = "Ustawienia…";
 "quit" = "Zakończ parry";
 "hover" = "Czytaj po wskazaniu";
-"hoverHelp" = "Zatrzymaj wskaźnik nad wierszem, od którego chcesz zacząć czytanie.";
+"hoverHelp" = "Zatrzymaj wskaźnik w miejscu, od którego chcesz zacząć czytanie.";
 "delay" = "Opóźnienie po wskazaniu";
 "launchAtLogin" = "Otwieraj przy logowaniu";
 "loginApproval" = "Zatwierdź w Ustawieniach systemowych…";

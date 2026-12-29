@@ -12,7 +12,7 @@
 "settings" = "Cài đặt…";
 "quit" = "Thoát parry";
 "hover" = "Đọc khi di con trỏ đến";
-"hoverHelp" = "Giữ con trỏ đứng yên trên dòng bạn muốn bắt đầu đọc.";
+"hoverHelp" = "Giữ con trỏ đứng yên tại vị trí bạn muốn bắt đầu đọc.";
 "delay" = "Thời gian chờ";
 "launchAtLogin" = "Mở khi đăng nhập";
 "loginApproval" = "Cho phép trong Cài đặt hệ thống…";

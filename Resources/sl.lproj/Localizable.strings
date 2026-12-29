@@ -12,7 +12,7 @@
 "settings" = "Nastavitve…";
 "quit" = "Zapri parry";
 "hover" = "Beri ob mirovanju kazalca";
-"hoverHelp" = "Kazalec zadržite pri miru nad vrstico, pri kateri želite začeti branje.";
+"hoverHelp" = "Kazalec zadržite pri miru na mestu, kjer želite začeti branje.";
 "delay" = "Čas do začetka branja";
 "launchAtLogin" = "Odpri ob prijavi";
 "loginApproval" = "Dovoli v Nastavitvah sistema …";

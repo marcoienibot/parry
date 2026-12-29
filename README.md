@@ -94,7 +94,7 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 - **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. If parry can only locate the line, it starts there.
 - The play button in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
 - To take a break, click the pause button in the parrot menu. The play button then goes on from the same place, and the stop button ends the reading. With the menu open, you can also press **⌘P** and **⌘S**. If you press the shortcut instead, parry starts a new reading.
-- To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer over a line to start reading from there. Rest on a different line to restart there. A reading that you paused goes on until it ends or you stop it, even if you move to another line. You can adjust the delay.
+- To read without pressing keys, turn on **Read on hover** in **General** or in the menu bar. Rest the pointer on a word to start reading from there, or from the beginning of its line if you chose **Line** above. Moving along the same line doesn’t start over. Rest on a different line to restart there. A reading that you paused goes on until it ends or you stop it, even if you move to another line. You can adjust the delay.
 - To change the shortcut, click the displayed keys in **General** and press your combination. Use a letter or number with Command, Option or Control. Shortcuts used by parry’s menus, such as **⌘C** or **⌘F**, are unavailable for new recordings. Press Escape to cancel.
 
 ## Check for updates
@@ -143,7 +143,7 @@ macOS can also read text aloud. Try both and keep the one that suits you.
 | --- | --- | --- |
 | **Start** | Point to a word or select text, then press **⌥⌘R**. | Select text, then press **⌥Esc**. |
 | **Without a selection** | Starts at the word or line you point to and continues from there. | [Reads the text items in the current window](https://support.apple.com/guide/mac-help/mh27448/mac). |
-| **Without a shortcut** | **Read on hover** starts at the line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
+| **Without a shortcut** | **Read on hover** starts at the word or line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
 | **Highlight** | Current word or line, as a fill, outline or underline. | Words, sentences or both, each in its own color. Sentences can be underlined. Chrome didn't show it when we tried. |
 | **Controls** | Stop with the shortcut. Pause from the parrot menu. Set the speed in Settings. You can't skip. | Pause, change speed or move by sentence with the on-screen controller. |
 | **Voices** | Kokoro and installed Mac voices, except Siri voices. | Mac voices, including [Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). |

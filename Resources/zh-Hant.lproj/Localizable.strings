@@ -12,7 +12,7 @@
 "settings" = "設定…";
 "quit" = "結束 parry";
 "hover" = "游標停留時朗讀";
-"hoverHelp" = "將游標停在要開始朗讀的那一行上。";
+"hoverHelp" = "將游標停在要開始朗讀的位置。";
 "delay" = "停留時間";
 "launchAtLogin" = "登入時開啟";
 "loginApproval" = "在「系統設定」中允許…";

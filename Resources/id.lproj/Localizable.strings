@@ -12,7 +12,7 @@
 "settings" = "Pengaturan…";
 "quit" = "Keluar dari parry";
 "hover" = "Bacakan saat ditunjuk";
-"hoverHelp" = "Diamkan penunjuk di atas baris awal yang ingin dibacakan.";
+"hoverHelp" = "Diamkan penunjuk di posisi awal pembacaan yang diinginkan.";
 "delay" = "Jeda sebelum membaca";
 "launchAtLogin" = "Buka saat masuk";
 "loginApproval" = "Izinkan di Pengaturan Sistem…";

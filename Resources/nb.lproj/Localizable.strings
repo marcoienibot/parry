@@ -12,7 +12,7 @@
 "settings" = "Innstillinger…";
 "quit" = "Avslutt parry";
 "hover" = "Les opp ved peking";
-"hoverHelp" = "Hold pekeren i ro over linjen der du vil at opplesingen skal starte.";
+"hoverHelp" = "Hold pekeren i ro der du vil at opplesingen skal starte.";
 "delay" = "Ventetid før opplesing";
 "launchAtLogin" = "Åpne ved pålogging";
 "loginApproval" = "Godkjenn i Systeminnstillinger…";

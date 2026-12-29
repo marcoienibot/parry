@@ -12,7 +12,7 @@
 "settings" = "Definições…";
 "quit" = "Sair de parry";
 "hover" = "Ler ao passar o cursor";
-"hoverHelp" = "Mantenha o cursor imóvel sobre a linha onde pretende iniciar a leitura.";
+"hoverHelp" = "Mantenha o cursor imóvel onde pretende iniciar a leitura.";
 "delay" = "Tempo de espera";
 "launchAtLogin" = "Abrir ao iniciar sessão";
 "loginApproval" = "Autorizar nas Definições…";

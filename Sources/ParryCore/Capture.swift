@@ -5,7 +5,7 @@ import ScreenCaptureKit
 import Vision
 
 /// The reading start and the highlight are independent. Even without word
-/// highlights, a shortcut may need word positions on the pointed row.
+/// highlights, a reading may need word positions on the pointed row.
 public struct CaptureDetail: Sendable, Equatable {
     public static let words = CaptureDetail(measureWords: true)
     public static let lines = CaptureDetail(measureWords: false)

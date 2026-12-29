@@ -12,7 +12,7 @@
 "settings" = "Postavke…";
 "quit" = "Zatvori parry";
 "hover" = "Čitaj pri zadržavanju pokazivača";
-"hoverHelp" = "Držite pokazivač mirno iznad retka od kojeg želite započeti čitanje.";
+"hoverHelp" = "Držite pokazivač mirno na mjestu od kojeg želite započeti čitanje.";
 "delay" = "Odgoda čitanja";
 "launchAtLogin" = "Otvori pri prijavi";
 "loginApproval" = "Dopusti u Postavkama sustava…";

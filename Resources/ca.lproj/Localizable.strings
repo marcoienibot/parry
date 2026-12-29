@@ -12,7 +12,7 @@
 "settings" = "Configuració…";
 "quit" = "Surt de parry";
 "hover" = "Llegeix en passar-hi el punter";
-"hoverHelp" = "Deixa el punter quiet sobre la línia on vols començar la lectura.";
+"hoverHelp" = "Deixa el punter quiet on vols començar la lectura.";
 "delay" = "Temps d’espera";
 "launchAtLogin" = "Obre en iniciar la sessió";
 "loginApproval" = "Autoritza a la Configuració del Sistema…";

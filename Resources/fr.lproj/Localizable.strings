@@ -12,7 +12,7 @@
 "settings" = "Réglages…";
 "quit" = "Quitter parry";
 "hover" = "Lire au survol";
-"hoverHelp" = "Laissez le pointeur immobile sur la ligne où vous souhaitez commencer la lecture.";
+"hoverHelp" = "Laissez le pointeur immobile à l’endroit où vous souhaitez commencer la lecture.";
 "delay" = "Délai de survol";
 "launchAtLogin" = "Ouvrir à l’ouverture de session";
 "loginApproval" = "Autoriser dans Réglages Système…";

@@ -12,7 +12,7 @@
 "settings" = "Beállítások…";
 "quit" = "Kilépés a parry appból";
 "hover" = "Felolvasás rámutatáskor";
-"hoverHelp" = "Tartsa mozdulatlanul a mutatót azon a soron, ahonnan a felolvasást kezdené.";
+"hoverHelp" = "Tartsa mozdulatlanul a mutatót ott, ahonnan a felolvasást kezdené.";
 "delay" = "Várakozás rámutatáskor";
 "launchAtLogin" = "Megnyitás bejelentkezéskor";
 "loginApproval" = "Engedélyezés a Rendszerbeállításokban…";

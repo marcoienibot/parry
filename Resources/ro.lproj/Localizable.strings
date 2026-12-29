@@ -12,7 +12,7 @@
 "settings" = "Configurări…";
 "quit" = "Închide parry";
 "hover" = "Citire la indicare";
-"hoverHelp" = "Țineți cursorul nemișcat deasupra rândului de la care doriți să înceapă citirea.";
+"hoverHelp" = "Țineți cursorul nemișcat în locul de unde doriți să înceapă citirea.";
 "delay" = "Timp de așteptare";
 "launchAtLogin" = "Deschide la inițierea sesiunii";
 "loginApproval" = "Aprobă în Configurări sistem…";

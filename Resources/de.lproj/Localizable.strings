@@ -12,7 +12,7 @@
 "settings" = "Einstellungen…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";
-"hoverHelp" = "Halte den Zeiger über der Zeile still, ab der vorgelesen werden soll.";
+"hoverHelp" = "Halte den Zeiger an der Stelle still, ab der vorgelesen werden soll.";
 "delay" = "Wartezeit vor dem Vorlesen";
 "launchAtLogin" = "Bei der Anmeldung öffnen";
 "loginApproval" = "In den Systemeinstellungen erlauben …";

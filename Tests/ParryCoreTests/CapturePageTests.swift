@@ -537,7 +537,7 @@ private final class SelectedText: WebText {
         for scope in Scope.allCases {
             var preferences = Preferences()
             preferences.scope = scope
-            let detail = preferences.captureDetail(for: .shortcut)
+            let detail = preferences.captureDetail
             let result = try CaptureAccessibility.pointed(at: point, hit: coarse, detail: detail)
             guard case .complete(.found(let passage)) = result else { Issue.record("Missing web row"); continue }
             #expect(passage.startingAtPointedWord().text.hasPrefix("bird "))
@@ -732,7 +732,7 @@ private final class SelectedText: WebText {
             for scope in Scope.allCases {
                 var preferences = Preferences()
                 preferences.scope = scope
-                let detail = preferences.captureDetail(for: .shortcut)
+                let detail = preferences.captureDetail
                 let result = try CaptureAccessibility.pointed(at: point, hit: hit, detail: detail)
                 guard case .complete(.found(let passage)) = result else { Issue.record("Missing label"); continue }
                 #expect(passage.startingAtPointedWord().text == expected)
@@ -1458,10 +1458,11 @@ private final class SelectedText: WebText {
         for scope in Scope.allCases {
             var preferences = Preferences()
             preferences.scope = scope
-            let detail = preferences.captureDetail(for: .shortcut)
+            let detail = preferences.captureDetail
             for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
                                               (8, 1, 215, "The end"), (marked + 1, 1, 275, "here"),
-                                              (marked + 3, 1, 245, ", blue"), (marked + 5, 1, 295, "Next row."), (marked + 7, 1, 285, "are green.")] {
+                                              (marked + 3, 1, 245, ", blue"), (marked + 5, 1, 295, "Next row."), (marked + 7, 1, 285, "are green."),
+                                              (marked, 2, 291, "here")] {
                 let point = CGPoint(x: x, y: 190)
                 let line = try #require(try read(run, of: page, at: point, detail)), passage = line.startingAtPointedWord()
                 #expect(passage.text.trimmingCharacters(in: .whitespaces) == expected)
@@ -1475,12 +1476,14 @@ private final class SelectedText: WebText {
         // Moving along a line reads it once. Coming back to it reads it again.
         for (page, start, end) in [(2, 205, 390), (marked + 2, 205, 350), (marked + 2, 245, 350), (marked + 4, 285, 200), (marked + 7, 285, 200),
                                    (marked + 8, 265, 330)] {
-            for detail in [CaptureDetail.words, .lines] {
+            for detail in [CaptureDetail.words, .lines, Preferences().captureDetail] {
                 var dwell = Dwell(), readings = 0
                 for (x, y) in stride(from: start, to: end, by: start < end ? 10 : -10).map({ ($0, 190) }) + [(start, 260), (start, 190)] {
                     let point = CGPoint(x: x, y: y)
                     guard dwell.moved(to: point), y == 190, let run = pages[page].runs.lastIndex(where: { $0.x <= x && !$0.text.hasPrefix("/") }),
-                          let passage = try read(run, of: page, at: point, detail) else { continue }
+                          let line = try read(run, of: page, at: point, detail) else { continue }
+                    let passage = detail.startAtWord ? line.startingAtPointedWord() : line
+                    #expect(passage.lines.first?.rect == line.lines.first?.rect)
                     if dwell.remember(passage) { readings += 1 }
                 }
                 #expect(readings == 2)

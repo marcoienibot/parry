@@ -39,17 +39,18 @@ import Testing
     for scope in Scope.allCases {
         var preferences = Preferences()
         preferences.scope = scope
-        let shortcut = preferences.captureDetail(for: .shortcut)
-        let word = try #require(sample.passage(at: point, detail: shortcut))
+        let word = try #require(sample.passage(at: point, detail: preferences.captureDetail))
         #expect(word.text == "bird flies past the window.\nA second line with café and a 🦜.")
         #expect(word.lines.first?.rect == hovered.lines.first?.rect)
         #expect(sample.range(of: word) == (text as NSString).range(of: word.text))
-        #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .hover))?.text == text)
+        // No point after the first word starts there, not even between two words.
+        let points = stride(from: point.x, to: try #require(word.lines.first).rect.maxX, by: 1).map { CGPoint(x: $0, y: point.y) }
+        #expect(!points.contains { sample.passage(at: $0, detail: preferences.captureDetail)?.text == text })
         sample.setSelectedRange(selection)
-        #expect(sample.passage(at: point, detail: shortcut)?.text == "café and a 🦜")
+        #expect(sample.passage(at: point, detail: preferences.captureDetail)?.text == "café and a 🦜")
         sample.setSelectedRange(NSRange(location: 0, length: 0))
         preferences.startReadingFrom = .line
-        #expect(sample.passage(at: point, detail: preferences.captureDetail(for: .shortcut))?.text == text)
+        #expect(sample.passage(at: point, detail: preferences.captureDetail)?.text == text)
     }
     let secondLine = try marked((text as NSString).range(of: "A second"), in: sample, scope: .line)
     let secondPoint = CGPoint(x: secondLine.midX, y: secondLine.midY)
@@ -182,6 +183,8 @@ import Testing
     }
 
     func close() {
+        reader.preferences.hover = false
+        reader.onStatusChange = nil // It can hold the reader.
         reader.stop()
         helper.remove()
         window.close()

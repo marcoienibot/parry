@@ -12,7 +12,7 @@
 "settings" = "Ayarlar…";
 "quit" = "parry’den çık";
 "hover" = "İşaretçiyi üzerinde tutunca oku";
-"hoverHelp" = "İşaretçiyi okumanın başlamasını istediğiniz satırın üzerinde sabit tutun.";
+"hoverHelp" = "İşaretçiyi okumanın başlamasını istediğiniz yerde sabit tutun.";
 "delay" = "Bekleme süresi";
 "launchAtLogin" = "Oturum açıldığında başlat";
 "loginApproval" = "Sistem Ayarları’nda izin ver…";

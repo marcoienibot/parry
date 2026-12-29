@@ -12,7 +12,7 @@
 "settings" = "Impostazioni…";
 "quit" = "Esci da parry";
 "hover" = "Leggi al passaggio del puntatore";
-"hoverHelp" = "Tieni fermo il puntatore sulla riga da cui vuoi iniziare la lettura.";
+"hoverHelp" = "Tieni fermo il puntatore nel punto da cui vuoi iniziare la lettura.";
 "delay" = "Tempo di attesa";
 "launchAtLogin" = "Apri al login";
 "loginApproval" = "Approva in Impostazioni di Sistema…";

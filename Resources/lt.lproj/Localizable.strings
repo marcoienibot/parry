@@ -12,7 +12,7 @@
 "settings" = "Nustatymai…";
 "quit" = "Baigti darbą su „parry“";
 "hover" = "Skaityti užvedus žymiklį";
-"hoverHelp" = "Laikykite žymiklį nejudantį virš eilutės, nuo kurios norite pradėti skaityti.";
+"hoverHelp" = "Laikykite žymiklį nejudantį ten, kur norite pradėti skaityti.";
 "delay" = "Delsa užvedus žymiklį";
 "launchAtLogin" = "Paleisti prisijungus";
 "loginApproval" = "Leisti sistemos nuostatose…";

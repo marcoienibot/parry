@@ -119,7 +119,7 @@ private extension NSWindow {
 @MainActor private func read(_ word: String, in view: NSTextView, atEnd: Bool = false) async throws -> Passage {
     let rect = box((view.string as NSString).range(of: word), in: view), text = view.string
     let point = CGPoint(x: atEnd ? rect.maxX - 1 : rect.minX + 1, y: rect.midY)
-    let detail = Preferences().captureDetail(for: .shortcut)
+    let detail = Preferences().captureDetail
     let result = try await Task.detached {
         try CaptureAccessibility.pointed(at: point, hit: await element(at: point, showing: text), detail: detail)
     }.value
@@ -903,7 +903,7 @@ private static func phrase(seconds: Int) -> Data {
     case .preview: sample.setSelectedRange(NSRange(location: 4, length: 9)); reader.preview()
     }
     let words = [(0, 3), (4, 6), (11, 2), (14, 5)].map(NSRange.init)
-    let expected = trigger == .hover ? words : trigger == .shortcut ? Array(words[1...]) : Array(words[1...2])
+    let expected = trigger == .preview ? Array(words[1...2]) : Array(words[1...])
     var marked = [NSRange](), isCovered = false
     #expect(try await eventually {
         if let range = reader.previewRange, range != marked.last { marked.append(range) }
