@@ -478,6 +478,7 @@ import Testing
 @Test @MainActor func shortcutTakesPriorityOverHoverButCancelsItsOwnLookup() {
     _ = NSApplication.shared
     let reader = Reader(store: TestDefaults())
+    defer { reader.stop() }
     var requestedAccess = false
     reader.showPermissions = { requestedAccess = true }
     reader.lookup(for: .shortcut) { .unavailable }

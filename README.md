@@ -50,13 +50,13 @@ If you can’t write to `/Applications`, use the disk image below.
 
 ### From the disk image
 
-1. Download [parry-0.1.5.dmg](https://github.com/marcoienibot/parry/releases/download/v0.1.5/parry-0.1.5.dmg) from [GitHub Releases](https://github.com/marcoienibot/parry/releases/latest).
+1. Download [parry-0.1.6.dmg](https://github.com/marcoienibot/parry/releases/download/v0.1.6/parry-0.1.6.dmg) from [GitHub Releases](https://github.com/marcoienibot/parry/releases/latest).
 2. Open the disk image, drag **parry** into **Applications** and eject the image.
 
-To check a download in Terminal, save both the DMG and its [checksum](https://github.com/marcoienibot/parry/releases/download/v0.1.5/parry-0.1.5.dmg.sha256) in Downloads, then run
+To check a download in Terminal, save both the DMG and its [checksum](https://github.com/marcoienibot/parry/releases/download/v0.1.6/parry-0.1.6.dmg.sha256) in Downloads, then run
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c parry-0.1.5.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c parry-0.1.6.dmg.sha256
 ```
 
 ### Open parry
@@ -65,7 +65,7 @@ Open **parry** from **Applications**. This build is ad-hoc signed and hasn't bee
 
 To remove parry, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
 
-The guide below covers [builds from the current source](docs/development.md). If you installed version 0.1.5, follow the [v0.1.5 guide](https://github.com/marcoienibot/parry/blob/v0.1.5/README.md).
+The guide below covers [builds from the current source](docs/development.md). If you installed version 0.1.6, follow the [v0.1.6 guide](https://github.com/marcoienibot/parry/blob/v0.1.6/README.md).
 
 ## First reading
 
