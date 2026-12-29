@@ -1,5 +1,6 @@
-import Foundation
+import SwiftUI
 import Testing
+@testable import ParryCore
 @testable import parry
 
 @Test func fillKeepsTheDefaultAndLowerOpacities() {
@@ -33,4 +34,78 @@ import Testing
         let color = luminance(swatch)
         #expect((max(mark, color) + 0.05) / (min(mark, color) + 0.05) >= 3)
     }
+}
+
+private final class Setting: ObservableObject {
+    @Published var value: Double
+    @Published var isOff = false
+    init(_ value: Double) { self.value = value }
+}
+
+private struct LevelForm: View {
+    @ObservedObject var setting: Setting
+    let range: ClosedRange<Double>, step: Double
+    var body: some View { Form { Level("speed", value: $setting.value, range: range, step: step, suffix: "×") }.formStyle(.grouped).disabled(setting.isOff) }
+}
+
+@Test(arguments: [(0.3...3, 0.1, .leftToRight), (0.6...1.6, 0.1, .rightToLeft), (0.1...0.5, 0.02, .leftToRight),
+                  (0.1...1, 0.02, .rightToLeft)] as [(ClosedRange<Double>, Double, LayoutDirection)])
+@MainActor func slidersMoveInStepsWithoutADotForEachOne(range: ClosedRange<Double>, step: Double, direction: LayoutDirection) async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let setting = Setting(range.upperBound)
+    let view = NSHostingView(rootView: LevelForm(setting: setting, range: range, step: step).environment(\.layoutDirection, direction))
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 200, width: 500, height: 100), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = view
+    window.orderFrontRegardless()
+    defer { window.close() }
+    try await Task.sleep(for: .milliseconds(300))
+    let slider = try #require(elements().first { $0.role == kAXSliderRole })
+    #expect(slider.value(kAXDescriptionAttribute) as? String == L("speed"))
+
+    // With the knob at one end, only dots could be below the rest of the track.
+    var frame = try #require(slider.frame)
+    frame.origin.x -= window.frame.minX
+    frame.origin.y -= try #require(NSScreen.screens.first).frame.height - window.frame.maxY
+    let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    view.cacheDisplay(in: view.bounds, to: image)
+    let scale = CGFloat(image.pixelsWide) / view.bounds.width
+    let shades = try stride(from: (frame.minX + 30) * scale, to: (frame.maxX - 30) * scale, by: 1).map { x in
+        try #require(image.colorAt(x: Int(x), y: Int((frame.midY + 7) * scale))?.usingColorSpace(.deviceRGB)).brightnessComponent
+    }
+    #expect(shades.max()! - shades.min()! < 0.02)
+
+    let count = Int(((range.upperBound - range.lowerBound) / step).rounded())
+    let steps = (0...count).map { ((range.lowerBound + Double($0) * step) * 100).rounded() / 100 }
+    func check(_ name: String, down: () throws -> Void, up: () throws -> Void) rethrows {
+        for _ in 0...count { try down() }
+        #expect(setting.value == range.lowerBound, "\(name)")
+        #expect(try (0...count).map { _ in defer { try? up() }; return setting.value } == steps, "\(name)")
+        #expect(setting.value == range.upperBound, "\(name)")
+    }
+    let node = try #require(nodes(in: view).first { $0.value(forKey: "accessibilityRole") as? String == kAXSliderRole })
+    check("VoiceOver", down: { node.perform(NSSelectorFromString("accessibilityPerformDecrement")) },
+          up: { node.perform(NSSelectorFromString("accessibilityPerformIncrement")) })
+
+    // SwiftUI's own view for the slider's focus. It also takes keys while keyboard navigation is off.
+    func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    window.makeFirstResponder(try #require(views(in: view).first { "\(type(of: $0))".contains("KeyViewProxy") }))
+    func press(_ key: Int) throws {
+        let character = String(try #require(UnicodeScalar(key)))
+        window.sendEvent(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: character, charactersIgnoringModifiers: character,
+            isARepeat: false, keyCode: 0)))
+        view.layoutSubtreeIfNeeded()
+    }
+    let (left, right) = (NSLeftArrowFunctionKey, NSRightArrowFunctionKey)
+    let (back, forward) = direction == .leftToRight ? (left, right) : (right, left)
+    try check("Left and right", down: { try press(back) }, up: { try press(forward) })
+    try check("Up and down", down: { try press(NSDownArrowFunctionKey) }, up: { try press(NSUpArrowFunctionKey) })
+    setting.isOff = true
+    try await Task.sleep(for: .milliseconds(100))
+    try press(back)
+    #expect(setting.value == range.upperBound, "A slider keeps the focus when it's turned off")
 }
