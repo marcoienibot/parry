@@ -43,7 +43,6 @@
 "downloadVoices" = "Pobierz więcej głosów";
 "voiceSteps" = "W sekcji Dostępność → Czytaj i mów kliknij ⓘ obok pozycji Głos systemowy. Pobierz głos premium, a jeśli nie jest dostępny, głos rozszerzony. Następnie wybierz go tutaj.";
 "useVoice" = "Użyj %@";
-"local" = "Mowa jest generowana na tym Macu.";
 "quality" = "Jakość";
 "fullPrecision" = "Pełna precyzja";
 "lessMemory" = "Mniej pamięci";

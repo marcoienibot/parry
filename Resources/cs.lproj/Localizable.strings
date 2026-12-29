@@ -43,7 +43,6 @@
 "downloadVoices" = "Stáhnout další hlasy";
 "voiceSteps" = "V části Zpřístupnění → Čtení a mluvení klikněte na ⓘ u položky Hlas systému. Stáhněte si prémiový hlas, nebo pokud není k dispozici, vylepšenou verzi. Potom ho zde vyberte.";
 "useVoice" = "Použít %@";
-"local" = "Řeč se generuje na tomto Macu.";
 "quality" = "Kvalita";
 "fullPrecision" = "Plná přesnost";
 "lessMemory" = "Nižší spotřeba paměti";

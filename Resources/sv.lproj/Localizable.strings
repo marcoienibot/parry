@@ -43,7 +43,6 @@
 "downloadVoices" = "Hämta fler röster";
 "voiceSteps" = "Klicka på ⓘ bredvid Systemröst under Hjälpmedel → Uppläsning och tal. Hämta en premiumröst eller en förbättrad röst om det inte finns någon premiumröst. Välj den sedan här.";
 "useVoice" = "Använd %@";
-"local" = "Talet skapas på den här Mac-datorn.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Full precision";
 "lessMemory" = "Mindre minne";

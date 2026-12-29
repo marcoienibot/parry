@@ -43,7 +43,6 @@
 "downloadVoices" = "Hangi rohkem hääli";
 "voiceSteps" = "Klõpsa jaotises Ligipääsetavus → Read & Speak valiku „System voice“ kõrval nuppu ⓘ. Laadi alla Premium-hääl või selle puudumisel täiustatud hääl. Seejärel vali see siin.";
 "useVoice" = "Kasuta häält %@";
-"local" = "Kõne luuakse selles Macis.";
 "quality" = "Kvaliteet";
 "fullPrecision" = "Täistäpsus";
 "lessMemory" = "Väiksem mälukasutus";

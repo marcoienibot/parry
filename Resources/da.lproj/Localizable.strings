@@ -43,7 +43,6 @@
 "downloadVoices" = "Hent flere stemmer";
 "voiceSteps" = "Klik på ⓘ ud for Systemstemme i Tilgængelighed → Læs og tal. Hent en stemme i høj kvalitet eller en forbedret stemme, hvis høj kvalitet ikke er tilgængelig. Vælg den derefter her.";
 "useVoice" = "Brug %@";
-"local" = "Talen genereres på denne Mac.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Fuld præcision";
 "lessMemory" = "Mindre hukommelse";

@@ -43,7 +43,6 @@
 "downloadVoices" = "Descarregar mais vozes";
 "voiceSteps" = "Em Acessibilidade → Ler e falar, clique em ⓘ junto a «Voz do sistema». Descarregue uma voz premium ou, se não estiver disponível, uma voz melhorada. Depois, selecione-a aqui.";
 "useVoice" = "Usar %@";
-"local" = "A fala é gerada neste Mac.";
 "quality" = "Qualidade";
 "fullPrecision" = "Precisão total";
 "lessMemory" = "Menos memória";

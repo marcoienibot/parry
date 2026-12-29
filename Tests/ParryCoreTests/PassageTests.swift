@@ -105,6 +105,8 @@ func translationTable(_ language: String) throws -> [String: String] {
         .filter { $0.pathExtension == "lproj" }
     let base = try translationTable("en")
     #expect(Set(folders.map { $0.lastPathComponent.split(separator: "-").first! }).count >= 50)
+    let names = ["GitHub", "Kokoro", "Siri"]
+    for page in Page.allCases { #expect(page.terms.filter { base[$0] == nil && !names.contains($0) } == []) }
     for folder in folders {
         let translation = try translationTable(folder.deletingPathExtension().lastPathComponent)
         #expect(Set(translation.keys) == Set(base.keys))

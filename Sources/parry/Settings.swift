@@ -31,7 +31,7 @@ enum Page: String, CaseIterable {
              "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
              "reset", "resetAll", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
         case .voice:
-            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "local", "Kokoro", "Siri",
+            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "Kokoro", "Siri",
              "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"]
         case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
@@ -245,7 +245,6 @@ struct Settings: View {
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
         }
         sample
-        Label(L("local"), systemImage: "lock.fill").font(.callout).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var highlight: some View {

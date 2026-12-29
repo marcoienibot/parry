@@ -43,7 +43,6 @@
 "downloadVoices" = "Descarrega més veus";
 "voiceSteps" = "A Accessibilitat → Lectura i veu, fes clic a ⓘ al costat de «Veu del sistema». Descarrega una veu prèmium o, si no n’hi ha cap, una de millorada. Després selecciona-la aquí.";
 "useVoice" = "Utilitza %@";
-"local" = "La veu es genera en aquest Mac.";
 "quality" = "Qualitat";
 "fullPrecision" = "Precisió completa";
 "lessMemory" = "Menys memòria";

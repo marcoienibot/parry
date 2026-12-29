@@ -43,7 +43,6 @@
 "downloadVoices" = "Prenesi več glasov";
 "voiceSteps" = "V razdelku Dostopnost → Branje in govorjenje kliknite ⓘ poleg možnosti Sistemski glas. Prenesite prvovrsten glas ali, če ta ni na voljo, izboljšan glas. Nato ga izberite tukaj.";
 "useVoice" = "Uporabi %@";
-"local" = "Govor se ustvari v tem Macu.";
 "quality" = "Kakovost";
 "fullPrecision" = "Polna natančnost";
 "lessMemory" = "Manj pomnilnika";
