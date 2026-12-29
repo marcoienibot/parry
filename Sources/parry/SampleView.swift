@@ -23,6 +23,12 @@ struct SampleView: NSViewRepresentable {
         view.update(reader.sample, preferences: reader.preferences, range: reader.previewRange,
                     isReading: reader.active != nil)
     }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView view: SampleText, context: Context) -> CGSize? {
+        // A stack also proposes no, zero and infinite width, to see how flexible the view is.
+        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
+        return CGSize(width: width, height: view.height(for: width))
+    }
 }
 
 /// Keep the sample selectable. It exercises the same range-to-screen mapping
@@ -60,6 +66,8 @@ final class SampleText: NSTextView {
         if storage.string != text {
             let style = NSMutableParagraphStyle()
             style.alignment = .center
+            // Otherwise, a line can end in the middle of a Korean word.
+            style.lineBreakStrategy = .standard
             storage.setAttributedString(NSAttributedString(string: text, attributes: [
                 .font: NSFont.systemFont(ofSize: 20, weight: .medium),
                 .foregroundColor: NSColor.labelColor, .paragraphStyle: style
@@ -72,6 +80,15 @@ final class SampleText: NSTextView {
         target = range ?? (isReading || storage.length == 0 ? nil : storage.previewWord)
         marker.rootView = Marker(preferences: preferences)
         needsLayout = true
+    }
+
+    func height(for width: CGFloat) -> CGFloat {
+        guard let layoutManager, let textContainer else { return 0 }
+        let size = textContainer.size
+        defer { textContainer.size = size }
+        textContainer.size.width = width
+        layoutManager.ensureLayout(for: textContainer)
+        return ceil(layoutManager.usedRect(for: textContainer).height) + 2 * textContainerInset.height
     }
 
     override func layout() {

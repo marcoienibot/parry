@@ -7,20 +7,18 @@ private let parrotImage = Bundle.main.url(forResource: "Parrot", withExtension: 
     .flatMap(NSImage.init(contentsOf:)) ?? NSImage()
 
 enum Page: String, CaseIterable {
-    case general, voice, highlight, permissions
+    case general, reading = "readingPage", permissions
     var symbol: String {
         switch self {
         case .general: "gearshape.fill"
-        case .voice: "waveform"
-        case .highlight: "highlighter"
+        case .reading: "waveform"
         case .permissions: "hand.raised.fill"
         }
     }
     var color: Color {
         switch self {
         case .general: .gray
-        case .voice: .teal
-        case .highlight: .orange
+        case .reading: .teal
         case .permissions: .blue
         }
     }
@@ -30,10 +28,10 @@ enum Page: String, CaseIterable {
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
              "reset", "resetAll", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
-        case .voice:
-            ["provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "Kokoro", "Siri",
-             "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"]
-        case .highlight: ["scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
+        case .reading:
+            ["voice", "provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "Kokoro", "Siri",
+             "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices",
+             "highlight", "scope", "word", "line", "off", "style", "color", "fill", "opacity", "outline", "underline"]
         case .permissions: ["access", "screen", "accessHelp", "screenHelp", "openSettings"]
         }
     }
@@ -43,10 +41,16 @@ enum Page: String, CaseIterable {
         guard !words.isEmpty else { return true }
         var labels = ([rawValue] + terms).map(localize)
         // Match compounds like “Siri-Stimmen” without indexing unrelated words from the tooltip.
-        if self == .voice && query.localizedStandardContains("Siri") {
+        if self == .reading && query.localizedStandardContains("Siri") {
             labels.append(localize("siriHelp"))
         }
         return words.allSatisfy { word in labels.contains { $0.localizedStandardContains(word) } }
+    }
+    static func results(for query: String, localize: (String) -> String = L) -> [Page] {
+        let title = query.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".…")))
+        // The help on one page can contain the title of another.
+        func isTitled(_ page: Page) -> Bool { localize(page.rawValue).localizedStandardContains(title) }
+        return allCases.filter { $0.matches(query, localize: localize) }.sorted { isTitled($0) && !isTitled($1) }
     }
 }
 
@@ -59,7 +63,7 @@ enum Page: String, CaseIterable {
     @Published var choosingVoice = false
 
     var findTarget: Notification.Name { choosingVoice ? .findVoice : .findSettings }
-    var results: [Page] { Page.allCases.filter { $0.matches(query) } }
+    var results: [Page] { Page.results(for: query) }
 
     func show(_ destination: Page) {
         if !results.contains(destination) { query = "" }
@@ -132,12 +136,12 @@ struct Settings: View {
             Form {
                 switch navigation.page {
                 case .general: general
-                case .voice: voice
-                case .highlight: highlight
+                case .reading: reading
                 case .permissions: permissions
                 }
             }
             .formStyle(.grouped)
+            .safeAreaBar(edge: .top) { if navigation.page == .reading { sample } }
             .navigationTitle(L(navigation.page.rawValue))
             .id(navigation.page)
         }
@@ -145,7 +149,7 @@ struct Settings: View {
         .onChange(of: navigation.page) {
             reader.settingsPageChanged()
             if navigation.page == .permissions { reader.refreshPermissions() }
-            if navigation.page == .voice { reader.refreshVoices() }
+            if navigation.page == .reading { reader.refreshVoices() }
         }
         .onChange(of: navigation.query) {
             if !navigation.results.contains(navigation.page), let first = navigation.results.first {
@@ -229,8 +233,8 @@ struct Settings: View {
         }
     }
 
-    @ViewBuilder private var voice: some View {
-        Section {
+    @ViewBuilder private var reading: some View {
+        Section(L("voice")) {
             Picker(L("provider"), selection: $reader.preferences.provider) {
                 Text("Kokoro").tag(SpeechProvider.kokoro)
                 Text(L("system")).tag(SpeechProvider.system)
@@ -244,12 +248,7 @@ struct Settings: View {
             }
             Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
         }
-        sample
-    }
-
-    @ViewBuilder private var highlight: some View {
-        sample
-        Section {
+        Section(L("highlight")) {
             Picker(L("scope"), selection: $reader.preferences.scope) {
                 ForEach(Scope.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
             }.pickerStyle(.segmented)
@@ -285,17 +284,23 @@ struct Settings: View {
         }
     }
 
+    /// Stays above the settings while they scroll.
     private var sample: some View {
-        Section {
-            VStack(spacing: 14) {
+        let playing = reader.active != nil
+        return VStack(spacing: 0) {
+            HStack(spacing: 14) {
                 SampleView(reader: reader)
-                    .frame(maxWidth: .infinity).frame(height: 65)
                 Button { reader.preview() } label: {
-                    Label(L(reader.active == nil ? "preview" : "stop"), systemImage: reader.active == nil ? "play.fill" : "stop.fill")
+                    // Keep the width, or the text would move when it starts to play.
+                    Label(L("preview"), systemImage: "play.fill").opacity(playing ? 0 : 1)
+                        .overlay { if playing { Image(systemName: "stop.fill") } }
                 }.buttonStyle(.borderedProminent).controlSize(.large)
-                if let feedback = reader.feedback { Text(feedback).foregroundStyle(.secondary) }
-            }.padding(.vertical, 10)
-        }
+                .help(L(playing ? "stop" : "preview")).accessibilityLabel(L(playing ? "stop" : "preview"))
+            }
+            if let feedback = reader.feedback {
+                Text(feedback).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.bottom, 12)
+            }
+        }.padding(.horizontal, 30)
     }
 
     @ViewBuilder private var permissions: some View {

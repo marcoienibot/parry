@@ -1,5 +1,6 @@
 import AppKit
 import ParryCore
+import SwiftUI
 import Testing
 @testable import parry
 
@@ -86,6 +87,98 @@ import Testing
     window.contentView = sample
     window.orderFrontRegardless()
     return (window, sample)
+}
+
+/// The Reading page in the smallest window
+@MainActor private func readingPage(_ reader: Reader) async throws -> (NSWindow, SampleText) {
+    _ = NSApplication.shared
+    let navigation = Navigation()
+    navigation.page = .reading
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 200, width: 735, height: 465), styleMask: [.titled, .resizable],
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = NSHostingView(rootView: Settings(reader: reader, navigation: navigation))
+    window.orderFrontRegardless()
+    #expect(try await eventually { reader.sampleView?.window === window && reader.sampleView?.frame.isEmpty == false })
+    return (window, try #require(reader.sampleView))
+}
+
+@Test @MainActor func listenStaysInPlaceWhenAMessageAppears() async throws {
+    let reader = Reader(store: TestDefaults())
+    let (window, sample) = try await readingPage(reader)
+    defer { window.close() }
+    let host = try #require(sample.superview), row = try #require(host.superview)
+    /// SwiftUI adds a view for the focus ring of the button.
+    func listen() throws -> CGRect {
+        let button = try #require(row.subviews.first { $0 !== host && !$0.frame.intersects(host.frame) })
+        return button.convert(button.bounds, to: nil)
+    }
+    let place = try listen(), height = row.frame.height
+    sample.update(".", preferences: reader.preferences, range: nil, isReading: true)
+    reader.preview()
+    #expect(reader.feedback == L("empty"))
+    #expect(try await eventually { row.frame.height > height })
+    #expect(try listen() == place)
+}
+
+@Test @MainActor func sampleStaysInSightWhileItsSettingsScroll() async throws {
+    let reader = Reader(store: TestDefaults())
+    // Without a Mac voice, the help to download one makes the page longer.
+    reader.preferences.provider = .system
+    reader.refreshVoices([])
+    let (window, sample) = try await readingPage(reader)
+    defer { window.close() }
+    func scrollViews(in view: NSView) -> [NSScrollView] {
+        view.subviews.flatMap { [$0 as? NSScrollView].compactMap(\.self) + scrollViews(in: $0) }
+    }
+    let content = try #require(window.contentView)
+    #expect(sample.frame.height == sample.height(for: sample.frame.width))
+    let place = sample.convert(sample.bounds, to: nil)
+    // The sidebar is a list. The settings are the longest document.
+    let settings = try #require(scrollViews(in: content).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+    let document = try #require(settings.documentView)
+    let hidden = document.frame.height + settings.contentInsets.top - settings.contentSize.height
+    #expect(hidden > 0)
+    for y in [hidden - settings.contentInsets.top, -settings.contentInsets.top] {
+        settings.contentView.scroll(to: NSPoint(x: 0, y: y))
+        settings.reflectScrolledClipView(settings.contentView)
+        content.layoutSubtreeIfNeeded()
+        #expect(sample.convert(sample.bounds, to: nil) == place)
+        #expect(content.bounds.contains(content.convert(place, from: nil)))
+        #expect(content.hitTest(NSPoint(x: place.midX, y: place.midY)) === sample)
+    }
+}
+
+/// Some scripts need taller lines than the font of the interface.
+@Test(arguments: ["en", "bn", "kn", "ml", "ta", "te"])
+@MainActor func sampleMakesRoomForAMarkerOnItsLastLine(language: String) throws {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    sample.isVerticallyResizable = false
+    sample.textContainerInset.height = 12
+    let text = try #require(translationTable(language)["sample"]) as NSString
+    sample.update(text as String, preferences: Preferences(), range: nil, isReading: true)
+    let oneLine = sample.height(for: 2000), width = sample.frame.width
+    #expect(sample.height(for: 230) > oneLine)
+    #expect(sample.textContainer?.size.width == width)
+    window.setContentSize(NSSize(width: 230, height: sample.height(for: 230)))
+    _ = try marked(NSRange(location: text.length - 3, length: 2), in: sample)
+    let marker = try #require(sample.subviews.first { $0 is PreviewMarker })
+    #expect(marker.frame.minY > oneLine / 2)
+    #expect(sample.bounds.contains(marker.frame))
+}
+
+@Test @MainActor func sampleKeepsKoreanWordsOnOneLine() throws {
+    let (window, sample) = sampleWindow()
+    defer { window.close() }
+    let text = try #require(translationTable("ko")["sample"]) as NSString
+    sample.update(text as String, preferences: Preferences(), range: nil, isReading: true)
+    for width in stride(from: 200.0, through: 400, by: 10) {
+        window.setContentSize(NSSize(width: width, height: 200))
+        let word = try marked(text.range(of: "날아갑니다"), in: sample)
+        #expect(word.width < 150 && word.height < 40, "\(width)")
+    }
 }
 
 @Test @MainActor func readingWithoutAPointIgnoresTextUnderThePointer() throws {

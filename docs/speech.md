@@ -10,7 +10,7 @@ Choose the voice that matches the text. The 49 Kokoro choices cover American and
 
 ## Comparing speech quality
 
-In **Voice → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
+In **Reading → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
 
 The models share the same 49 voices and language data. Bundling full precision adds about 310 MiB on disk. Only the selected model loads into memory. On an M1 Pro, the helper peaked at about 250 MiB with full precision and 500 MiB with 8-bit weights. That leaves out the full-precision weights that are mapped from disk, up to 310 MiB. With them, full precision takes about 575 MiB while macOS has memory to spare. Both generate audio faster than playback after warm-up. These measurements depend on the input and hardware. They don't measure perceived quality.
 
