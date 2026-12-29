@@ -54,6 +54,12 @@
 "quality" = "Kualitas";
 "fullPrecision" = "Presisi penuh";
 "lessMemory" = "Hemat memori";
+"kokoroHelp" = "Kokoro adalah model ucapan terbuka dengan 49 suara dalam tujuh bahasa. Model ini diunduh dari Hugging Face, lalu berfungsi secara offline. Sampai saat itu, parry membaca dengan suara Mac.";
+"download" = "Unduh (%@)";
+"installingKokoro" = "Menginstal Kokoro…";
+"kokoroFailed" = "Tidak dapat menginstal Kokoro. Periksa koneksi internet Anda dan coba lagi. Kokoro memerlukan ruang kosong %@.";
+"downloaded" = "Sudah diunduh";
+"remove" = "Hapus";
 "speed" = "Kecepatan";
 "preview" = "Dengarkan";
 "sample" = "Seekor burung beo hijau terbang di atas laut.";

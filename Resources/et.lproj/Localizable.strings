@@ -54,6 +54,12 @@
 "quality" = "Kvaliteet";
 "fullPrecision" = "Täistäpsus";
 "lessMemory" = "Väiksem mälukasutus";
+"kokoroHelp" = "Kokoro on avatud kõnemudel, millel on 49 häält seitsmes keeles. See laaditakse alla Hugging Face’ist ja töötab seejärel võrguühenduseta. Seni loeb parry Maci häälega.";
+"download" = "Laadi alla (%@)";
+"installingKokoro" = "Kokoro installimine…";
+"kokoroFailed" = "Kokorot ei saanud installida. Kontrolli internetiühendust ja proovi uuesti. Kokoro vajab %@ vaba ruumi.";
+"downloaded" = "Alla laaditud";
+"remove" = "Eemalda";
 "speed" = "Kiirus";
 "preview" = "Kuula";
 "sample" = "Roheline papagoi lendab mere kohal.";

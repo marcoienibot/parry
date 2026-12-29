@@ -132,7 +132,7 @@ struct VoicePicker: View {
         let selection = reader.voice
         let voice = reader.voices.first(where: { $0.id == selection })
         let current = groups.first(where: { $0.id == voice?.language })
-        let showSiriHelp = reader.preferences.provider == .system
+        let showSiriHelp = reader.provider == .system
         if let voice, let current {
             let value = current.name(for: voice, includeRegion: true)
             HStack {
@@ -231,7 +231,7 @@ struct VoicePopover: View {
     @FocusState private var searching: Bool
     @FocusState private var browsing: Bool
 
-    private var defaultVoice: String? { reader.preferences.provider == .kokoro ? reader.voices.first?.id : nil }
+    private var defaultVoice: String? { reader.provider == .kokoro ? reader.voices.first?.id : nil }
 
     var body: some View {
         let group = groups.first { $0.id == language } ?? current

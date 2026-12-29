@@ -54,6 +54,12 @@
 "quality" = "Ubora";
 "fullPrecision" = "Usahihi kamili";
 "lessMemory" = "Kumbukumbu kidogo";
+"kokoroHelp" = "Kokoro ni modeli huria ya matamshi yenye sauti 49 katika lugha saba. Hupakuliwa kutoka Hugging Face kisha hufanya kazi nje ya mtandao. Hadi wakati huo, parry husoma kwa sauti ya Mac.";
+"download" = "Pakua (%@)";
+"installingKokoro" = "Inasakinisha Kokoro…";
+"kokoroFailed" = "Imeshindwa kusakinisha Kokoro. Angalia muunganisho wako wa intaneti kisha ujaribu tena. Kokoro inahitaji nafasi huru ya %@.";
+"downloaded" = "Imepakuliwa";
+"remove" = "Ondoa";
 "speed" = "Kasi";
 "preview" = "Sikiliza";
 "sample" = "Kasuku wa kijani anaruka juu ya bahari.";

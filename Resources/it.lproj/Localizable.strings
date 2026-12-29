@@ -54,6 +54,12 @@
 "quality" = "Qualità";
 "fullPrecision" = "Precisione piena";
 "lessMemory" = "Meno memoria";
+"kokoroHelp" = "Kokoro è un modello vocale aperto con 49 voci in sette lingue. Si scarica da Hugging Face e poi funziona offline. Fino ad allora, parry legge con una voce del Mac.";
+"download" = "Scarica (%@)";
+"installingKokoro" = "Installazione di Kokoro…";
+"kokoroFailed" = "Impossibile installare Kokoro. Controlla la connessione a internet e riprova. Kokoro ha bisogno di %@ di spazio libero.";
+"downloaded" = "Scaricato";
+"remove" = "Rimuovi";
 "speed" = "Velocità";
 "preview" = "Ascolta";
 "sample" = "Un pappagallo verde vola sul mare.";

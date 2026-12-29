@@ -54,6 +54,12 @@
 "quality" = "Kakovost";
 "fullPrecision" = "Polna natančnost";
 "lessMemory" = "Manj pomnilnika";
+"kokoroHelp" = "Kokoro je odprt govorni model z 49 glasovi v sedmih jezikih. Prenese se s platforme Hugging Face in nato deluje brez povezave. Do takrat parry bere z glasom v Macu.";
+"download" = "Prenesi (%@)";
+"installingKokoro" = "Nameščanje modela Kokoro…";
+"kokoroFailed" = "Modela Kokoro ni bilo mogoče namestiti. Preverite internetno povezavo in poskusite znova. Kokoro potrebuje %@ prostora.";
+"downloaded" = "Preneseno";
+"remove" = "Odstrani";
 "speed" = "Hitrost";
 "preview" = "Poslušaj";
 "sample" = "Zelena papiga leti nad morjem.";

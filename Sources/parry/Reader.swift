@@ -136,8 +136,8 @@ struct Dwell {
                 oldValue.quality != preferences.quality {
                 feedback = nil
                 stop()
-                speech.releaseUnused(provider: preferences.provider, quality: preferences.quality)
-                if oldValue.providerID != preferences.providerID { refreshVoices() }
+                speech.releaseUnused(provider: provider, quality: preferences.quality)
+                if oldValue.providerID != preferences.providerID || oldValue.quality != preferences.quality { refreshVoices() }
             }
             if oldValue.speed != preferences.speed { setSpeed(preferences.speed) }
             if oldValue.banner != preferences.banner { updateBanner() }
@@ -165,6 +165,7 @@ struct Dwell {
     weak var sampleView: SampleText?
     private let hotKey = HotKey()
     private let speech: SpeechEngine
+    private let kokoroData: [KokoroQuality: KokoroData]
     private var voiceChanges: AnyCancellable?
     private var absences: AnyCancellable?
     private let capture = TextCapture()
@@ -216,12 +217,41 @@ struct Dwell {
         self.checkAccess = checkAccess
         self.pressedMouseButtons = pressedMouseButtons
         self.pointer = pointer
-        self.speech = speech ?? SpeechEngine()
+        let engine = speech ?? SpeechEngine()
+        self.speech = engine
+        kokoroData = Dictionary(uniqueKeysWithValues: KokoroQuality.allCases.map {
+            ($0, KokoroData(files: engine.files, quality: $0))
+        })
         hasAnyAccess = checkAccess(nil)
         lostAccess = store.bool(forKey: "introduced") && !checkAccess(nil)
         preferences = Preferences.load(from: store)
         refreshAccessScope()
+        for (quality, data) in kokoroData {
+            data.onInstall = { [weak self] in self?.installedKokoro(quality) }
+        }
     }
+
+    /// Kokoro's data for the chosen quality
+    var kokoro: KokoroData { kokoroData[preferences.quality]! }
+
+    /// What reads now. Until its data is on this Mac, Kokoro leaves that to a Mac voice.
+    var provider: SpeechProvider { preferences.provider == .kokoro && kokoro.isInstalled ? .kokoro : .system }
+
+    private func installedKokoro(_ quality: KokoroQuality) {
+        guard provider == .kokoro, preferences.quality == quality else { return }
+        // The sample may change its language. Another app's text goes on with its voice.
+        if playing == .sample { stop() }
+        refreshVoices()
+    }
+
+    func removeKokoro() {
+        stop()
+        speech.releaseUnused(provider: .system, quality: preferences.quality)
+        kokoro.remove()
+        refreshVoices()
+    }
+
+    var installations: [Task<Void, Never>] { kokoroData.values.compactMap(\.installation) }
 
     var shortcutPrompts: some Publisher<String, Never> {
         let starts = $recording.dropFirst().filter { $0 }.map { _ in L("press") }
@@ -234,10 +264,10 @@ struct Dwell {
 
     var voice: String {
         get {
-            let saved = preferences.voices[preferences.providerID]
+            let saved = preferences.voices[provider.rawValue]
             return availableVoice(saved) ?? initialVoice?.id ?? ""
         }
-        set { preferences.voices[preferences.providerID] = newValue }
+        set { preferences.voices[provider.rawValue] = newValue }
     }
 
     /// The first Mac voice is the one chosen in System Settings. Without a choice, macOS returns a compact voice
@@ -275,7 +305,7 @@ struct Dwell {
         voiceChanges = NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                if self?.preferences.provider == .system { self?.refreshVoices() }
+                if self?.provider == .system { self?.refreshVoices() }
             }
         refreshVoices()
     }
@@ -296,7 +326,10 @@ struct Dwell {
     }
 
     func refreshVoices(_ inventory: [SpeechVoice]? = nil) {
-        voices = inventory ?? speech.voices(for: preferences.provider)
+        // While Kokoro is missing, a Mac voice for the same language takes over from its voice.
+        let kokoro = speech.voices(for: .kokoro)
+        let missing = kokoro.first { $0.id == preferences.voices[preferences.providerID] } ?? kokoro[0]
+        voices = inventory ?? speech.voices(for: provider, startingWith: preferences.provider == .kokoro ? missing.language : nil)
         if let match = availableVoice(previewVoice), match != previewVoice { previewVoice = match }
     }
 
@@ -663,7 +696,7 @@ struct Dwell {
         if active == nil { active = trigger; onStatusChange?() }
         // Hovering looks for text too often to load the model each time.
         if trigger == .shortcut {
-            speech.prepare(provider: preferences.provider, quality: preferences.quality)
+            speech.prepare(provider: provider, quality: preferences.quality)
             notice.showLoading()
         }
         pendingRead = Task { [weak self] in
@@ -783,6 +816,8 @@ struct Dwell {
 
     private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource,
                       previewSelection: NSRange? = nil, previewVoice: String? = nil) {
+        // Kokoro's files can also be deleted in the Finder, or come back.
+        if (provider == .kokoro) != (voices == speech.voices(for: .kokoro)) { refreshVoices() }
         generation &+= 1
         pendingHover?.cancel()
         // The sample has its own marker.
@@ -799,7 +834,7 @@ struct Dwell {
         isAloud = isAloud && source == .external
         onStatusChange?()
         let current = generation
-        speech.speak(passage.text, provider: preferences.provider, voice: previewVoice ?? voice, speed: speed,
+        speech.speak(passage.text, provider: provider, voice: previewVoice ?? voice, speed: speed,
                      quality: preferences.quality) {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.

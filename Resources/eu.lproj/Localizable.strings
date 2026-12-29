@@ -54,6 +54,12 @@
 "quality" = "Kalitatea";
 "fullPrecision" = "Doitasun osoa";
 "lessMemory" = "Memoria gutxiago";
+"kokoroHelp" = "Kokoro hizketa-eredu irekia da, zazpi hizkuntzatako 49 ahotsekin. Hugging Face-tik deskargatzen da eta gero konexiorik gabe dabil. Ordura arte, parry-k Mac-eko ahots batekin irakurtzen du.";
+"download" = "Deskargatu (%@)";
+"installingKokoro" = "Kokoro instalatzen…";
+"kokoroFailed" = "Ezin izan da Kokoro instalatu. Egiaztatu Interneteko konexioa eta saiatu berriro. Kokoro-k %@ leku libre behar du.";
+"downloaded" = "Deskargatuta";
+"remove" = "Kendu";
 "speed" = "Abiadura";
 "preview" = "Entzun";
 "sample" = "Loro berde bat itsasoaren gainetik hegan doa.";

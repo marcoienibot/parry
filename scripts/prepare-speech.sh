@@ -30,11 +30,12 @@ piper=csukuangfj/piper-phonemize/f3ff95afc03640bc1399e113e83361192a2fafb4
 espeak=csukuangfj/espeak-ng/ed530aa113046142eb5115cf2fc9157854d0ffe1
 runtime=microsoft/onnxruntime/v1.28.2
 lib=sherpa-onnx-v1.13.8-osx-arm64-shared-lib
-weights=kokoro-int8-multi-lang-v1_0
-full=kokoro-multi-lang-v1_0
+hub=https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0
+kokoro=f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b
 fetch sherpa.tar.bz2 ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948 "$release/v1.13.8/$lib.tar.bz2"
-fetch kokoro.tar.bz2 72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653 "$release/tts-models/$weights.tar.bz2"
-fetch kokoro-full.tar.bz2 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4 "$release/tts-models/$full.tar.bz2"
+fetch cmn_dict 109aaa7708d3727382acb3ae41d8e2094a7e2bb9f651a81835be22a6f08071fe "$hub/resolve/$kokoro/espeak-ng-data/cmn_dict"
+fetch ru_dict f0f6181bbbf9e53cd1e8f9d26bde8fc62119c4f78181948f961cb29866e5e585 "$hub/resolve/$kokoro/espeak-ng-data/ru_dict"
+fetch lexicon-zh.txt 902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229 "$hub/resolve/$kokoro/lexicon-zh.txt"
 fetch c-api.h 2a1b95084be8fd1deb3228fcad2fd3f7f0258b64582f7402281ec174c7b7f4ce "$raw/$sherpa/sherpa-onnx/c-api/c-api.h"
 fetch licenses/eSpeak-GPL.txt 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903 "$raw/$espeak/COPYING"
 fetch licenses/piper-phonemize.txt 13746d509d74e55ea2265fbef204bb7cdbf84a8315b0207e988326cb54387028 "$raw/$piper/LICENSE.md"
@@ -43,13 +44,16 @@ fetch licenses/ONNX-Runtime.txt 2f07c72751aed99790b8a4869cf2311df85a860b22ded05f
 fetch licenses/Sherpa.txt cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 "$raw/$sherpa/LICENSE"
 
 tar xjf "$cache/sherpa.tar.bz2" -C "$temp"
-tar xjf "$cache/kokoro.tar.bz2" -C "$temp"
-# Both v1.0 archives have identical voices, language data and licenses.
-tar xjf "$cache/kokoro-full.tar.bz2" -C "$temp" "$full/model.onnx"
 cp "$temp/$lib/lib/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$frameworks/"
 rm -rf "$model"
 mkdir "$model"
-cp -R "$temp/$weights/"{model.int8.onnx,tokens.txt,voices.bin,espeak-ng-data,lexicon-zh.txt,LICENSE} "$model/"
+# The app downloads the voices and the models. Git checks the small files, but only has pointers to the larger ones.
+git init --quiet --bare "$cache/kokoro.git"
+git -C "$cache/kokoro.git" cat-file -e $kokoro 2>/dev/null ||
+    git -C "$cache/kokoro.git" fetch --quiet --depth 1 "$hub" $kokoro
+git -C "$cache/kokoro.git" archive $kokoro tokens.txt espeak-ng-data LICENSE ':!*/cmn_dict' ':!*/ru_dict' | tar x -C "$model"
+cp "$cache/"{cmn_dict,ru_dict} "$model/espeak-ng-data/"
+cp "$cache/lexicon-zh.txt" "$model/"
 # Idle threads sleep instead of spinning. Full precision also uses its weights from the
 # mapped file, without repacking or copying them, which saves memory.
 echo SessionConfig.session.intra_op.allow_spinning=0 | tee "$model/model.int8.cfg" > "$model/model.cfg"
@@ -63,17 +67,6 @@ xcrun clang -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=27.0 -I"$cache" S
 for file in "$frameworks/"{libonnxruntime,libsherpa-onnx-c-api}.dylib "$helper"; do
     codesign --force --sign - "$file"
 done
-
-# ONNX Runtime can only map models in its own format, so let the helper load the original and save it.
-helper=$(realpath "$helper")
-(
-    cd "$temp/$weights"
-    mv "../$full/model.onnx" model.ort
-    printf 'SessionConfig.session.%s\n' load_model_format=ONNX save_model_format=ORT \
-        optimized_model_filepath=mapped.ort > model.cfg
-    "$helper" < /dev/null
-)
-mv "$temp/$weights/mapped.ort" "$model/model.ort"
 
 if [[ ${2-} == --sources ]]; then
     fetch espeak.zip e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd "https://github.com/${espeak%/*}/archive/${espeak##*/}.zip"

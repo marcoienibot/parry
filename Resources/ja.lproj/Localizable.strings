@@ -54,6 +54,12 @@
 "quality" = "音質";
 "fullPrecision" = "フル精度";
 "lessMemory" = "メモリを節約";
+"kokoroHelp" = "Kokoroは、7言語で49種類の声を備えたオープンな音声モデルです。Hugging Faceからダウンロードすると、その後はオフラインで使えます。それまでは、parryはMacの声で読み上げます。";
+"download" = "ダウンロード（%@）";
+"installingKokoro" = "Kokoroをインストール中…";
+"kokoroFailed" = "Kokoroをインストールできませんでした。インターネット接続を確認して、もう一度お試しください。Kokoroには%@の空き容量が必要です。";
+"downloaded" = "ダウンロード済み";
+"remove" = "削除";
 "speed" = "速度";
 "preview" = "試聴";
 "sample" = "緑色のオウムが海の上を飛んでいます。";

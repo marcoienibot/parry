@@ -105,7 +105,9 @@ import Testing
 }
 
 @Test @MainActor func listenStaysInPlaceWhenAMessageAppears() async throws {
-    let reader = Reader(store: TestDefaults())
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(.kokoro), speech: SpeechEngine(files: helper.files))
     let (window, sample) = try await readingPage(reader)
     defer { window.close() }
     let host = try #require(sample.superview), row = try #require(host.superview)
@@ -184,7 +186,7 @@ import Testing
 @Test @MainActor func readingWithoutAPointIgnoresTextUnderThePointer() throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let reader = Reader(store: TestDefaults())
+    let reader = Reader(store: TestDefaults(), speech: silentEngine())
     defer { reader.stop() }
     reader.sampleView = sample
     let word = sample.accessibilityFrame(for: NSRange(location: 4, length: 6))
@@ -204,7 +206,7 @@ import Testing
 @Test @MainActor func readerCancelsAnExitedDwellAndStopsAHotKeyReading() async throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let reader = Reader(store: TestDefaults())
+    let reader = Reader(store: TestDefaults(), speech: silentEngine())
     defer { reader.stop() }
     reader.sampleView = sample
     reader.preferences.delay = 0.3
@@ -254,7 +256,7 @@ import Testing
         (window, sample) = sampleWindow()
         sample.update(text, preferences: Preferences(), range: nil, isReading: true)
         helper = try FakeHelper("cat > /dev/null")
-        reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+        reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
         reader.sampleView = sample
         reader.preferences.delay = 0.05
         reader.preferences.hover = true
@@ -342,7 +344,7 @@ import Testing
 @Test(.enabled(if: hasAudioOutput)) @MainActor func onlyAnotherWindowHidesTheHighlightInAnotherApp() async throws {
     _ = NSApplication.shared
     let helper = try FakeHelper.silent(seconds: 3)
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer {
         reader.stop()
         helper.remove()
@@ -446,7 +448,7 @@ import Testing
 @Test @MainActor func shortcutAwayFromSamplePreviewsOnlyVisibleTextAndRespectsSelection() {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let reader = Reader(store: TestDefaults())
+    let reader = Reader(store: TestDefaults(), speech: silentEngine())
     reader.sampleView = sample
     defer { reader.stop() }
 
@@ -479,7 +481,7 @@ import Testing
 @Test @MainActor func closingSettingsStopsTheSampleButNotAReadingFromAnotherApp() throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let app = AppDelegate()
+    let app = AppDelegate(reader: Reader(store: TestDefaults(), speech: silentEngine()))
     let reader = app.reader
     reader.sampleView = sample
     defer { reader.stop() }
@@ -510,7 +512,7 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { reader.stop() }
     func hover() async throws {
         reader.lookup(for: .hover) { .found(Passage(text: "From another app.", isSelection: true)) }
@@ -527,8 +529,9 @@ import Testing
 @Test @MainActor func punctuationFeedbackFollowsTheSelectionAndVoiceSettings() throws {
     let (window, sample) = sampleWindow()
     defer { window.close() }
-    let store = TestDefaults()
-    let reader = Reader(store: store, checkAccess: { _ in false })
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in false }, speech: SpeechEngine(files: helper.files))
     reader.sampleView = sample
     sample.reader = reader
     window.makeFirstResponder(sample)

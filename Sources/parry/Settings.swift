@@ -347,10 +347,20 @@ struct VoiceChoice: View {
 
     var body: some View {
         Picker(L("provider"), selection: $reader.preferences.provider) {
-            Text("Kokoro").tag(SpeechProvider.kokoro)
             Text(L("system")).tag(SpeechProvider.system)
+            Text("Kokoro").tag(SpeechProvider.kokoro)
         }
-        VoicePicker(reader: reader, choosing: $choosing)
+        if reader.provider == reader.preferences.provider {
+            VoicePicker(reader: reader, choosing: $choosing)
+        } else {
+            KokoroDownload(data: reader.kokoro)
+        }
+        if reader.provider == .kokoro {
+            LabeledContent(L("downloaded")) {
+                Text(reader.kokoro.model.size.formatted(.byteCount(style: .file)))
+                Button(L("remove")) { reader.removeKokoro() }
+            }
+        }
     }
 }
 

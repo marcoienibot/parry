@@ -297,8 +297,10 @@ import Testing
 
 @Test @MainActor func pickerPreviewsReplaceAndStopWithoutSavingTheCandidate() throws {
     _ = NSApplication.shared
-    let store = TestDefaults()
-    let reader = Reader(store: store, checkAccess: { _ in true })
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let store = TestDefaults(.kokoro)
+    let reader = Reader(store: store, checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     reader.refreshVoices()
     let saved = try #require(reader.voices.first { $0.name == "Bella" })
     reader.voice = saved.id
@@ -392,8 +394,8 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let speech = SpeechEngine(contents: helper.contents)
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    let speech = SpeechEngine(files: helper.files)
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: speech)
     defer { reader.stop() }
     reader.lookup(for: .hover) { .unavailable }
     speech.prepare(provider: .system, quality: .full)
@@ -415,7 +417,7 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { reader.stop() }
     let requests = OSAllocatedUnfairLock(initialState: [String]()), answer = DispatchSemaphore(value: 0)
     let isAnswered = { @Sendable in answer.wait(timeout: .now() + 5) == .success }
@@ -443,7 +445,7 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { reader.stop() }
     let hovers = OSAllocatedUnfairLock(initialState: [Bool]())
     reader.requestPositions = { _ in hovers.withLock { $0.append(ChromeCapture.isHover) } }
@@ -476,8 +478,8 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("reply; cat > /dev/null")
     defer { helper.remove() }
-    let speech = SpeechEngine(contents: helper.contents)
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    let speech = SpeechEngine(files: helper.files)
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: speech)
     speech.prepare(provider: .kokoro, quality: .full)
     try #require(try await eventually { helper.isRunning })
     reader.voice = "2"
@@ -500,8 +502,8 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let speech = SpeechEngine(contents: helper.contents)
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    let speech = SpeechEngine(files: helper.files)
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: speech)
     reader.preferences.quality = .compact
     speech.prepare(provider: .kokoro, quality: .compact)
     try #require(try await eventually { helper.isRunning })
@@ -514,10 +516,10 @@ import Testing
     _ = NSApplication.shared
     let helper = try FakeHelper("echo $$ >> pids; cat > /dev/null")
     defer { helper.remove() }
-    let speech = SpeechEngine(contents: helper.contents)
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: speech)
+    let speech = SpeechEngine(files: helper.files)
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: speech)
     func running() -> Int {
-        let pids = try? String(contentsOf: helper.contents.appendingPathComponent("Resources/Kokoro/pids"), encoding: .utf8)
+        let pids = try? String(contentsOf: helper.file("pids"), encoding: .utf8)
         return (pids ?? "").split(separator: "\n").compactMap { pid_t($0) }.filter { kill($0, 0) == 0 }.count
     }
     for _ in 0..<10 {
@@ -637,7 +639,7 @@ import Testing
     let words = Passage(text: "One two three.")
     func reader(_ script: String) throws -> (Reader, FakeHelper) {
         let helper = try FakeHelper(script)
-        return (Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents)), helper)
+        return (Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files)), helper)
     }
     let (waiting, silent) = try reader("cat > /dev/null")
     defer { silent.remove() }
@@ -670,7 +672,7 @@ import Testing
     wav.append(Data("data".utf8)); add(96_000); wav.append(Data(count: 96_000))
     let (slow, helper) = try reader("read request; sleep 1; printf '\\054\\167\\001\\0'; cat audio; cat > /dev/null")
     defer { slow.stop(); helper.remove() }
-    try wav.write(to: helper.contents.appendingPathComponent("Resources/Kokoro/audio"))
+    try wav.write(to: helper.file("audio"))
     slow.lookup(for: .shortcut) { .found(words) }
     #expect(try await eventually { slow.notice.text == L("reading") })
     #expect(try await eventually { slow.notice.text != L("reading") })
@@ -681,7 +683,7 @@ import Testing
     _ = NSApplication.shared
     // Without waiting, it could fail before the test pauses.
     let helper = try FakeHelper("read request; while [ ! -e paused ]; do sleep 0.02; done; exit 1")
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { reader.stop(); helper.remove() }
     reader.lookup(for: trigger) { .found(Passage(text: "Parrot")) }
     try #require(try await eventually { reader.canPause })

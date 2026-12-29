@@ -246,6 +246,8 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
 }
 
 @Test @MainActor func macVoiceSurvivesCompactIdentifierChangesAndRelaunch() throws {
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
     let store = TestDefaults()
     let fallback = macVoice("other", .default)
     let original = macVoice("com.apple.voice.super-compact.nl-NL.Xander", .default, name: "Xander", language: "nl-NL")
@@ -258,7 +260,7 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     reader.refreshVoices([fallback, replacement])
     #expect(reader.voice == replacement.id)
 
-    let reopened = Reader(store: store, checkAccess: { _ in true })
+    let reopened = Reader(store: store, checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     reopened.refreshVoices([fallback, replacement])
     #expect(reopened.voice == replacement.id)
     reopened.voice = replacement.id
@@ -282,7 +284,7 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
 @Test @MainActor func aSampleThatFailsSaysSoInTheVoiceList() async throws {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let helper = try FakeHelper("exit 1")
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { helper.remove() }
     reader.refreshVoices()
     let voice = try #require(reader.voices.first)
@@ -452,4 +454,17 @@ func nodes(in parent: NSObject) -> [NSObject] {
     let node = try #require(window.contentView.flatMap { nodes(in: $0).first { $0.value(forKey: "accessibilityLabel") as? String == L("downloadVoices") } })
     node.perform(NSSelectorFromString("accessibilityPerformPress"))
     #expect(try await isExpanded(true))
+}
+
+/// Without a voice for the current language, macOS says that it's Arabic.
+@Test(arguments: [(["et-EE"], "ar-001", "en-US"), (["et-EE", "it-IT"], "it-IT", "it-IT"), (["nn-NO", "en-US"], "en-US", "nb-NO"),
+                  (["fr-BE"], "fr-FR", "fr-FR"), (["ar-EG"], "ar-001", "ar-001")])
+func macVoicesStartWithAPreferredLanguage(languages: [String], current: String, expected: String) {
+    #expect(SpeechVoice.installed(for: languages, current: current).first?.language == expected)
+}
+
+@Test @MainActor func aMacVoiceSpeaksTheLanguageOfEachKokoroVoice() {
+    let engine = SpeechEngine(), languages = Set(engine.voices(for: .kokoro).map(\.language))
+    #expect(Set(languages.map { engine.voices(for: .system, startingWith: $0).first?.language }) ==
+            ["en-US", "en-GB", "es-ES", "fr-FR", "hi-IN", "it-IT", "pt-BR", "zh-CN"])
 }

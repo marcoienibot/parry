@@ -54,6 +54,12 @@
 "quality" = "Kokybė";
 "fullPrecision" = "Visas tikslumas";
 "lessMemory" = "Mažiau atminties";
+"kokoroHelp" = "„Kokoro“ yra atviras kalbos modelis su 49 balsais septyniomis kalbomis. Jis atsisiunčiamas iš „Hugging Face“ ir tada veikia neprisijungus. Iki tol „parry“ skaito „Mac“ balsu.";
+"download" = "Atsisiųsti (%@)";
+"installingKokoro" = "Diegiamas „Kokoro“…";
+"kokoroFailed" = "Nepavyko įdiegti „Kokoro“. Patikrinkite interneto ryšį ir bandykite dar kartą. „Kokoro“ reikia %@ laisvos vietos.";
+"downloaded" = "Atsisiųsta";
+"remove" = "Pašalinti";
 "speed" = "Greitis";
 "preview" = "Klausyti";
 "sample" = "Virš jūros skrenda žalia papūga.";

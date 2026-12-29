@@ -51,7 +51,7 @@ import SwiftUI
     }
 
     func finish() {
-        store.set(true, forKey: "introduced")
+        store.set(2, forKey: "introduced")
         store.removeObject(forKey: Self.key)
     }
 }

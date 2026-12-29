@@ -54,6 +54,12 @@
 "quality" = "Kwaliteit";
 "fullPrecision" = "Volledige precisie";
 "lessMemory" = "Minder geheugen";
+"kokoroHelp" = "Kokoro is een open spraakmodel met 49 stemmen in zeven talen. Het wordt gedownload van Hugging Face en werkt daarna offline. Tot die tijd leest parry voor met een Mac-stem.";
+"download" = "Download (%@)";
+"installingKokoro" = "Kokoro installeren…";
+"kokoroFailed" = "Kokoro kon niet worden geïnstalleerd. Controleer je internetverbinding en probeer het opnieuw. Kokoro heeft %@ vrije ruimte nodig.";
+"downloaded" = "Gedownload";
+"remove" = "Verwijder";
 "speed" = "Snelheid";
 "preview" = "Luister";
 "sample" = "Een groene papegaai vliegt over de zee.";

@@ -4,13 +4,13 @@ import Foundation
 /// Closing the filter on idle returns the whole model and ONNX allocator to macOS.
 final class SpeechWorker {
     private let queue = DispatchQueue(label: "parry.kokoro", qos: .userInitiated)
-    private let contents: URL
+    private let files: KokoroFiles
     private let idle: TimeInterval
     private var filter: SpeechFilter?
     private var release: DispatchWorkItem?
 
-    init(contents: URL, idle: TimeInterval = 20) {
-        self.contents = contents
+    init(files: KokoroFiles, idle: TimeInterval = 20) {
+        self.files = files
         self.idle = idle
     }
 
@@ -51,7 +51,7 @@ final class SpeechWorker {
         if let filter, filter.quality == quality, filter.isRunning { return }
         // Each helper loads one model for its lifetime.
         filter = nil
-        filter = try? SpeechFilter(contents: contents, quality: quality)
+        filter = try? SpeechFilter(files: files, quality: quality)
     }
 
     private func releaseWhenIdle() {
@@ -101,11 +101,11 @@ final class SpeechFilter {
     private let input = Pipe()
     private let output = Pipe()
 
-    init(contents: URL, quality: KokoroQuality = .full) throws {
+    init(files: KokoroFiles, quality: KokoroQuality = .full) throws {
         self.quality = quality
-        process.executableURL = contents.appendingPathComponent("Helpers/parry-speech")
-        process.arguments = quality == .compact ? ["--compact"] : []
-        process.currentDirectoryURL = contents.appendingPathComponent("Resources/Kokoro")
+        process.executableURL = files.helper
+        process.arguments = [files.folder(for: quality).path] + (quality == .compact ? ["--compact"] : [])
+        process.currentDirectoryURL = files.resources
         process.standardInput = input
         process.standardOutput = output
         // Native phonemizer diagnostics can include the text being read.

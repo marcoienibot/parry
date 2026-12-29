@@ -54,6 +54,12 @@
 "quality" = "איכות";
 "fullPrecision" = "דיוק מלא";
 "lessMemory" = "פחות זיכרון";
+"kokoroHelp" = "מודל הדיבור הפתוח Kokoro כולל 49 קולות בשבע שפות. הוא יורד מ־Hugging Face ואז פועל ללא חיבור לאינטרנט. עד אז, parry מקריא בקול של ה־Mac.";
+"download" = "הורדה (%@)";
+"installingKokoro" = "מתקין את Kokoro…";
+"kokoroFailed" = "לא ניתן להתקין את Kokoro. יש לבדוק את החיבור לאינטרנט ולנסות שוב. Kokoro צריך %@ של שטח פנוי.";
+"downloaded" = "הורד";
+"remove" = "הסרה";
 "speed" = "מהירות";
 "preview" = "האזנה";
 "sample" = "תוכי ירוק עף מעל הים.";

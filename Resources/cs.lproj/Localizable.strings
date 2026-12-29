@@ -54,6 +54,12 @@
 "quality" = "Kvalita";
 "fullPrecision" = "Plná přesnost";
 "lessMemory" = "Nižší spotřeba paměti";
+"kokoroHelp" = "Kokoro je otevřený řečový model se 49 hlasy v sedmi jazycích. Stáhne se z Hugging Face a pak funguje offline. Do té doby parry čte hlasem Macu.";
+"download" = "Stáhnout (%@)";
+"installingKokoro" = "Instaluje se Kokoro…";
+"kokoroFailed" = "Kokoro se nepodařilo nainstalovat. Zkontrolujte připojení k internetu a zkuste to znovu. Kokoro potřebuje %@ volného místa.";
+"downloaded" = "Staženo";
+"remove" = "Odstranit";
 "speed" = "Rychlost";
 "preview" = "Poslechnout";
 "sample" = "Nad mořem letí zelený papoušek.";

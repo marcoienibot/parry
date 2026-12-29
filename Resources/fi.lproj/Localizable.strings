@@ -54,6 +54,12 @@
 "quality" = "Laatu";
 "fullPrecision" = "Täysi tarkkuus";
 "lessMemory" = "Pienempi muistinkäyttö";
+"kokoroHelp" = "Kokoro on avoin puhemalli, jossa on 49 ääntä seitsemällä kielellä. Se ladataan Hugging Face -palvelusta ja toimii sen jälkeen ilman verkkoyhteyttä. Siihen asti parry lukee Macin äänellä.";
+"download" = "Lataa (%@)";
+"installingKokoro" = "Asennetaan Kokoroa…";
+"kokoroFailed" = "Kokoron asennus epäonnistui. Tarkista internetyhteys ja yritä uudelleen. Kokoro tarvitsee %@ vapaata tilaa.";
+"downloaded" = "Ladattu";
+"remove" = "Poista";
 "speed" = "Nopeus";
 "preview" = "Kuuntele";
 "sample" = "Vihreä papukaija lentää meren yllä.";

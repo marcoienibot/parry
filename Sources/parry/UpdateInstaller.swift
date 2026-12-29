@@ -78,15 +78,32 @@ struct UpdateInstaller {
         defer { session.finishTasksAndInvalidate() }
         let (checksum, metadata) = try await session.data(from: source.appendingPathExtension("sha256"))
         guard (metadata as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.invalidDownload }
-        let (download, response) = try await session.download(from: source)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.invalidDownload }
-        try FileManager.default.moveItem(at: download, to: image)
+        try await Self.download(source, to: image)
         return checksum
     }
 
+    static func download(_ source: URL, to file: URL, progress: Progress? = nil) async throws {
+        final class Observer: NSObject, URLSessionTaskDelegate {
+            let progress: Progress
+            init(_ progress: Progress) { self.progress = progress }
+            func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+                progress.addChild(task.progress, withPendingUnitCount: progress.totalUnitCount)
+            }
+        }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (download, response) = try await session.download(from: source, delegate: progress.map(Observer.init))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.invalidDownload }
+        try FileManager.default.moveItem(at: download, to: file)
+    }
+
+    static func digest(of file: URL) throws -> String {
+        let data = try Data(contentsOf: file, options: .alwaysMapped)
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     func verify(image: URL, checksum: Data) throws {
-        let data = try Data(contentsOf: image, options: .alwaysMapped)
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let digest = try Self.digest(of: image)
         // Match the exact shasum output produced by package-dmg.sh.
         guard checksum == Data("\(digest)  \(imageURL.lastPathComponent)\n".utf8) else {
             throw Failure.invalidDownload

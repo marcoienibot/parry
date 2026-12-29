@@ -4,7 +4,7 @@
 
 Select text or point to a word, then press **⌥⌘R**. parry reads the selection aloud or starts at that word and continues to the end of the article, or of the text the app shares. It highlights the words as it goes. Press the shortcut again to stop. If there's nothing to read, a short message appears beside the pointer.
 
-parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It includes the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, so you can read offline from the first launch. There's no account, API key or separate model installation.
+parry lives in the menu bar on Apple silicon Macs running macOS 27 or later. It reads with your Mac’s voices, offline from the first launch. If you prefer the open-weight [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model, you can [download it in Settings](#use-kokoro). There's no account or API key.
 
 ## Install
 
@@ -65,7 +65,7 @@ Open **parry** from **Applications**. If another copy is running, parry asks it 
 
 This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
 
-To remove parry, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
+To remove parry, quit and move the app to the Trash. If you downloaded Kokoro, also delete the folder `~/Library/Application Support/com.marcoienibot.parry`. You can remove parry from your Mac’s privacy permissions as well.
 
 The guide below covers [builds from the current source](docs/development.md). If you installed version 0.1.6, follow the [v0.1.6 guide](https://github.com/marcoienibot/parry/blob/v0.1.6/README.md).
 
@@ -73,7 +73,7 @@ The guide below covers [builds from the current source](docs/development.md). If
 
 The first time you open parry, a short introduction takes you through three steps:
 
-1. **Choose a voice.** Select a voice that speaks the language of your text and click **Listen**. If you don't find your language, try the other provider. For Mac voices, parry suggests a [Premium voice](#find-a-more-natural-mac-voice).
+1. **Choose a voice.** Select a voice that speaks the language of your text and click **Listen**. parry suggests a [Premium voice](#find-a-more-natural-mac-voice). You can also download [Kokoro](#use-kokoro) here.
 2. **Allow reading in other apps.** Give parry access to the apps you want it to read from, as described below. Screen recording is optional.
 3. **Try it.** Select a few words in the sample or point to one, then press **⌥⌘R**. This works without any permission. You can change the shortcut and turn on **Read on hover** here too.
 
@@ -120,9 +120,9 @@ If parry can’t replace the running copy, choose **Open Releases Page** to [ins
 
 ## Make it yours
 
-To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut, highlight and banner preferences and turns off Launch at login. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
+To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut, highlight and banner preferences and turns off Launch at login. Your macOS permissions stay unchanged, and a downloaded Kokoro stays on your Mac. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
 
-**Reading → Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry.
+**Reading → Voice** starts with **Mac voices**, the installed voices that macOS makes available to parry. It starts with a voice for the first of your Mac’s preferred languages that has one, or else an English voice. Choose [**Kokoro**](#use-kokoro) for 49 more voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin.
 
 Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside Heart. Search for `Default` in US English to find it. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
 
@@ -138,9 +138,19 @@ If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest q
 
 **Why don’t I see Siri voices?** [macOS doesn't let third-party apps use Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). Choose another voice in your language and click **Listen** to try it.
 
-### Other settings
+### Use Kokoro
 
-For Kokoro, **Reading → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
+1. In **Reading**, set **Provider** to **Kokoro**.
+2. Keep **Quality** on **Full precision** (354 MB) or choose the 8-bit model with **Less memory** (142 MB). Each is a separate download.
+3. Click **Download**. You can close Settings while parry downloads and installs it. If you quit parry, start again.
+
+Kokoro comes from the sherpa-onnx project [on Hugging Face](https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0). parry checks it against SHA-256 checksums that are part of the app, and keeps it in `~/Library/Application Support/com.marcoienibot.parry`. After that it works offline, also after you update parry. Until then, parry reads with the Mac voice you picked earlier, or else with one for the language of your Kokoro voice. That’s American English until you pick another. To free the space, click **Remove**, once for each quality that you downloaded.
+
+Kokoro used to be part of the app. After the update, parry opens **Reading** once, where you can download it. If macOS asks for access again, **Permissions** opens first, and **Reading** the next time you start parry. If you had changed how parry reads, such as the voice, the speed or the highlight, your choice stays: Kokoro with your voice and quality, or **Mac voices**. Otherwise parry now uses **Mac voices**.
+
+Use **Listen** to compare the same voice at the same speed in both qualities. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
+
+### Other settings
 
 **Reading → Highlight** follows one word or the current line. The sample above the settings shows each change. Choose a fill, outline or underline and adjust its color and opacity. The fill stays translucent, so it has its own opacity. The marker lets clicks through. While it follows a reading in another app, the display stays on. Set **Follow** to **Off** to listen without highlighting and let the display turn off as usual.
 
@@ -161,7 +171,7 @@ macOS can also read text aloud. Try both and keep the one that suits you.
 | **Without a shortcut** | **Read on hover** starts at the word or line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
 | **Highlight** | Current word or line, as a fill, outline or underline. | Words, sentences or both, each in its own color. Sentences can be underlined. Chrome didn't show it when we tried. |
 | **Controls** | Pause, change speed or move by sentence with the banner on the screen. Stop with the shortcut. | Pause, change speed or move by sentence with the on-screen controller. |
-| **Voices** | Kokoro and installed Mac voices, except Siri voices. | Mac voices, including [Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). |
+| **Voices** | Installed Mac voices, except Siri voices, and Kokoro as an optional download. | Mac voices, including [Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). |
 | **Permissions** | Accessibility, plus Screen Recording to read text in images. | None. |
 
 To set up Read & Speak:
@@ -172,11 +182,11 @@ To set up Read & Speak:
 
 ## What to expect
 
-- Text, image regions and synthesized speech stay on this Mac. parry doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
+- Text, image regions and synthesized speech stay on this Mac. parry only uses the internet when you check for updates or download Kokoro. It doesn't copy the selection to your clipboard or save a reading history. The optional OCR path captures a narrow strip around the pointer on demand. It can include adjacent lines. No continuous video is recorded.
 - A reading stays within the text field or document the app shares. On accessible pages, parry continues into later paragraphs, skipping controls, protected content, embedded documents and superscript references such as “[1]”. If you start in text that you can edit, such as a comment you’re writing, the reading ends with that text. If an image, a control or highlighted text interrupts a line, reading can start after it. Very large, slow or partially loaded pages may stop early.
 - The first time you point at web text in Chrome, allow about two seconds for Chrome to share line positions, or longer on a very large page. If those positions are missing, parry requests more detailed accessibility data for the browser. Chrome may keep this mode active until you quit it, which can increase memory and CPU use. parry treats Brave, Edge, Vivaldi and many apps made with Electron in the same way if they're in an Applications folder, but so far only Chrome has been tested. After that request, an app made with Electron acts as if you used a screen reader until you quit it, so there parry only sends it when you use the shortcut or the parrot menu, never on hover. In the ChatGPT app, it also sends it on hover. In VS Code and editors based on it, parry requests nothing, because they change how they work. parry reads a selection right away, but the first time its highlight can also need about two seconds to appear. A very long selection only has a highlight in its first part.
 - If the app only shares a single line, or parry uses OCR, reading stops at the end of that line. OCR can't reliably identify selections. Keep hover off when working with private material.
 - Kokoro's word timing is estimated within each phrase. Mac voices provide speech ranges directly. The highlight looks for each word as it's spoken and follows text that scrolls or moves. It hides when parry can't find the word on the screen, for example because it scrolled away or another window covers it. After an edit, the voice keeps reading the original text. The highlight can pick up again where parry finds the words around it in just one place. After Page Down or a tab switch, the highlight can stay over other text for a moment, or while paused, until you click, scroll or resume. Apps that answer slowly may show less of it. If a part of a line changed or one of its ends is hidden, parry marks only the word. When only a line's position is available, parry marks that line. Clicking or scrolling stops hover playback, except on the banner or after you used one of its buttons or paused. If a click stops a line that hover was reading, the line stays quiet until the pointer leaves it. Hover still reads words you select there. The same goes for text behind the banner once the banner hides. If you started with the shortcut, a click, a scroll, a switch to another app or Space or a change of displays hides the highlight for a moment while speech continues. In text from an image, it stays hidden after that.
-- Allow time for the voice to warm up on its first reading. If it doesn’t start soon after the shortcut, **Reading…** appears beside the pointer until it does. The first use of image recognition can also take longer while macOS prepares Vision. parry loads the local model on demand and releases it after 20 seconds without a shortcut or a synthesis request.
+- Allow time for the voice to warm up on its first reading. If it doesn’t start soon after the shortcut, **Reading…** appears beside the pointer until it does. The first use of image recognition can also take longer while macOS prepares Vision. parry loads Kokoro on demand and releases it after 20 seconds without a shortcut or a synthesis request.
 
 See [building and testing](docs/development.md), [local speech and third-party notices](docs/speech.md), [release checks](docs/qa.md) and the [implementation plan](PLAN.md).

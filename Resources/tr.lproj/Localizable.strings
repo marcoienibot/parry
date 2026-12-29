@@ -54,6 +54,12 @@
 "quality" = "Kalite";
 "fullPrecision" = "Tam hassasiyet";
 "lessMemory" = "Daha az bellek";
+"kokoroHelp" = "Kokoro, yedi dilde 49 sesi olan açık bir konuşma modelidir. Hugging Face’ten indirilir ve ardından çevrimdışı çalışır. O zamana kadar parry bir Mac sesiyle okur.";
+"download" = "İndir (%@)";
+"installingKokoro" = "Kokoro yükleniyor…";
+"kokoroFailed" = "Kokoro yüklenemedi. İnternet bağlantınızı denetleyip yeniden deneyin. Kokoro için %@ boş alan gerekiyor.";
+"downloaded" = "İndirildi";
+"remove" = "Kaldır";
 "speed" = "Hız";
 "preview" = "Dinle";
 "sample" = "Yeşil bir papağan denizin üzerinde uçuyor.";

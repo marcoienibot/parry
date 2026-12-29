@@ -54,6 +54,12 @@
 "quality" = "Chất lượng";
 "fullPrecision" = "Độ chính xác đầy đủ";
 "lessMemory" = "Ít bộ nhớ hơn";
+"kokoroHelp" = "Kokoro là mô hình giọng nói mở với 49 giọng bằng bảy ngôn ngữ. Mô hình được tải về từ Hugging Face rồi hoạt động ngoại tuyến. Cho đến lúc đó, parry đọc bằng giọng đọc của Mac.";
+"download" = "Tải về (%@)";
+"installingKokoro" = "Đang cài đặt Kokoro…";
+"kokoroFailed" = "Không thể cài đặt Kokoro. Hãy kiểm tra kết nối internet rồi thử lại. Kokoro cần %@ dung lượng trống.";
+"downloaded" = "Đã tải về";
+"remove" = "Xóa";
 "speed" = "Tốc độ";
 "preview" = "Nghe thử";
 "sample" = "Một chú vẹt xanh đang bay trên biển.";

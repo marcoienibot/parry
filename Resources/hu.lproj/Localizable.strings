@@ -54,6 +54,12 @@
 "quality" = "Minőség";
 "fullPrecision" = "Teljes pontosság";
 "lessMemory" = "Kevesebb memória";
+"kokoroHelp" = "A Kokoro egy nyílt beszédmodell 49 hanggal, hét nyelven. A Hugging Face-ről töltődik le, utána internet nélkül is működik. Addig a parry a Mac egyik hangján olvas fel.";
+"download" = "Letöltés (%@)";
+"installingKokoro" = "Kokoro telepítése…";
+"kokoroFailed" = "Nem sikerült telepíteni a Kokorót. Ellenőrizze az internetkapcsolatot, és próbálja újra. A Kokorónak %@ szabad helyre van szüksége.";
+"downloaded" = "Letöltve";
+"remove" = "Eltávolítás";
 "speed" = "Sebesség";
 "preview" = "Meghallgatás";
 "sample" = "Egy zöld papagáj repül a tenger felett.";
