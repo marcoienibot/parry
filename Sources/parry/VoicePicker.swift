@@ -124,6 +124,7 @@ struct VoicePicker: View {
 
     @ObservedObject var reader: Reader
     @Binding var choosing: Bool
+    @ViewState private var showsSteps = false
 
     var body: some View {
         let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
@@ -191,9 +192,18 @@ struct VoicePicker: View {
             }.padding(.vertical, 3)
         }
         if hasPremium || enhancedOnly {
-            DisclosureGroup(L(enhancedOnly ? "tryPremium" : "downloadVoices")) {
+            DisclosureGroup(isExpanded: $showsSteps) {
                 steps
                 openSettings
+            } label: {
+                // On its own, the group only reacts to its arrow.
+                Button { withAnimation { showsSteps.toggle() } } label: {
+                    Text(L(enhancedOnly ? "tryPremium" : "downloadVoices"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 14).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -14) // Clicks also count in the space around the row's text.
             }
         }
     }

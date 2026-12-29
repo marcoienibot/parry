@@ -121,7 +121,7 @@ Click the play button next to a voice to hear a sample at your reading speed wit
 
 If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest quality tier](https://developer.apple.com/documentation/avfaudio/avspeechsynthesisvoicequality). Try **Enhanced** if Premium isn’t offered for your language or accent. You can compare voices with **Listen** at your usual reading speed.
 
-1. In **Voice → Mac voices**, choose **Open System Settings**. If the instructions are collapsed, click the arrow below the current voice first.
+1. In **Voice → Mac voices**, choose **Open System Settings**. If the instructions are collapsed, click the row below the current voice first.
 2. In **Accessibility → Read & Speak**, click ⓘ beside **System voice**. Choose your language and use the play button to preview a voice. Click its name to download it. Downloads can take hundreds of megabytes.
 3. When the [download finishes](https://support.apple.com/guide/mac-help/mchlp2290/27/mac/27), return to parry. If you never chose a Mac voice and the new one is better, parry already uses it. Otherwise, select it in the picker or use the suggested voice button. You can leave your system voice unchanged.
 
