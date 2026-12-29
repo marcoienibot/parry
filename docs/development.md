@@ -59,6 +59,18 @@ PARRY_SCREEN_TEST=1 PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift t
 9. Change the shortcut, hover, voice and highlight settings. In General, choose Restore Defaults and cancel. Check that the changes remain. Repeat and confirm, then reopen parry and verify the default settings and shortcut. Confirm macOS permissions stayed unchanged.
 10. Open the parrot menu when parry is ready, reading and paused. Check that the button under the pointer is highlighted and that its tooltip and VoiceOver label say what it does. Click each button and try **⌘P** and **⌘S**. Press on the parrot, drag to a button and let go. Check that a click beside the buttons does nothing. Repeat in light and dark, with Increase Contrast and in Arabic. With the shortcut taken by another app, check that the message opens Settings and that **Read now** is below it.
 
+### First launch
+
+Quit parry and run `defaults delete com.marcoienibot.parry introduced; defaults delete com.marcoienibot.parry onboarding` before each launch that should show the introduction from the start.
+
+1. Open parry. Check that the introduction opens at **Choose a voice** and that nothing plays until you click **Listen**. Choose a voice, switch to **Mac voices** and check the advice about Premium voices. Go through all steps in Arabic and in light and dark, with Return and ⌘[. Return does nothing on **Skip**, so that nobody skips the permission by accident. With VoiceOver, check that it says the number and title of the step when the window opens and after each change.
+2. Without access, check that the second step offers **Skip**. Click **Open System Settings** under **Accessibility** and allow one app. Without clicking the introduction, check that it shows **Allowed** and **Continue** within a second or two.
+3. Turn on Screen Recording from the same step and let macOS reopen parry. Check that the introduction continues there. Repeat by quitting parry from the menu.
+4. In the last step, press the shortcut over a word, then with words selected. Check that **It works!** appears with the first word of each try and that Return closes the window, also after a click on the sample. With VoiceOver, check that it says so once, after the reading, but not after a reading in another app.
+5. Start parry while another app holds its shortcut exclusively. Choose the **Shortcut unavailable** warning in the parrot menu and check that the last step comes forward, shows the warning and lets you record another shortcut.
+6. Close the introduction at each step and open parry again. Without access, **Permissions** should open instead. With access, no window should open. Check the same with `introduced` set and no other settings, as after an update from an older version.
+7. With the introduction open, press the shortcut over text in an app without access. Check that the second step comes forward and names the app. Choose **Settings…** in the parrot menu and check that Settings replaces the introduction, also with the list of voices open. Click **Show Introduction** in General and check that it replaces Settings. Close it and check that typing returns to the previous app.
+
 ### Reading in Chrome
 
 Use a fresh Chrome process with normal accessibility settings. Give parry Accessibility access to Chrome and leave Screen Recording off. Inspecting the page with another accessibility tool can change the result by enabling detailed text positions before the first read.

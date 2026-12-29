@@ -27,7 +27,7 @@ enum Page: String, CaseIterable {
         case .general:
             ["hover", "hoverHelp", "delay", "launchAtLogin", "loginItems",
              "shortcut", "shortcutHelp", "record", "press", "guide", "startReadingFrom", "word", "line",
-             "reset", "resetAll", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
+             "reset", "resetAll", "introduction", "version", "checkUpdates", "installUpdate", "sourceCode", "GitHub"]
         case .reading:
             ["voice", "provider", "system", "quality", "fullPrecision", "lessMemory", "speed", "preview", "Kokoro", "Siri",
              "voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices",
@@ -141,7 +141,8 @@ struct Settings: View {
                 }
             }
             .formStyle(.grouped)
-            .safeAreaBar(edge: .top) { if navigation.page == .reading { sample } }
+            // Stays above the settings while they scroll.
+            .safeAreaBar(edge: .top) { if navigation.page == .reading { SampleRow(reader: reader).padding(.horizontal, 30) } }
             .navigationTitle(L(navigation.page.rawValue))
             .id(navigation.page)
         }
@@ -162,41 +163,19 @@ struct Settings: View {
 
     @ViewBuilder private var general: some View {
         Section {
-            HStack(spacing: 15) {
-                Image(nsImage: parrotImage).resizable().accessibilityHidden(true).frame(width: 75, height: 75)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("parry").font(.system(size: 24, weight: .bold, design: .rounded))
-                    Text(L("guide")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }.padding(.vertical, 6)
+            Masthead(title: "parry", detail: L("guide"))
+            Button(L("introduction")) { NSApp.sendAction(#selector(AppDelegate.showOnboarding), to: nil, from: nil) }
+                .buttonStyle(.link)
             UpdateRow(checker: navigation.updates, reader: reader)
         }
         Section {
-            HStack {
-                Explanation("shortcut", "shortcutHelp")
-                Spacer(minLength: 12)
-                let label = reader.recording ? L("press") : reader.preferences.shortcut.description
-                Button(label) {
-                    if reader.recording { reader.finishRecording() } else { reader.beginRecording() }
-                }
-                .font(.system(size: 14, weight: .medium))
-                .accessibilityLabel(L("record"))
-                .accessibilityValue(label)
-                .onReceive(reader.shortcutPrompts) { AccessibilityNotification.Announcement($0).post() }
-                .help(L("record"))
-                if reader.preferences.shortcut != .standard {
-                    Button { reader.finishRecording(.standard) } label: { Image(systemName: "arrow.counterclockwise") }
-                        .buttonStyle(.borderless).accessibilityLabel(L("reset")).help(L("reset"))
-                }
-            }
-            if let error = reader.shortcutError { Text(error).foregroundStyle(.red) }
+            ShortcutRow(reader: reader)
             Picker(L("startReadingFrom"), selection: $reader.preferences.startReadingFrom) {
                 ForEach(ReadingStart.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
             }.pickerStyle(.segmented)
         }
         Section {
-            Toggle(isOn: $reader.preferences.hover) { Explanation("hover", "hoverHelp") }
-                .accessibilityLabel(L("hover")).accessibilityHint(L("hoverHelp"))
+            HoverToggle(reader: reader)
             if reader.preferences.hover {
                 Level("delay", value: $reader.preferences.delay, range: 0.3...3, step: 0.1, suffix: " s")
             }
@@ -235,11 +214,7 @@ struct Settings: View {
 
     @ViewBuilder private var reading: some View {
         Section(L("voice")) {
-            Picker(L("provider"), selection: $reader.preferences.provider) {
-                Text("Kokoro").tag(SpeechProvider.kokoro)
-                Text(L("system")).tag(SpeechProvider.system)
-            }
-            VoicePicker(reader: reader, choosing: $navigation.choosingVoice)
+            VoiceChoice(reader: reader, choosing: $navigation.choosingVoice)
             if reader.preferences.provider == .kokoro {
                 Picker(L("quality"), selection: $reader.preferences.quality) {
                     Text(L("fullPrecision")).tag(KokoroQuality.full)
@@ -284,8 +259,92 @@ struct Settings: View {
         }
     }
 
-    /// Stays above the settings while they scroll.
-    private var sample: some View {
+    @ViewBuilder private var permissions: some View {
+        Section {
+            PermissionRow(reader: reader, permission: .access)
+            PermissionRow(reader: reader, permission: .screen)
+        }
+        Section {
+            Button { navigation.show(.general) } label: {
+                HStack {
+                    Text(L("guide")).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Text(reader.preferences.shortcut.description).fontWeight(.semibold)
+                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                }.contentShape(.rect)
+            }.buttonStyle(.plain)
+        }
+    }
+}
+
+// The introduction shares these views with Settings.
+
+struct Masthead: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 15) {
+            Image(nsImage: parrotImage).resizable().accessibilityHidden(true).frame(width: 75, height: 75)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(.vertical, 6)
+    }
+}
+
+struct ShortcutRow: View {
+    @ObservedObject var reader: Reader
+
+    var body: some View {
+        HStack {
+            Explanation("shortcut", "shortcutHelp")
+            Spacer(minLength: 12)
+            let label = reader.recording ? L("press") : reader.preferences.shortcut.description
+            Button(label) {
+                if reader.recording { reader.finishRecording() } else { reader.beginRecording() }
+            }
+            .font(.system(size: 14, weight: .medium))
+            .accessibilityLabel(L("record"))
+            .accessibilityValue(label)
+            .onReceive(reader.shortcutPrompts) { AccessibilityNotification.Announcement($0).post() }
+            .help(L("record"))
+            if reader.preferences.shortcut != .standard {
+                Button { reader.finishRecording(.standard) } label: { Image(systemName: "arrow.counterclockwise") }
+                    .buttonStyle(.borderless).accessibilityLabel(L("reset")).help(L("reset"))
+            }
+        }
+        if let error = reader.shortcutError { Text(error).foregroundStyle(.red) }
+    }
+}
+
+struct HoverToggle: View {
+    @ObservedObject var reader: Reader
+
+    var body: some View {
+        Toggle(isOn: $reader.preferences.hover) { Explanation("hover", "hoverHelp") }
+            .accessibilityLabel(L("hover")).accessibilityHint(L("hoverHelp"))
+    }
+}
+
+struct VoiceChoice: View {
+    @ObservedObject var reader: Reader
+    @Binding var choosing: Bool
+
+    var body: some View {
+        Picker(L("provider"), selection: $reader.preferences.provider) {
+            Text("Kokoro").tag(SpeechProvider.kokoro)
+            Text(L("system")).tag(SpeechProvider.system)
+        }
+        VoicePicker(reader: reader, choosing: $choosing)
+    }
+}
+
+struct SampleRow: View {
+    @ObservedObject var reader: Reader
+
+    var body: some View {
         let playing = reader.active != nil
         return VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -300,27 +359,17 @@ struct Settings: View {
             if let feedback = reader.feedback {
                 Text(feedback).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.bottom, 12)
             }
-        }.padding(.horizontal, 30)
-    }
-
-    @ViewBuilder private var permissions: some View {
-        Section {
-            permission(.access)
-            permission(.screen)
-        }
-        Section {
-            Button { navigation.show(.general) } label: {
-                HStack {
-                    Text(L("guide")).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Text(reader.preferences.shortcut.description).fontWeight(.semibold)
-                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
-                }.contentShape(.rect)
-            }.buttonStyle(.plain)
         }
     }
+}
 
-    private func permission(_ permission: ReadingPermission) -> some View {
+struct PermissionRow: View {
+    @ObservedObject var reader: Reader
+    let permission: ReadingPermission
+    /// One app is enough for the introduction, which also points out the button.
+    var isStep = false
+
+    var body: some View {
         let steps = reader.permissionSteps(permission)
         let key = permission.rawValue
         let deniedApp = permission == .access ? reader.deniedApp : nil
@@ -341,12 +390,12 @@ struct Settings: View {
                 if let steps {
                     Text(steps).font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
-                if deniedApp != nil {
+                if deniedApp != nil || isStep && !reader.allowed(permission) {
                     openSettings.buttonStyle(.borderedProminent)
                 } else {
                     HStack {
                         openSettings
-                        if steps == nil {
+                        if steps == nil || isStep {
                             Label(L("allowed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         }
                     }

@@ -29,12 +29,14 @@ struct MenuStatus {
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     let reader: Reader
-    private let navigation = Navigation()
+    let navigation = Navigation()
+    private let store: UserDefaults
     private var item: NSStatusItem!
     private var shownStatus: MenuStatus?
-    private var settings: NSWindow?
+    private(set) var settings: NSWindow?
+    private(set) var onboarding: OnboardingWindow?
     private var previousApp: NSRunningApplication?
-    private lazy var parrot: NSImage? = {
+    static let parrot: NSImage? = {
         let image = Bundle.main.url(forResource: "MenuParrot", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: nil)
         image?.isTemplate = true
@@ -42,7 +44,10 @@ struct MenuStatus {
         return image
     }()
 
-    init(reader: Reader? = nil) { self.reader = reader ?? Reader() }
+    init(reader: Reader? = nil, store: UserDefaults = .standard) {
+        self.reader = reader ?? Reader(store: store)
+        self.store = store
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -73,9 +78,10 @@ struct MenuStatus {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedSpace),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        if !reader.hasAnyAccess || reader.shortcutError != nil || !UserDefaults.standard.bool(forKey: "introduced") {
+        if let step = Onboarding.pending(in: store) {
+            openOnboarding(at: step)
+        } else if !reader.hasAnyAccess || reader.shortcutError != nil {
             openSettings(reader.hasAnyAccess ? .general : .permissions)
-            UserDefaults.standard.set(true, forKey: "introduced")
         }
     }
 
@@ -93,7 +99,7 @@ struct MenuStatus {
                                 accessWarning: reader.accessWarning, shortcut: reader.registeredShortcut?.description,
                                 feedback: reader.feedback)
         if shownStatus == nil || status.symbol != shownStatus?.symbol {
-            item?.button?.image = status.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) } ?? parrot
+            item?.button?.image = status.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) } ?? Self.parrot
         }
         if status.toolTip != shownStatus?.toolTip {
             item?.button?.toolTip = status.toolTip
@@ -149,8 +155,9 @@ struct MenuStatus {
     @objc private func togglePause() { reader.togglePause() }
     @objc private func stopReading() { reader.stop() }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }
-    @objc private func showShortcutSettings() { openSettings(.general, userInitiated: true) }
-    @objc private func showPermissions() { openSettings(.permissions, userInitiated: true) }
+    @objc private func showShortcutSettings() { openSettings(.general, or: .practice) }
+    @objc private func showPermissions() { openSettings(.permissions, or: .access) }
+    @objc func showOnboarding() { openOnboarding(at: .voice, userInitiated: true) }
     @objc private func showSettings() { openSettings(navigation.page, userInitiated: true) }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func findSettings() {
@@ -158,15 +165,52 @@ struct MenuStatus {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openSettings(navigation.page)
+        if let onboarding { openOnboarding(at: onboarding.progress.step) } else { openSettings(navigation.page) }
         return false
     }
 
-    private func openSettings(_ page: Page, userInitiated: Bool = false) {
+    /// An open introduction can solve the same problem.
+    private func openSettings(_ page: Page, or step: Onboarding.Step) {
+        if onboarding == nil { openSettings(page, userInitiated: true) } else { openOnboarding(at: step, userInitiated: true) }
+    }
+
+    private func openOnboarding(at step: Onboarding.Step, userInitiated: Bool = false) {
+        if onboarding == nil { closeWindow() }
+        comeForward(userInitiated)
+        let window = onboarding ?? OnboardingWindow(Onboarding(reader: reader, store: store), navigation: navigation, reader: reader)
+        window.delegate = self
+        window.progress.step = step
+        onboarding = window
+        show(window, userInitiated)
+    }
+
+    /// Settings and the introduction share the sample and the voice picker, so one replaces the other.
+    private func closeWindow() {
+        // Keep the focus in parry.
+        let app = previousApp
+        previousApp = nil
+        navigation.choosingVoice = false
+        (settings ?? onboarding)?.close()
+        previousApp = app
+    }
+
+    private func comeForward(_ userInitiated: Bool) {
         if let app = NSWorkspace.shared.frontmostApplication, app != .current { previousApp = app }
         // Waiting until the window is ready can leave the keyboard with the previous app.
         if userInitiated { NSApp.activate(ignoringOtherApps: true) }
         reader.refreshPermissions()
+    }
+
+    private func show(_ window: NSWindow?, _ userInitiated: Bool) {
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        // Show the chosen window even if macOS declined activation.
+        if userInitiated { window?.orderFrontRegardless() }
+    }
+
+    private func openSettings(_ page: Page, userInitiated: Bool = false) {
+        if settings == nil { closeWindow() }
+        comeForward(userInitiated)
         navigation.query = ""
         navigation.page = page
         let opening = settings == nil
@@ -185,17 +229,14 @@ struct MenuStatus {
             window.setFrameAutosaveName("parrySettings")
             settings = window
         }
-        settings?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-        // Show the chosen window even if macOS declined activation.
-        if userInitiated { settings?.orderFrontRegardless() }
+        show(settings, userInitiated)
         if opening { findSettings() }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
         reader.retryShortcut()
         reader.refreshPermissions()
-        if navigation.page == .reading, reader.preferences.provider == .system { reader.refreshVoices() }
+        if navigation.page == .reading || onboarding != nil, reader.preferences.provider == .system { reader.refreshVoices() }
     }
     func windowDidResignKey(_ notification: Notification) { reader.finishRecording() }
     func windowWillClose(_ notification: Notification) {
@@ -204,9 +245,11 @@ struct MenuStatus {
         if NSApp.isActive { previousApp?.activate() }
         previousApp = nil
         settings = nil
+        onboarding = nil
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        onboarding?.isQuitting = true
         guard let installation = navigation.updates.installation else { return .terminateNow }
         // Let the installer detach the disk image and finish any swap already in progress.
         installation.cancel()

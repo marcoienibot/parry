@@ -55,6 +55,11 @@ final class SampleText: NSTextView {
            bounds.contains(convert(up.locationInWindow, from: nil)) { track(up) }
     }
 
+    // Otherwise, Return takes the focus off the sample instead of pressing the window's default button.
+    override func keyDown(with event: NSEvent) {
+        if window?.performKeyEquivalent(with: event) != true { super.keyDown(with: event) }
+    }
+
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         // Loading the sample also moves the selection, but doesn't outdate a message.
