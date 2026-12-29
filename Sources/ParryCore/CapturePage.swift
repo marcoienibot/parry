@@ -3,12 +3,14 @@ import Foundation
 
 /// Browsers often expose a separate static-text element per paragraph or
 /// inline run. Follow subsequent siblings in reading order, up to the nearest
-/// document. Never search an entire window or read values from form controls.
+/// document. Never search an entire window or read values from form controls
+/// that aren't pointed at.
 enum CapturePage {
     private static let nodeLimit = 16_384
     private static let reach = 12
     private static let superscript = "AXSuperscriptStyleGroup"
     private static let documents: Set<String> = ["AXWebArea", "AXDocument", "AXPDFDocument"]
+    private static let editable: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
     private static let containers: Set<String> = [
         kAXGroupRole, "AXLink", "AXHeading", "AXParagraph", "AXSection", "AXArticle",
         kAXListRole, "AXListItem", kAXTableRole, kAXRowRole, kAXCellRole, kAXScrollAreaRole
@@ -141,17 +143,30 @@ enum CapturePage {
                     selection: Selection(page: page, text: text as NSString, first: path[0], marker: marker))
     }
 
+    /// Whether a path starts at a text field of a page in Chrome. An editor has elements for its text, but a field only has
+    /// the text itself. Chrome says that the pointer is at its first letter, and that a wrapped paragraph is a single line.
+    static func isField(_ path: [AXUIElement]) -> Bool {
+        guard let field = path.first, editable.contains(field.role ?? ""), path.contains(where: { $0.role == "AXWebArea" }) else { return false }
+        return (field.value(kAXChildrenAttribute) as? [AXUIElement])?.isEmpty != false
+    }
+
     static func read(path: [AXUIElement], at point: CGPoint = .zero, character: Int? = nil, detail: CaptureDetail = .lines,
                      selection: Selection? = nil) -> Passage? {
-        guard let hit = path.first, selection != nil || hit.role == kAXStaticTextRole else { return nil }
+        guard let hit = path.first else { return nil }
+        if selection == nil, isField(path) {
+            return CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
+                ?? staticText(in: hit, at: point, character: character, detail: detail)
+        }
+        guard selection != nil || hit.role == kAXStaticTextRole else { return nil }
         var ancestors = [(element: AXUIElement, role: String)]()
         for ancestor in path.dropFirst() {
             guard let role = ancestor.role, !Task.isCancelled else { return nil }
             ancestors.append((ancestor, role))
-            if documents.contains(role) { break }
+            // A reading that starts in an editor ends there. Any other reading skips it.
+            if documents.contains(role) || editable.contains(role) { break }
             guard containers.contains(role) else { return nil }
         }
-        guard let root = ancestors.last, documents.contains(root.role) else { return nil }
+        guard let root = ancestors.last, !containers.contains(root.role) else { return nil }
         guard var first = selection.map({ _ in Passage(text: "", isSelection: true) })
                 ?? CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
                 ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
@@ -477,7 +492,7 @@ enum CapturePage {
             guard canContinue else { return nil }
             return CaptureLayout.pointed(at: point, line: row, raw: value.substring(with: row), detail: detail,
                                          character: character, in: element, textFrom: value.substring(from:),
-                                         bounds: { element.bounds(for: visible($0, in: value)) })
+                                         bounds: { bounds(visible($0, in: value)) })
         }
         var start = 0
         while let row = line(at: point.y, from: start, text: value, bounds: bounds) {
