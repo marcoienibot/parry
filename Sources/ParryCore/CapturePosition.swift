@@ -11,6 +11,10 @@ package struct TextSource: Equatable, @unchecked Sendable {
     var start: Int
     /// Where the text came from, for an app that doesn't share parts of it.
     var attribute = kAXValueAttribute
+    /// How many letters of the element's own text follow the ones that the page shows, if only text markers know where they are.
+    var rest: Int?
+    /// How many more letters the element's markers had than its own text. Hidden text adds some, and a bullet can be missing.
+    var extra = 0
 
     var range: NSRange { NSRange(location: location, length: text.utf16.count) }
     var spoken: Range<Int> { start..<start + text.utf16.count }
@@ -21,6 +25,45 @@ package struct TextSource: Equatable, @unchecked Sendable {
     func part(_ range: Range<Int>) -> NSRange {
         let part = range.clamped(to: spoken)
         return NSRange(location: part.lowerBound - start, length: part.count)
+    }
+
+    /// Which element knows the places of Safari's text, where the text starts in it, and the length and the end of the text.
+    /// Before macOS 27.3, an element's own ranges end at its first bold word, but the ones of its parent don't.
+    func host() throws -> (element: AXUIElement, start: Int, length: Int, end: AXTextMarker)? {
+        guard let own = element.markers("AXTextMarkerRangeForUIElement", element) else { return nil }
+        let start = AXTextMarkerRangeCopyStartMarker(own), end = AXTextMarkerRangeCopyEndMarker(own)
+        guard let length = element.length(from: start, to: end) else { return nil }
+        // The last letter before a wrap has no width of its own either.
+        if let letter = try element.checkedBounds(for: NSRange(location: max(0, length - 2), length: 1)), letter.width <= 2,
+           let parent = try element.element(kAXParentAttribute), let all = element.markers("AXTextMarkerRangeForUIElement", parent),
+           let before = element.length(from: AXTextMarkerRangeCopyStartMarker(all), to: start) { return (parent, before, length, end) }
+        return (element, 0, length, end)
+    }
+
+    /// Safari's ranges can leave out a bullet or count hidden text, and be `shift` letters off. But the page knows how many
+    /// letters follow a point, so check the box, and correct the range.
+    func place(of range: NSRange, in text: NSString?, shift: Int = 0) throws -> (rect: CGRect, shift: Int)? {
+        // The text can have grown, but hidden text that joined it would move the range.
+        guard let rest, let text, let host = try host(), host.length - text.length == extra else { return nil }
+        let end = text.length - rest
+        func letters(after point: CGPoint) -> Int? {
+            var point = point
+            return AXValueCreate(.cgPoint, &point).flatMap { element.marker("AXTextMarkerForPosition", $0) }.flatMap { element.length(from: $0, to: host.end) }
+        }
+        // An item can be shorter than its number. What follows it is another text.
+        let most = host.length - NSMaxRange(range)
+        var shift = min(shift, most)
+        for _ in 0..<3 where range.location + shift >= 0 {
+            guard let rect = try host.element.checkedBounds(for: NSRange(location: host.start + range.location + shift, length: range.length)) else { return nil }
+            // In Hebrew text, the ends of a Latin word can be right while the box has other words.
+            let rests = [rect.minX + 1, rect.midX, rect.maxX - 1].compactMap { letters(after: CGPoint(x: $0, y: rect.midY)) }
+            guard rests.count == 3, let first = rests.max(), let last = rests.min() else { return nil }
+            let miss = first - (end - range.location)
+            // Before a wrap, the last letter can be missing, or the space after it can count.
+            if miss == 0, abs(first - last - range.length) <= 1 { return (rect, shift) }
+            shift = min(shift + miss, most)
+        }
+        return nil
     }
 }
 
@@ -36,6 +79,8 @@ package actor PositionFinder {
     private var rows = [Int: TextBox]()
     /// Whether the letters of each source have the place of the next one.
     private var late = [Int: Bool]()
+    /// How far the ranges of each source were off last time.
+    private var shifts = [Int: Int]()
     /// The whole text of an element that doesn't share parts of it, for one lookup.
     private var values = [AXUIElement: NSString]()
     /// The frame of the window at the last point that was checked.
@@ -103,7 +148,8 @@ package actor PositionFinder {
         let near = source.part(word.lowerBound - 8..<word.upperBound + 8)
         guard try shows((source.text as NSString).rangeOfComposedCharacterSequences(for: near), of: source) else { return nil }
         let exact = try bounds(for: source.own(part), of: source)
-        guard let rect = try exact ?? row(at: part.location, in: source).flatMap({ try shows($0.range, of: source) ? $0.rect : nil }),
+        guard exact != nil || source.rest == nil,
+              let rect = try exact ?? row(at: part.location, in: source).flatMap({ try shows($0.range, of: source) ? $0.rect : nil }),
               try isVisible(element, at: CGPoint(x: rect.midX, y: rect.midY), isRest: isRest) else { return nil }
         return try exact ?? visible(rect, of: element)
     }
@@ -117,8 +163,11 @@ package actor PositionFinder {
 
     /// Whether an element still has the same text in the same place.
     private func shows(_ part: NSRange, of source: TextSource) throws -> Bool {
-        let element = source.element
-        if source.attribute != kAXTitleAttribute, let text = try element.string(in: source.own(part), of: { try value(of: element) }) {
+        let element = source.element, own = source.own(part)
+        if let value = try source.rest.flatMap({ _ in try value(of: element) }) {
+            return NSMaxRange(own) <= value.length && value.substring(with: own) == (source.text as NSString).substring(with: part)
+        }
+        if source.attribute != kAXTitleAttribute, let text = try element.string(in: own, of: { try value(of: element) }) {
             return text == (source.text as NSString).substring(with: part)
         }
         // The same words can also be selected somewhere else.
@@ -133,6 +182,11 @@ package actor PositionFinder {
 
     /// The place of a range in the element's own text.
     private func bounds(for range: NSRange, of source: TextSource) throws -> CGRect? {
+        if source.rest != nil {
+            let place = try source.place(of: range, in: value(of: source.element), shift: shifts[source.start] ?? 0)
+            shifts[source.start] = place?.shift ?? shifts[source.start]
+            return place?.rect
+        }
         let shift = try range.location > 0 && isLate(source) ? 1 : 0
         return try source.element.checkedBounds(for: NSRange(location: range.location - shift, length: range.length))
     }
@@ -184,15 +238,24 @@ package actor PositionFinder {
            let rect = try bounds(for: source.own(last.range), of: source), rect.size == last.rect.size {
             return TextBox(range: last.range, rect: rect)
         }
+        // `place(of:)` can only check a single row, so look for it without. A letter tells the shift.
+        if source.rest != nil, shifts[source.start] == nil { _ = try bounds(for: NSRange(location: own, length: 1), of: source) }
+        let shift = shifts[source.start] ?? 0
+        let host = source.rest == nil ? nil : try source.host()
+        func measure(_ range: NSRange) throws -> CGRect? {
+            guard let host else { return try bounds(for: range, of: source) }
+            return try range.location + shift < 0 ? nil
+                : host.element.checkedBounds(for: NSRange(location: host.start + range.location + shift, length: range.length))
+        }
         // Chrome answers with an empty line, or with a whole paragraph of a text field.
         func isRow(_ line: NSRange) throws -> Bool {
             guard line.length > 0 else { return false }
-            guard let rect = try bounds(for: line, of: source),
-                  let letter = try bounds(for: NSRange(location: own, length: 1), of: source) else { return true }
+            guard let rect = try measure(line), let letter = try measure(NSRange(location: own, length: 1)) else { return true }
             return rect.height < letter.height * 1.5
         }
-        guard let line = try element.line(at: own).flatMap({ try isRow($0) ? $0 : nil })
-                ?? CapturePage.row(at: own, of: value(of: element), bounds: { try? bounds(for: $0, of: source) }),
+        let native = element.line(at: own + shift).map { NSRange(location: $0.location - shift, length: $0.length) }
+        guard let line = try native.flatMap({ try isRow($0) ? $0 : nil })
+                ?? CapturePage.row(at: own, from: max(0, -shift), of: value(of: element), bounds: { try? measure($0) }),
               let part = line.intersection(source.range) else { return nil }
         let ink = CapturePage.visible(NSRange(location: part.location - source.location, length: part.length), in: source.text as NSString)
         // A label on one line may only share its frame.

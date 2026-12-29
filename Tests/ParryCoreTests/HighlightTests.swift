@@ -564,6 +564,13 @@ private final class Host: WebText {
     var scrolled: CGFloat = 0
     /// Whether the app returns more than the line that it's asked for
     var isBroken = false
+    /// Safari's ranges and markers don't count a bullet.
+    var bullet = ""
+    /// Safari's markers count hidden text.
+    var unread = ""
+    /// Before macOS 27.3, Safari's ranges end at the first bold letter, but not in the paragraph around the text.
+    var bold: Int?, paragraph: Host?
+    override func accessibilityParent() -> Any? { paragraph ?? super.accessibilityParent() }
     private func log<T>(_ name: String, _ value: T) -> T {
         requests.append(name)
         onRequest(name)
@@ -588,14 +595,26 @@ private final class Host: WebText {
         return log("string", isBroken && requests.contains("bounds") ? answer + " and more" : answer)
     }
     @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
-        super.accessibilityParameterizedAttributeNames() + ["AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange"].map { .init(rawValue: $0) }
+        super.accessibilityParameterizedAttributeNames()
+            + ["AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange", "AXTextMarkerForPosition", "AXLengthForTextMarkerRange"].map { .init(rawValue: $0) }
     }
     @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.ParameterizedAttribute, forParameter parameter: Any?) -> Any? {
         guard attribute.rawValue.contains("TextMarker") else { return super.accessibilityAttributeValue(attribute, forParameter: parameter) }
         guard answers else { return nil }
-        let marker = AXTextMarkerCreate(kCFAllocatorDefault, [0], 1)
-        return attribute.rawValue == "AXStringForTextMarkerRange" ? String(text.dropFirst(isLate ? 1 : 0))
-            : AXTextMarkerRangeCreate(kCFAllocatorDefault, marker, marker)
+        func marker(_ index: Int) -> AXTextMarker { AXTextMarkerCreate(kCFAllocatorDefault, [UInt8(index + 10)], 1) }
+        let length = text.utf16.count - bullet.utf16.count + unread.utf16.count
+        switch attribute.rawValue {
+        case "AXStringForTextMarkerRange": return String(text.dropFirst(isLate ? 1 : 0))
+        case "AXTextMarkerForPosition":
+            let point = (parameter as! NSValue).pointValue, origin = window!.convertPoint(toScreen: frame.origin)
+            let row = rowLength.map { Int((origin.y + 70 - point.y) / 20) * $0 } ?? 0
+            return marker(min(max(0, row + Int(((point.x - origin.x) / 10).rounded())), length))
+        case "AXLengthForTextMarkerRange":
+            let range = parameter as! AXTextMarkerRange, ends = [AXTextMarkerRangeCopyStartMarker(range), AXTextMarkerRangeCopyEndMarker(range)]
+            return Int(AXTextMarkerGetBytePtr(ends[1])[0]) - Int(AXTextMarkerGetBytePtr(ends[0])[0])
+        // The paragraph starts a row earlier.
+        default: return AXTextMarkerRangeCreate(kCFAllocatorDefault, marker(paragraph != nil && parameter as? Host == paragraph ? -10 : 0), marker(length))
+        }
     }
     override func accessibilitySelectedText() -> String? {
         (text as NSString).substring(with: NSRange(location: selected.location, length: min(7, text.utf16.count - selected.location)))
@@ -603,8 +622,13 @@ private final class Host: WebText {
     override func accessibilitySelectedTextRange() -> NSRange { selected }
     override func accessibilityFrame(for range: NSRange) -> NSRect {
         guard !isLabel else { return .zero }
-        let letters = Array(text.utf16.dropFirst(isLate ? 1 : 0).dropLast(cut)), end = min(NSMaxRange(range), letters.count)
-        guard range.location < end else { return log("bounds", .zero) }
+        let letters = Array(text.utf16.dropFirst(isLate ? 1 : bullet.utf16.count).dropLast(cut).prefix(bold ?? text.utf16.count)), end = min(NSMaxRange(range), letters.count)
+        guard range.location < end else {
+            guard !bullet.isEmpty || bold != nil else { return log("bounds", .zero) }
+            // Safari has a place after the last letter.
+            let last = accessibilityFrame(for: NSRange(location: letters.count - 1, length: 1))
+            return CGRect(x: last.maxX - 2, y: last.minY, width: 2, height: last.height)
+        }
         // Chrome gives an emoji's width to its first half, and none to the second or to a control character.
         func width(_ part: Range<Int>) -> Int {
             letters[part].count { !(0xDC00...0xDFFF ~= $0 || Unicode.Scalar($0).map(CharacterSet.controlCharacters.union(.nonBaseCharacters).contains) == true) }
@@ -631,7 +655,8 @@ private final class Host: WebText {
     group.addSubview(view)
     let window = try await hittableWindow(group.frame.size, group)
     defer { window.close() }
-    let word = NSRange(location: 4, length: 3), finder = PositionFinder(try await view.passage())
+    let word = NSRange(location: 4, length: 3), passage = try await view.passage(), finder = PositionFinder(passage)
+    let selection = Passage(text: passage.text, sources: passage.sources, isSelection: true)
     func lookup(moved: ContinuousClock.Instant = .now) async -> CGRect? {
         view.requests = []
         return await finder.position(of: word, wholeLine: true, moved: moved)
@@ -639,6 +664,10 @@ private final class Host: WebText {
     #expect(await lookup() == view.box(NSRange(location: 0, length: 13)))
     view.protects = true
     #expect(await lookup() == nil)
+    #expect(Set(view.requests) == ["protected"])
+    // The request for Chrome's positions looks for one too.
+    view.requests = []
+    await Task.detached { ChromeCapture.requestPositions(of: selection, isBrowser: { _ in true }) { _ in Issue.record("Asked Chrome") } }.value
     #expect(Set(view.requests) == ["protected"])
     view.protects = false
     #expect(await lookup() != nil)
@@ -754,6 +783,76 @@ private final class Host: WebText {
     view.requests = []
     view.isBroken = true
     #expect(await position(of: word, in: Passage(text: "one two three one", sources: sources), wholeLine: true) == view.box(word))
+}
+
+/// The ranges of a list item in Safari don't count its bullet.
+@Test @MainActor func highlightFindsTheWordsOfASafariListItem() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 400, height: 100), view)
+    defer { window.close() }
+    for bullet in ["• ", "10. ", "一、", ""] {
+        (view.text, view.bullet) = (bullet + "Two brown eggs and a loaf", "")
+        let text = view.text as NSString
+        var passage = try await view.passage()
+        (passage.sources[0].rest, passage.sources[0].extra) = (0, -bullet.utf16.count)
+        view.bullet = bullet
+        let finder = PositionFinder(passage), start = ContinuousClock.now
+        for word in ["Two", "brown", "eggs", "a", "loaf"] {
+            let range = text.range(of: word == "a" ? "a " : word), own = NSRange(location: range.location - bullet.utf16.count, length: word.count)
+            let place = await finder.position(of: NSRange(location: range.location, length: word.count), wholeLine: false, moved: start)
+            #expect(place == view.box(own), "\(word) after \(bullet)")
+        }
+        if !bullet.isEmpty { #expect(await position(of: NSRange(location: 0, length: 2), in: passage) == nil) }
+        // The page shows something else there, or the text has changed.
+        passage.sources[0].rest = -40
+        #expect(await position(of: text.range(of: "eggs"), in: passage) == nil)
+        passage.sources[0].rest = 0
+        // Whole rows
+        view.rowLength = 10
+        for (word, x, row, length) in [("brown", 0, 0, 9), ("eggs", 0, 1, 10), ("loaf", 1, 2, 4)] {
+            let place = await position(of: text.range(of: word), in: passage, wholeLine: true)
+            #expect(place == view.box(NSRange(location: x, length: length)).offsetBy(dx: 0, dy: CGFloat(row * 20)), "Row of \(word) after \(bullet)")
+        }
+        view.rowLength = nil
+        // The text can grow or end earlier meanwhile, but not change before the word or next to it.
+        let eggs = text.range(of: "eggs"), place = view.box(NSRange(location: 10, length: 4))
+        for (now, isRight) in [("Two brown eggs and a loaf and tea", true), ("Two brown eggs and a lo", true), ("My two brown eggs and a loaf", false),
+                               ("Brown eggs and a loaf", false), ("Two brown bugs and a loaf", false)] {
+            view.text = bullet + now
+            #expect(await position(of: eggs, in: passage) == (isRight ? place : nil), "\(now) after \(bullet)")
+        }
+        // Text that only the markers count can be hidden or new, so nothing says how far they are off.
+        view.text = text as String
+        for now in ["", " and tea"] {
+            view.unread = now
+            #expect(await position(of: eggs, in: passage) == (now.isEmpty ? place : nil), "Hidden\(now) after \(bullet)")
+        }
+        view.unread = ""
+        view.onRequest = { [weak view] in if $0 == "value" { view?.text = "\(text) and tea" } }
+        #expect(await position(of: eggs, in: passage) == place, "New text after \(bullet)")
+        view.onRequest = { _ in }
+    }
+    let paragraph = Host(frame: CGRect(x: 0, y: 20, width: 400, height: 100))
+    (view.text, view.bullet, view.rowLength, paragraph.text, paragraph.rowLength) = ("• Two brown eggs", "", 10, "My basket Two brown eggs", 10)
+    window.contentView = NSView()
+    for part in [paragraph, view] { window.contentView?.addSubview(part) }
+    var item = try await view.passage()
+    (item.sources[0].rest, item.sources[0].extra) = (0, -2)
+    (view.bullet, view.bold, view.paragraph) = ("• ", 4, paragraph)
+    for (word, x, row, line) in [("Two", 0, 0, 9), ("brown", 4, 0, 9), ("eggs", 0, 1, 4)] {
+        let range = (item.text as NSString).range(of: word), down = CGFloat(row * 20)
+        #expect(await position(of: range, in: item) == view.box(NSRange(location: x, length: word.count)).offsetBy(dx: 0, dy: down), "\(word)")
+        #expect(await position(of: range, in: item, wholeLine: true) == view.box(NSRange(location: 0, length: line)).offsetBy(dx: 0, dy: down), "Row of \(word)")
+    }
+    (view.bold, view.paragraph, view.rowLength) = (nil, nil, nil)
+    // The bullet can be in another element of the row.
+    let next = Host(frame: CGRect(x: 40, y: 0, width: 200, height: 100))
+    (view.text, view.bullet, view.frame.size.width, next.text) = ("• Two ", "• ", 40, "eggs")
+    window.contentView = NSView()
+    for part in [view, next] { window.contentView?.addSubview(part) }
+    var sources = try await [view.passage().sources[0], next.passage().sources[0]]
+    (sources[0].rest, sources[0].extra, sources[1].rest, sources[1].start) = (0, -2, 0, 6)
+    let row = await position(of: NSRange(location: 6, length: 4), in: Passage(text: "• Two eggs", sources: sources), wholeLine: true)
+    #expect(row == view.box(NSRange(location: 0, length: 8)))
 }
 
 /// Chrome doesn't share the lines of web text, so each one is found by its bounds.

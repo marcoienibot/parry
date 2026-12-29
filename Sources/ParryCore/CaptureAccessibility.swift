@@ -74,11 +74,16 @@ enum CaptureAccessibility {
         }
         if let previous, previous.need == .focus, focused?.pid != previous.pid { return .complete(.blocked) }
         guard let focusPath = try unprotectedPath(from: focused) else { return .complete(.blocked) }
-        for element in focusPath {
+        // A page finds the words of a selection, also in its editors. Safari's editors can be a letter off.
+        let page = focusPath.first { $0.role == "AXWebArea" }
+        for element in [page].compactMap(\.self) + focusPath.filter({ $0 != page }) {
             guard !Task.isCancelled else { return .complete(.blocked) }
-            if let result = try selection(in: element, ignoringSelection: ignoringSelection) {
-                return .complete(result)
-            }
+            guard let result = try selection(in: element, ignoringSelection: ignoringSelection) else { continue }
+            // If Chrome's page only has the text, a focused editor can still have its place.
+            if element == page, let editor = focusPath.first, editor != page, editor.pid.map(isBrowser) == true,
+               case .found(let passage) = result, passage.sources.isEmpty,
+               case .found(let same) = try? selection(in: editor, ignoringSelection: nil), same.text == passage.text { return .complete(.found(same)) }
+            return .complete(result)
         }
 
         guard let point else { return .complete(.unavailable) }
@@ -160,7 +165,7 @@ enum CaptureAccessibility {
 
     static func selection(in element: AXUIElement, ignoringSelection: Int?) throws -> CaptureResult? {
         let range = try element.selectedRange()
-        var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String
+        var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String, markers: AXTextMarkerRange?
         if let range, range.length > 0, selected?.isEmpty != false {
             selected = try element.string(in: range)
         }
@@ -168,10 +173,11 @@ enum CaptureAccessibility {
         // range. Ask the document for its selection, never the entire page.
         if selected?.isEmpty != false, (range?.length ?? 0) == 0,
            try element.checkedValue(kAXRoleAttribute) as? String == "AXWebArea",
-           let markers = try element.checkedValue("AXSelectedTextMarkerRange") {
-            guard CFGetTypeID(markers) == AXTextMarkerRangeGetTypeID() else { return .blocked }
-            selected = try markerSelection(markers as! AXTextMarkerRange) {
-                try element.checkedValue("AXStringForTextMarkerRange", markers) as? String
+           let value = try element.checkedValue("AXSelectedTextMarkerRange") {
+            guard CFGetTypeID(value) == AXTextMarkerRangeGetTypeID() else { return .blocked }
+            markers = (value as! AXTextMarkerRange)
+            selected = try markerSelection(value as! AXTextMarkerRange) {
+                try element.checkedValue("AXStringForTextMarkerRange", value) as? String
             }
         }
         guard let text = selected, !text.isEmpty else {
@@ -186,14 +192,14 @@ enum CaptureAccessibility {
         if let range, range.length == text.utf16.count {
             passage.sources = [TextSource(element: element, text: text, location: range.location, start: 0,
                                           attribute: kAXSelectedTextAttribute)]
-            // Without any places, the text is enough.
-            if element.role == "AXWebArea",
-               var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, in: element) }) {
-                page.selectionHash = passage.selectionHash
-                passage = page
-            }
-            try Task.checkCancellation()
         }
+        // Without any places, the text is enough.
+        if element.role == "AXWebArea",
+           var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, markers: markers, in: element) }) {
+            page.selectionHash = passage.selectionHash
+            passage = page
+        }
+        try Task.checkCancellation()
         return .found(passage)
     }
 
@@ -310,6 +316,7 @@ extension AXUIElement {
     }
 
     var role: String? { value(kAXRoleAttribute) as? String }
+    var isLeaf: Bool { (value(kAXChildrenAttribute) as? [AXUIElement])?.isEmpty != false }
 
     func value(_ key: String, _ parameter: CFTypeRef? = nil) -> CFTypeRef? {
         try? checkedValue(key, parameter)
@@ -331,6 +338,10 @@ extension AXUIElement {
     func markers(_ key: String, _ parameter: CFTypeRef? = nil) -> AXTextMarkerRange? {
         guard let raw = value(key, parameter), CFGetTypeID(raw) == AXTextMarkerRangeGetTypeID() else { return nil }
         return (raw as! AXTextMarkerRange)
+    }
+
+    func length(from start: AXTextMarker, to end: AXTextMarker) -> Int? {
+        value("AXLengthForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? Int
     }
 
     func marker(_ key: String, _ parameter: CFTypeRef) -> AXTextMarker? {
