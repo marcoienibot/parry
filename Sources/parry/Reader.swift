@@ -373,7 +373,9 @@ struct Dwell {
             let items = NSApp.mainMenu?.items.flatMap { $0.submenu?.items ?? [] } ?? []
             let typed = event.characters(byApplyingModifiers: event.modifierFlags.subtracting(.capsLock))
             let key = event.modifierFlags.contains(.shift) ? typed?.uppercased() : typed?.lowercased()
-            if items.contains(where: { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == flags }) {
+            // The parrot's menu only has ⌘P and ⌘S while it's open.
+            if flags == .command && ["p", "s"].contains(key) ||
+                items.contains(where: { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == flags }) {
                 self.finishRecording()
                 self.shortcutError = L("taken")
             } else { self.finishRecording(value) }
