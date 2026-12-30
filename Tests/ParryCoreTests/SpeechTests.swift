@@ -1004,11 +1004,11 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
 
 @Test func speechRewritesAmountsAwayFromACut() {
     let phrases = Array(SpeechPhrases("""
-        The board spent $5 million on offices last year and now wants a mill for $42 to 45 million \
+        The board spent $5 million on offices last year and now wants a mill worth $42 to 45 million \
         without a loan of about £30 million from the bank it has used for years.
         """))
     #expect(phrases.map(spoken) == [
-        "The board spent 5 million dollars on offices last year and now wants a mill for",
+        "The board spent 5 million dollars on offices last year and now wants a mill worth",
         "$42 to 45 million without a loan of about 30 million pounds from the bank it has used for years.",
     ])
     // A long list of numbers without a scale takes no longer.
@@ -1058,6 +1058,20 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
     #expect(early.count < later.count)
     #expect(phrases.allSatisfy { $0.count <= 120 })
     #expect(phrases.joined(separator: " ") == words)
+}
+
+@Test func speechCutsLongSentencesBeforeASmallWordInsteadOfAfterIt() {
+    for (language, first, second) in [
+        ("en", "Extraordinarily knowledgeable environmentalists enthusiastically recommended", "a transcontinental transportation infrastructure."),
+        ("fr", "Les ingénieurs ont transporté les équipements dans un hangar « provisoire »", "le jour où la première tempête de cet hiver est arrivée."),
+        ("en", "Tourists who want to see the lighthouse can walk the first 10 km of the", "mountain trail before the path turns back to the harbour."),
+        ("it", "Chi vuole vedere il vecchio faro sulla costa deve camminare per 10 km di un", "sentiero ripido che sale lungo la montagna fino alla cima."),
+        ("hi", "भारत के सभी बड़े शहरों में रहने वाले लोग हर दिन सुबह से शाम तक काम करने के लिए", "बहुत दूर तक यात्रा करते हैं और रात को घर लौटते हैं।"),
+    ] {
+        #expect(SpeechPhrases(first + " " + second, language: language).map(\.text) == [first, second])
+    }
+    let letters = Array(repeating: "a", count: 100).joined(separator: " ")
+    #expect(SpeechPhrases(letters).map(\.text.count) == [79, 119])
 }
 
 @Test func speechKeepsWordsIntactOutsideThePreferredBreakWindow() {

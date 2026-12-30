@@ -235,6 +235,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         var clause: String.Index?
         var word: String.Index?
         var length = 0
+        var wordLength = 0
         var tokenLength = 0
         var lineBreak = false
         var keepTogether = false
@@ -249,8 +250,12 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                     keepTogether = true
                 }
                 lineBreak = lineBreak || current.isNewline
+                // Articles and prepositions belong to the next word. “II” and small words in Hindi belong to the one before,
+                // and so do units: at a cut, “10 km” isn't read as “10 kilometers”.
+                let isSmall = tokenLength <= 3 && remaining[..<end].dropLast().last?.isLowercase == true
+                if !isSmall || remaining[..<(word ?? end)].suffix(8).contains(where: \.isNumber) { wordLength = length }
                 tokenLength = 0
-                if !keepTogether && (word == nil || length <= wordTarget) { word = end }
+                if !keepTogether && (word == nil || length <= wordTarget && !(1..<20 ~= length - wordLength)) { word = end }
             } else {
                 lineBreak = false
                 keepTogether = false
