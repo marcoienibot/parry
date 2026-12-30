@@ -499,6 +499,9 @@ private final class EstimatingPage: NSView {
         #expect(await position(of: gap, in: passage) == word)
         #expect(await position(of: gap, in: passage, wholeLine: true) == line)
     }
+    let (other, editor) = try await editorWindow(passage.text)
+    defer { other.close() }
+    #expect(await position(of: NSRange(location: 7, length: 4), in: try await read("one", in: editor)) == box(NSRange(location: 9, length: 1), in: editor))
 }
 
 @Test @MainActor func highlightedLinesStayInsideTheSelection() async throws {
@@ -524,6 +527,13 @@ private final class EstimatingPage: NSView {
     }
 }
 
+/// The longest part of a text that fits on the row where it starts
+@MainActor private func firstRow(of range: NSRange, in view: NSTextView) -> CGRect {
+    var part = range
+    while box(part, in: view).height > 25 { part.length -= 1 }
+    return box(part, in: view)
+}
+
 /// Japanese voices can report several words at once.
 @Test @MainActor func highlightStaysOnOneRowOfJapaneseText() async throws {
     let string = "今日はとても良い天気ですから散歩に行きましょう", text = string as NSString
@@ -533,12 +543,36 @@ private final class EstimatingPage: NSView {
     var words = [NSRange](), wraps = 0
     text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byWords) { _, word, _, _ in words.append(word) }
     for (word, next) in zip(words, words.dropFirst()) {
-        let first = box(word, in: view), both = box(word.union(next), in: view)
-        guard first.height < 25, box(next, in: view).height < 25 else { continue } // Main also marks a word that wraps.
-        if both.height > 25 { wraps += 1 }
-        #expect(await position(of: word.union(next), in: passage) == (both.height > 25 ? first : both), "\(text.substring(with: word))")
+        let both = word.union(next), place = await position(of: both, in: passage)
+        if box(both, in: view).height > 25 { wraps += 1 }
+        #expect(place == firstRow(of: both, in: view), "\(text.substring(with: word))")
     }
     #expect(wraps > 0)
+}
+
+/// A box around both rows would cover other words.
+@Test @MainActor func highlightMarksTheFirstRowOfAWrappedWord() async throws {
+    let string = "See extraordinarilylongwordmoreletters and shorter.", word = NSRange(location: 4, length: 34)
+    let (window, view) = try await editorWindow(string, width: 125)
+    defer { window.close() }
+    #expect(box(word, in: view).height > 50)
+    let place = await position(of: word, in: try await read("See", in: view))
+    #expect(place == firstRow(of: word, in: view))
+
+    // Chrome doesn't share its rows.
+    let page = Host(), other = try await hittableWindow(CGSize(width: 200, height: 100), page, at: CGPoint(x: 180, y: 600))
+    defer { other.close() }
+    (page.text, page.rowLength) = ("one twothreefour five", 11)
+    let passage = try await page.passage(), part = NSRange(location: 4, length: 7)
+    #expect(await position(of: NSRange(location: 4, length: 12), in: passage) == page.box(part))
+    for refused in [part, NSRange(location: 4, length: 1)] {
+        page.refused = refused
+        #expect(await position(of: NSRange(location: 4, length: 12), in: passage) == nil)
+    }
+    // The letters of vertical text are below each other.
+    (page.text, page.rowLength, page.refused) = ("two", 1, nil)
+    let top = page.box(NSRange(location: 0, length: 1)).origin
+    #expect(await position(of: NSRange(location: 0, length: 3), in: try await page.passage()) == CGRect(origin: top, size: CGSize(width: 10, height: 60)))
 }
 
 private func selection(at rect: CGRect, showing text: String) async throws -> Passage {
@@ -571,6 +605,8 @@ private final class Host: WebText {
     var scrolled: CGFloat = 0
     /// Whether the app returns more than the line that it's asked for
     var isBroken = false
+    /// A range without a place
+    var refused: NSRange?
     /// Safari's ranges and markers don't count a bullet.
     var bullet = ""
     /// Safari's markers count hidden text.
@@ -628,7 +664,7 @@ private final class Host: WebText {
     }
     override func accessibilitySelectedTextRange() -> NSRange { selected }
     override func accessibilityFrame(for range: NSRange) -> NSRect {
-        guard !isLabel else { return .zero }
+        guard !isLabel, range != refused else { return .zero }
         let letters = Array(text.utf16.dropFirst(isLate ? 1 : bullet.utf16.count).dropLast(cut).prefix(bold ?? text.utf16.count)), end = min(NSMaxRange(range), letters.count)
         guard range.location < end else {
             guard !bullet.isEmpty || bold != nil else { return log("bounds", .zero) }

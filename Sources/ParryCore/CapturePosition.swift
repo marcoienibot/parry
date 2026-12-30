@@ -116,17 +116,14 @@ package actor PositionFinder {
         let text = passage.text as NSString
         guard range.location != NSNotFound, NSMaxRange(range) <= text.length else { return nil }
         // A voice can report “well-known” or “(hello”. Mark the part before the hyphen, which could wrap.
-        var word: NSRange?, joined: NSRange?
+        var word: NSRange?
         text.enumerateSubstrings(in: range, options: [.byWords, .substringNotRequired]) { _, next, _, stop in
-            if let before = joined, next.location > NSMaxRange(before) { stop.pointee = true }
-            else { (word, joined) = (word ?? next, joined?.union(next) ?? next) }
+            if let before = word, next.location > NSMaxRange(before) { stop.pointee = true }
+            else { word = word?.union(next) ?? next }
         }
-        guard let spoken = Range(joined ?? range),
+        guard let spoken = Range(word ?? range),
               let index = passage.sources.firstIndex(where: { $0.spoken.upperBound > spoken.lowerBound }),
               var rect = try box(of: spoken, in: passage.sources[index]) else { return nil }
-        // Japanese has no spaces, so a wrap can part the words of a report.
-        if word != joined, let word = word.flatMap(Range.init), let first = try box(of: word, in: passage.sources[index]),
-           rect.height > first.height * 1.5 { rect = first }
         // A voice can report the line breaks before a “…” with it.
         if wholeLine { return try line(from: max(spoken.lowerBound, passage.sources[index].start), in: index) ?? rect }
         // A spoken word may straddle an inline link or a style change.
@@ -141,13 +138,25 @@ package actor PositionFinder {
     }
 
     private func box(of word: Range<Int>, in source: TextSource, isRest: Bool = false) throws -> CGRect? {
-        let element = source.element, part = source.part(word)
+        // Leave out the line breaks before a “…”.
+        let element = source.element, text = source.text as NSString, part = CapturePage.visible(source.part(word), in: text)
         guard part.length > 0 else { return nil }
         try check(element)
         // After an edit, a short word can also match somewhere else. Compare the letters around it.
         let near = source.part(word.lowerBound - 8..<word.upperBound + 8)
-        guard try shows((source.text as NSString).rangeOfComposedCharacterSequences(for: near), of: source) else { return nil }
-        let exact = try bounds(for: source.own(part), of: source)
+        guard try shows(text.rangeOfComposedCharacterSequences(for: near), of: source) else { return nil }
+        var exact = try bounds(for: source.own(part), of: source)
+        // A long word or a few Japanese ones can wrap. A box around both rows covers other words, so mark the first one.
+        // `place(of:)` only finds single rows. In vertical text, a word is taller than wide.
+        let known = rows[source.start].flatMap { NSLocationInRange(part.location, $0.range) ? $0.rect : nil }
+        if source.rest == nil, let whole = exact, whole.width > whole.height,
+           let letter = try known ?? bounds(for: source.own(text.rangeOfComposedCharacterSequence(at: part.location)), of: source)
+                ?? bounds(for: source.own(text.rangeOfComposedCharacterSequence(at: NSMaxRange(part) - 1)), of: source),
+           whole.height > letter.height * 1.5 {
+            guard let first = try row(at: part.location, in: source)?.range.intersection(part),
+                  let rect = try bounds(for: source.own(first), of: source) else { return nil }
+            exact = rect
+        }
         guard exact != nil || source.rest == nil,
               let rect = try exact ?? row(at: part.location, in: source).flatMap({ try shows($0.range, of: source) ? $0.rect : nil }),
               try isVisible(element, at: CGPoint(x: rect.midX, y: rect.midY), isRest: isRest) else { return nil }
