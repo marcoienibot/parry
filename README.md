@@ -61,7 +61,9 @@ cd ~/Downloads && shasum -a 256 -c parry-0.1.6.dmg.sha256
 
 ### Open parry
 
-Open **parry** from **Applications**. This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
+Open **parry** from **Applications**. If another copy is running, parry asks it to quit.
+
+This build is ad-hoc signed and hasn't been notarized by Apple. If macOS can't verify the developer, choose **Done**. If you've verified the download and trust it, open **System Settings → Privacy & Security**, find the message for parry and choose **Open Anyway**. [Apple explains the warning and how to review it](https://support.apple.com/en-us/102445).
 
 To remove parry, quit and move the app to the Trash. The model is inside the app. You can remove parry from your Mac’s privacy permissions as well.
 

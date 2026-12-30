@@ -51,6 +51,11 @@ struct MenuStatus {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Opening another copy replaces the one that runs.
+        if let id = Bundle.main.bundleIdentifier, let launched = NSRunningApplication.current.launchDate {
+            for app in NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            where (app.launchDate ?? .distantFuture) < launched { app.terminate() }
+        }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
         menu.delegate = self
