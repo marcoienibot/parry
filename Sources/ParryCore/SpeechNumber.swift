@@ -155,8 +155,8 @@ enum SpeechNumber {
 
     /// Only durations and percentages. Scores, prices and codes also use dashes.
     private static func ranges(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
-        guard text.contains("–"), let words = durations[language] else { return text }
-        let range = #/(^|[^\p{N}\p{Sc}–+−-] |[(\[])([0-9०-९]{1,3})–([0-9०-९]{1,3})( ?%| \p{L}+\b)/#
+        guard text.contains("–") || text.contains("-"), let words = durations[language] else { return text }
+        let range = #/(^|[^\p{N}\p{Sc}–+−-] |[(\[])([0-9०-९]{1,3})[-–]([0-9०-९]{1,3})( ?%(?![\d=])| \p{L}+\b)/#
         return text.replacing(range) { match in
             guard !(isCut.start && match.range.lowerBound == text.startIndex), match.4.last == "%" || words.units.contains(String(match.4.dropFirst()))
             else { return String(match.0) }
