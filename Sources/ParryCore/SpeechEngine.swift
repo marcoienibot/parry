@@ -6,6 +6,12 @@ public enum SpeechResult: Sendable {
     case completed, empty, failed
 }
 
+/// How fast parry can speak, compared to the usual speed of a voice.
+public enum SpeechSpeed {
+    public static let range = 0.6...2.0
+    public static func clamped(_ speed: Double) -> Double { min(range.upperBound, max(range.lowerBound, speed)) }
+}
+
 /// Rendering later phrases may finish, or fail, before the current audio ends.
 /// Hold each outcome, in order, until playback asks for it.
 struct SpeechPrefetch<Audio> {
@@ -71,7 +77,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     /// The latest audio, so that going back or on by a sentence doesn't have to wait for it again.
     private var rendered: [(phrase: SpeechPhrase, audio: Data)] = []
     /// The current phrase is last. The one before it may still be playing its final silence.
-    private var playing: [(audio: AVAudioPlayer, cues: Task<Void, Never>)] = []
+    private(set) var playing: [(audio: AVAudioPlayer, cues: Task<Void, Never>)] = []
     /// When the next voice should start on the audio clock, or nil while it's too early to tell.
     private var due: TimeInterval? = 0
     /// When the current phrase starts on that clock.
@@ -151,7 +157,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         self.onRange = onRange
         self.completion = completion
         watchOutput()
-        rate = min(1.6, max(0.6, speed))
+        rate = SpeechSpeed.clamped(speed)
         self.provider = provider
         self.quality = quality
         self.voice = provider == .kokoro || voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
@@ -262,7 +268,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     /// Changes the speed of the current reading, if there is one. Kokoro follows on its own.
     public func setSpeed(_ speed: Double) {
-        rate = min(1.6, max(0.6, speed))
+        rate = SpeechSpeed.clamped(speed)
         guard !parts.isEmpty else { return }
         // A Mac voice keeps its speed, so start another one once the slider rests.
         pendingSpeed?.cancel()
@@ -324,8 +330,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         guard job?.range != phrase.range else { return }
         // The reading skipped what is rendered now. Loading Kokoro again is usually faster than waiting for that.
         job?.render.cancel()
-        phrase.speed = rate
-        job = (worker.render(phrase.spokenText(for: speaker), voice: speaker, speed: rate, quality: quality) { [weak self, session, phrase] data in
+        // Kokoro gets less clear at higher speeds and never quite reaches 2×, so the player adds the rest.
+        phrase.speed = min(1.6, rate)
+        job = (worker.render(phrase.spokenText(for: speaker), voice: speaker, speed: phrase.speed, quality: quality) { [weak self, session, phrase] data in
             guard let self, self.session == session else { return }
             self.job = nil
             var rest = self.phrases

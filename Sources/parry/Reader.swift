@@ -789,7 +789,7 @@ struct Dwell {
             speech.skip(forward: button == .next)
         case .slower, .faster:
             keepReading()
-            setSpeed(min(1.6, max(0.6, ((speed + (button == .faster ? 0.1 : -0.1)) * 10).rounded() / 10)))
+            setSpeed(SpeechSpeed.clamped(((speed + (button == .faster ? 0.1 : -0.1)) * 10).rounded() / 10))
         }
     }
 

@@ -225,7 +225,7 @@ struct Settings: View {
                     Text(L("lessMemory")).tag(KokoroQuality.compact)
                 }
             }
-            Level("speed", value: $reader.preferences.speed, range: 0.6...1.6, step: 0.1, suffix: "×")
+            Level("speed", value: $reader.preferences.speed, range: SpeechSpeed.range, step: 0.1, suffix: "×")
         }
         Section(L("highlight")) {
             Picker(L("scope"), selection: $reader.preferences.scope) {

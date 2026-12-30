@@ -91,7 +91,7 @@ struct Preferences: Codable, Equatable {
     static func load(from store: UserDefaults = .standard) -> Preferences {
         guard let data = store.data(forKey: "reading"),
               var value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        value.speed = min(1.6, max(0.6, value.speed))
+        value.speed = SpeechSpeed.clamped(value.speed)
         value.delay = min(3, max(0.3, value.delay))
         value.opacity = min(1, max(0.1, value.opacity))
         value.lineOpacity = min(1, max(0.1, value.lineOpacity))

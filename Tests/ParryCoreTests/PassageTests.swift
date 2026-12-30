@@ -82,13 +82,14 @@ import Testing
     p.voices["system"] = "example"
     p.style = .underline
     p.tint = Tint(0.1, 0.4, 0.8)
+    p.speed = 1.6
     p.save(to: store)
     #expect(Preferences.load(from: store) == p)
     p.speed = 100
     p.opacity = -1
     p.lineOpacity = 7
     p.save(to: store)
-    #expect(Preferences.load(from: store).speed == 1.6)
+    #expect(Preferences.load(from: store).speed == 2)
     #expect(Preferences.load(from: store).opacity == 0.1)
     #expect(Preferences.load(from: store).lineOpacity == 1)
     store.set(Data("invalid".utf8), forKey: "reading")

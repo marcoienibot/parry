@@ -131,7 +131,7 @@ private struct LevelForm: View {
     var body: some View { Form { Level("speed", value: $setting.value, range: range, step: step, suffix: "×") }.formStyle(.grouped).disabled(setting.isOff) }
 }
 
-@Test(arguments: [(0.3...3, 0.1, .leftToRight), (0.6...1.6, 0.1, .rightToLeft), (0.1...0.5, 0.02, .leftToRight),
+@Test(arguments: [(0.3...3, 0.1, .leftToRight), (SpeechSpeed.range, 0.1, .rightToLeft), (0.1...0.5, 0.02, .leftToRight),
                   (0.1...1, 0.02, .rightToLeft)] as [(ClosedRange<Double>, Double, LayoutDirection)])
 @MainActor func slidersMoveInStepsWithoutADotForEachOne(range: ClosedRange<Double>, step: Double, direction: LayoutDirection) async throws {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }

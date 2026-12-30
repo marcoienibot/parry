@@ -42,6 +42,8 @@ These are medians of three runs on an M1 Pro, compared with two threads and ONNX
 | 8-bit, time per second of audio | 0.65 s | 0.66 s |
 | 8-bit, CPU time per second of audio | 0.95 s | 0.79 s |
 
+Above 1.6×, parry lets Kokoro speak at 1.6× and plays that audio faster. Asked for 2×, Kokoro would only speak about 1.85 times as fast, and less clearly.
+
 The app prepares up to two phrases ahead and closes the helper after 20 seconds without a request, or as soon as you choose another quality or Mac voices. Stopping a reading interrupts playback immediately and terminates any in-progress inference. A reading also stops when its headphones or other output device disconnect, instead of continuing on the speakers. Neither captured text nor synthesized audio is saved to a file.
 
 ## Other local engines considered

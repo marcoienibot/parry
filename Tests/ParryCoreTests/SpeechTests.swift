@@ -1476,6 +1476,18 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
     _ = try await (start, silence, phrase)
 }
 
+@Test(.enabled(if: hasAudioOutput)) @MainActor func thePlayerAddsTheSpeedThatKokoroLacks() async throws {
+    let helper = try FakeHelper.silent(seconds: 5, script: "while read request; do echo \"$request\" >> asked; cat reply; done")
+    let engine = SpeechEngine(files: helper.files)
+    defer {
+        engine.stop()
+        helper.remove()
+    }
+    engine.speak("It rained.", provider: .kokoro, voice: "", speed: 2) { _ in } completion: { _ in }
+    #expect(try await eventually { engine.playing.last?.audio.rate == 1.25 })
+    #expect(try String(contentsOf: helper.file("asked"), encoding: .utf8).hasPrefix("3 160 "))
+}
+
 @MainActor private func pausesTwice(after words: Int) async throws {
     let helper = try FakeHelper.silent(seconds: 0.4, silence: 0.5)
     let engine = SpeechEngine(files: helper.files)
