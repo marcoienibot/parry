@@ -413,6 +413,8 @@ func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQu
     ("es", "Ayer llegó la Sra. García."), ("es", "Ayer llegó el Sr. García."), ("es", "Las tropas de EE. UU. llegaron ayer."),
     ("fr", "Hier, le président a reçu M. Le Goff et M. Dupont."), ("hi", "कल शाम को डॉ. शर्मा आए।"),
     ("it", "Italia: il dott. Rossi ha parlato ieri."), ("it", "Ordine n. 12 per il Sig. Rossi."),
+    ("es", "Vive en una ciudad, p. ej. Madrid."), ("fr", "Il aime une ville (p.\u{A0}ex. Paris, par ex. Lyon)."),
+    ("it", "Vive in una città, ad es. Milano."), ("pt", "Mora numa cidade, p.ex. Lisboa, por ex. Braga."),
     ("it", "Ha scritto all'avv. Verdi."), ("it", "Lo dice l'art. 3 della legge."), ("pt", "Ontem chegou a Srta. Silva."),
 ])
 func speechKeepsAbbreviationsWithinSentences(language: String, sentence: String) {
@@ -439,6 +441,8 @@ func speechKeepsAbbreviationsWithinSentences(language: String, sentence: String)
     ("fr", ["Il a raté son vol.", "3 heures plus tard, il est parti."]),
     ("es", ["Los científicos aislaron el gen.", "Luego lo estudiaron."]), ("fr", ["C'est mon prof.", "Il m'a dit non."]),
     ("en", ["I met Kevin B.", "He was kind."]), ("it", ["Ho visto Marco B.", "Il giorno dopo pioveva."]),
+    ("es", ["¿Qué otras ciudades, p. ej.?", "Madrid estaría bien."]),
+    ("fr", ["Il a gardé un ex.", "Paris est grand."]), ("it", ["Ho finito gli es.", "Milano è grande."]),
     // Labels aren't initials.
     ("en", ["The answer is Option A.", "B. Smith disagrees."]), ("en", ["The choice is Plan M.", "Everyone agrees."]),
     ("fr", ["Nous suivons le Plan M.", "Paul est content."]),
@@ -477,6 +481,10 @@ func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [Str
     ("28", "El Sr. García y la dra. Ruiz.", "El Sr García y la dra Ruiz."),
     ("30", "Il a vu M. Dupont, Jean M. Martin et M. C. Escher.", "Il a vu monsieur Dupont, Jean M Martin et M C Escher."),
     ("30", "Il y a 1\u{202F}234 personnes chez M. Dupont.", "Il y a 1 234 personnes chez monsieur Dupont."),
+    ("28", "Una ciudad (p. ej., Lima), P. ej. Madrid y la p. 7", "Una ciudad (por ejemplo, Lima), por ejemplo Madrid y la p 7"),
+    ("30", "Une ville, p.ex. Paris, par ex. Lyon, p. ex. : non", "Une ville, par exemple Paris, par exemple Lyon, par exemple : non"),
+    ("35", "Una città, ad es. Milano o per es. il mare", "Una città, ad esempio Milano o per esempio il mare"),
+    ("42", "Uma cidade (p. ex. Lisboa)", "Uma cidade (por exemplo Lisboa)"),
     ("31", "कल डॉ. शर्मा आए।", "कल डॉक्टर शर्मा आए।"),
     ("35", "Il dott. Rossi e l’avv. Verdi.", "Il dottor Rossi e l’avvocato Verdi."),
     ("35", "Mr. Bean e il dr. House.", "mister Bean e il dottor House."),
