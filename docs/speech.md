@@ -14,6 +14,7 @@ Kokoro reads “at 8:00” as “at eight o’clock” in English. A time on its
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 
 Outside Mandarin, Kokoro gets unit names such as “kilograms” for “kg” and “kilometres per hour” for “km/h” from macOS. In English, “35 mm film” keeps its symbol because the unit describes a noun.
+In Mandarin, Kokoro reads “上午10:30” as “上午十点三十分” and “25°C” as “二十五摄氏度”. A time without a cue could be a score, so “3:45” stays as written.
 
 ## Comparing speech quality
 
