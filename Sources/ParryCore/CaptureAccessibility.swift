@@ -202,6 +202,10 @@ enum CaptureAccessibility {
            var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, markers: markers, in: element) }) {
             page.selectionHash = passage.selectionHash
             passage = page
+        } else if passage.sources.isEmpty, CapturePDF.isDocument(element) {
+            passage.sources = $deadline.withValue(.now + .milliseconds(750)) {
+                CapturePDF.selection(text, in: element)
+            }
         }
         try Task.checkCancellation()
         return .found(passage)
@@ -305,7 +309,7 @@ package enum CaptureLayout {
     }
 }
 
-private func axRange(_ raw: CFTypeRef?) -> NSRange? {
+func axRange(_ raw: CFTypeRef?) -> NSRange? {
     var range = CFRange()
     guard unpack(raw, type: .cfRange, into: &range),
           range.location >= 0, range.length >= 0, range.location <= Int.max - range.length else { return nil }

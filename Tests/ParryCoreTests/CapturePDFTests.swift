@@ -113,6 +113,13 @@ private func read(_ point: CGPoint) throws -> CaptureResult {
     return capture
 }
 
+private func selectedPDF(at point: CGPoint) throws -> Passage {
+    let document = try #require(hit(point))
+    guard case .found(let passage) = try CaptureAccessibility.selection(in: document, ignoringSelection: nil)
+    else { throw CaptureAccessibility.UnavailableElement() }
+    return passage
+}
+
 @Suite(.serialized, .onScreen) struct CapturePDFTests {
     @Test @MainActor func readsPDFColumnsAndPagesFromThePointedWord() async throws {
         let document = try pdf(), page = try #require(document.page(at: 0))
@@ -229,5 +236,56 @@ private func read(_ point: CGPoint) throws -> CaptureResult {
             let result = try await Task.detached { try read(start) }.value
             guard case .unavailable = result else { Issue.record("Unexpected PDF capture \(result)"); continue }
         }
+    }
+
+    @Test @MainActor func marksOnlyTheSelectedCopyOfPDFText() async throws {
+        let document = try pdf(), (window, view) = try await show(document)
+        defer { window.close() }
+        let page = try #require(document.page(at: 1)), text = try #require(page.string) as NSString
+        let range = text.range(of: "company").union(text.range(of: "second"))
+        let selection = try #require(page.selection(for: range))
+        view.setCurrentSelection(selection, animate: false)
+        let start = try point("company", in: view, page: 1), end = try point("second", in: view, page: 1)
+        let expected = try #require(selection.string)
+        try await Task.detached {
+            let passage = try selectedPDF(at: start)
+            #expect(passage.text == expected)
+            #expect(passage.sources.count == 2)
+            let first = await position(of: NSRange(location: 0, length: 7), in: passage)
+            #expect(first?.contains(start) == true)
+            let last = await position(of: (passage.text as NSString).range(of: "second"), in: passage)
+            #expect(last?.contains(end) == true)
+        }.value
+    }
+
+    @Test @MainActor func readsDisjointPDFTextWithoutGuessingItsPlace() async throws {
+        let document = try pdf(), (window, view) = try await show(document)
+        defer { window.close() }
+        let page = try #require(document.page(at: 0)), text = try #require(page.string) as NSString
+        let selection = try #require(page.selection(for: text.range(of: "company")))
+        selection.add(try #require(page.selection(for: text.range(of: "harbour"))))
+        view.setCurrentSelection(selection, animate: false)
+        let start = try point("company", in: view), expected = try #require(selection.string)
+        try await Task.detached {
+            let passage = try selectedPDF(at: start)
+            #expect(passage.text == expected)
+            #expect(passage.sources.isEmpty)
+        }.value
+    }
+
+    @Test @MainActor func skipsOnlyTheAmbiguousPartsOfAPDFSelection() async throws {
+        let document = try pdf(tagged: true), (window, view) = try await show(document)
+        defer { window.close() }
+        let page = try #require(document.page(at: 0)), text = try #require(page.string) as NSString
+        let selection = try #require(page.selection(for: NSRange(location: 0, length: text.length)))
+        view.setCurrentSelection(selection, animate: false)
+        let start = try point("company", in: view), expected = try #require(selection.string)
+        try await Task.detached {
+            let passage = try selectedPDF(at: start)
+            #expect(passage.text == expected)
+            let first = await position(of: (expected as NSString).range(of: "company"), in: passage)
+            #expect(first?.contains(start) == true)
+            #expect(await position(of: (expected as NSString).range(of: "heading"), in: passage) == nil)
+        }.value
     }
 }
