@@ -89,7 +89,8 @@ actor CaptureWorker {
         }, browser: {
             guard let point else { return nil }
             return await TextCapture.windowOwner(at: point).flatMap {
-                ChromeCapture.mayRead(NSRunningApplication(processIdentifier: $0.pid)?.bundleIdentifier) ? $0.pid : nil
+                let app = NSRunningApplication(processIdentifier: $0.pid)
+                return ChromeCapture.mayRead(app?.bundleIdentifier, at: app?.bundleURL) ? $0.pid : nil
             }
         })
         guard !Task.isCancelled else { return .blocked }

@@ -66,8 +66,10 @@ enum CaptureAccessibility {
         if focused == nil, let app = try system.element(kAXFocusedApplicationAttribute) {
             focused = try app.element(kAXFocusedUIElementAttribute)
             // A cold Chrome tab may already have a selection even when the
-            // pointer is over the toolbar or a different app.
-            if focused == nil, let pid = app.pid, isBrowser(pid) {
+            // pointer is over the toolbar or a different app. A chat app often stays in front without a window.
+            var window: CFTypeRef?
+            if focused == nil, let pid = app.pid, isBrowser(pid),
+               AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) != .noValue {
                 guard try !app.isProtected, previous?.need != .focus || previous?.pid == pid else { return .complete(.blocked) }
                 return .pending(ChromeCapture(pid: pid, need: .focus))
             }

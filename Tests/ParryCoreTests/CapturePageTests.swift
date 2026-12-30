@@ -712,10 +712,12 @@ private final class SelectedText: WebText {
     }
     /// The system's answers about the focus
     final class Focus: NSView {
-        var app: Any?, element: Any?
-        override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] { [.focusedUIElement, NSAccessibility.Attribute(rawValue: kAXFocusedApplicationAttribute)] }
+        var app: Any?, element: Any?, focusedWindow: Any?
+        override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] {
+            [.focusedUIElement, .focusedWindow, NSAccessibility.Attribute(rawValue: kAXFocusedApplicationAttribute)]
+        }
         override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-            attribute == .focusedUIElement ? element : app
+            attribute == .focusedUIElement ? element : attribute == .focusedWindow ? focusedWindow : app
         }
     }
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
@@ -731,8 +733,9 @@ private final class SelectedText: WebText {
         view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
         parent?.addSubview(view)
     }
-    let focus = Focus(), editor = NSTextView(), scroll = NSView()
+    let focus = Focus(), front = Focus(), editor = NSTextView(), scroll = NSView()
     add(focus, kAXGroupRole, to: window.contentView)
+    add(front, kAXApplicationRole, to: focus)
     add(editor, kAXTextAreaRole, to: window.contentView)
     add(scroll, kAXScrollAreaRole, to: window.contentView)
     editor.string = "Selection"
@@ -765,6 +768,8 @@ private final class SelectedText: WebText {
         (["denied, no focus", "denied, selected"], "Selection", 2),
         (["no focus"], "blocked", 7),
         (["no focus", "birds"], "The birds", 2),
+        (["no window"], "The birds", 1),
+        (["window unknown"], "blocked", 7),
         (["birds guess", "no focus"], "blocked", 8),
         (["another app", "birds"], "blocked", 2),
         (["another app", "busy", "birds"], "blocked", 3),
@@ -793,15 +798,16 @@ private final class SelectedText: WebText {
         let birds = try children(pages[0]), boats = try children(pages[1])
         let elements = ["scroll": views[2], "scroll, selected": views[2], "birds": birds[2], "birds guess": birds[0], "birds early": birds[1],
                         "birds selected": birds[2], "boats": boats[2], "boats selected": boats[2],
-                        "no focus": birds[2], "another app": AXUIElementCreateApplication(1)]
+                        "no focus": birds[2], "no window": birds[2], "window unknown": birds[2], "another app": AXUIElementCreateApplication(1)]
         for (answers, expected, count) in cases {
             var attempts = 0, answer = ""
             let result = await CaptureWorker().accessibility(read: { previous in
                 answer = answers[min(attempts, answers.count - 1)]
                 attempts += 1
                 DispatchQueue.main.sync {
-                    focus.element = answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor : scroll
-                    focus.app = NSApp
+                    focus.element = answer.contains("window") || answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor : scroll
+                    // A plain view doesn't know this attribute.
+                    (front.focusedWindow, focus.app) = (answer == "no window" ? nil : window, answer == "window unknown" ? scroll : front)
                 }
                 return CaptureAccessibility.read(
                     at: CGPoint(x: 300, y: 250), detail: .lines, trusted: true, previous: previous, system: system,
