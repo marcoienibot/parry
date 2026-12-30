@@ -33,6 +33,12 @@ private final class Pages: NSView {
     }
 }
 
+private final class Part: NSView {
+    /// Whether the answer about a role or a parent gets lost
+    nonisolated(unsafe) static var isLost = { false }
+    override func accessibilityRole() -> NSAccessibility.Role? { Self.isLost() ? nil : super.accessibilityRole() }
+}
+
 /// Answers like a page in Chrome: the selection is a single text without any breaks, joined from all elements.
 private final class SelectedPage: NSView {
     struct Place { var run = 0, index = 0 }
@@ -41,6 +47,8 @@ private final class SelectedPage: NSView {
     var runs = [Run]()
     var start = Place(), end = Place()
     var isBackwards = false, delay = 0.0
+    /// Whether the text up to the end of the selection goes on to the end of the page, like after some fields in Safari
+    var goesOn = false
     /// The markers' texts that parry asked for, the ones up to another text past the selection, whether an answer gets lost,
     /// whether the page names itself as the first element, how often it's asked for its selection, and what's selected after that
     var asked = [String](), strays = [String](), isLost = { false }
@@ -61,7 +69,8 @@ private final class SelectedPage: NSView {
     }
 
     private func parts(from: Place, to: Place) -> [String] {
-        runs.indices.map { i in
+        let to = goesOn && from.run < to.run && (to.run, to.index) == (end.run, end.index) ? Place(run: runs.count) : to
+        return runs.indices.map { i in
             // A wrap can hide the space at the start.
             let text = runs[i].text as NSString, hidden = max(0, runs[i].value.utf16.count - text.length)
             let end = i < to.run ? text.length : i == to.run ? to.index - hidden : 0
@@ -145,8 +154,9 @@ private final class SelectedPage: NSView {
         // Never a group, but the first text or control in it
         case "AXUIElementForTextMarker": return isFirst ? self : runs[place(parameter).run...].first { !$0.value.isEmpty || !$0.text.isEmpty }?.view
         case "AXTextMarkerRangeForUIElement":
-            guard let run = runs.firstIndex(where: { $0.view === parameter as? NSView }) else { return nil }
-            return range(Place(run: run), Place(run: run, index: runs[run].value.utf16.count))
+            let inside = runs.indices.filter { runs[$0].view.isDescendant(of: parameter as! NSView) }
+            guard let first = inside.first, let last = inside.last else { return nil }
+            return range(Place(run: first), Place(run: last, index: runs[last].value.utf16.count))
         case "AXStringForTextMarkerRange", "AXLengthForTextMarkerRange":
             let range = parameter as! AXTextMarkerRange
             var from = place(AXTextMarkerRangeCopyStartMarker(range)), to = place(AXTextMarkerRangeCopyEndMarker(range))
@@ -182,7 +192,7 @@ private final class SelectedPage: NSView {
     func add(_ value: String, selected: String, in roles: [String], of block: (view: NSView, id: Int), frame: CGRect) {
         var parent = block.view
         for role in roles where role != "field" {
-            let view = NSView()
+            let view = Part()
             show(view, role.hasSuffix("StyleGroup") || role == "protected" ? kAXGroupRole : role, in: parent, frame: frame)
             if role.hasSuffix("StyleGroup") { view.setAccessibilitySubrole(.init(rawValue: role)) }
             if role == "protected" { view.setAccessibilitySubrole(.secureTextField) }
@@ -215,6 +225,7 @@ private final class SelectedPage: NSView {
 
 private final class SelectedText: WebText {
     nonisolated(unsafe) static var requests = [String](), delay = 0.0
+    override func accessibilityParent() -> Any? { Part.isLost() ? nil : super.accessibilityParent() }
     override func accessibilityValue() -> Any? {
         Self.requests.append(super.accessibilityValue() as? String ?? "")
         Thread.sleep(forTimeInterval: Self.delay)
@@ -1522,6 +1533,54 @@ private final class Focus: NSView {
     #expect(SelectedText.requests == ["Read this"] && !page.asked.contains { $0.contains("Private") })
 }
 
+/// After a field, Safari's marker is one letter inside the field, but none of its text is selected. Any answer can get lost,
+/// and the page can change before the next one.
+@Test @MainActor func captureNeverAsksForTheFieldNextToASelection() async throws {
+    let window = hiddenWindow(), page = SelectedPage()
+    defer { (window.close(), Part.isLost = { false }) }
+    show(page, "AXWebArea", in: window.contentView)
+    let block = page.addBlock(id: 0, frame: window.frame)
+    for (value, text, role) in [("Private", "Private", [kAXTextFieldRole]), ("After", "After", []), ("", "\u{FFFC}", []), ("Then", "Then", []),
+                                ("S", "\u{FFFC}", [kAXTextAreaRole]), ("Last", "Last", [])] {
+        page.add(value, selected: text, in: role, of: (block, 0), frame: window.frame)
+    }
+    window.orderFrontRegardless()
+    page.isSafari = true
+    // Up to the second field, where Safari shares the rest of the page too, without any field, then after the first one
+    for (start, end, text) in [((2, 0), (5, 1), "After\u{FFFC}Then"), ((2, 0), (4, 4), "After\u{FFFC}Then"), ((1, 1), (2, 5), "After")] {
+        (page.start, page.end, page.goesOn) = (.init(run: start.0, index: start.1), .init(run: end.0, index: end.1), end.0 == 5)
+        let hasField = end.0 != 4
+        var silent = 0
+        for lost in (-1)... {
+            var left = lost
+            let isLost = {
+                left -= 1
+                let last = page.runs.removeLast()
+                page.runs.append(.init(view: last.view, value: last.value, text: "Last \(left)", block: last.block))
+                return left == -1
+            }
+            (page.isLost, Part.isLost, page.isBackwards) = (isLost, isLost, start.0 == 1 && lost % 2 == 0)
+            let result = try? await page.reading().value
+            // Next to a field, less or nothing is fine.
+            if case .found(let passage) = result { #expect(passage.text == text || hasField && lost >= 0 && text.hasPrefix(passage.text), "\(lost)") }
+            else { #expect(lost >= 0); silent += 1 }
+            if lost < 0, case .found(let passage) = result { #expect(passage.sources.map(\.text).joined() == text.filter { $0 != "\u{FFFC}" }) }
+            #expect(!(page.asked + SelectedText.requests).contains { $0.contains(#/rivate|S/#) }, "\(lost)")
+            if left >= 0 { break }
+        }
+        // Without a field, only the text itself is missed, even if Safari never says what's around it.
+        #expect(hasField || silent == 1, "\(silent)")
+        (page.isLost, Part.isLost) = ({ false }, { true })
+        if !hasField { #expect(try await page.reading().value.map { if case .found(let passage) = $0 { passage.text } else { "" } } == text) }
+    }
+    // Firefox has text markers too, but may not name an element for one. It can still share the text.
+    var requests = 0
+    (page.start, page.isBackwards, page.isFirefox, Part.isLost) = (.init(run: 2), false, true, { false })
+    page.isLost = { requests += 1; return requests > 1 }
+    guard case .found(let firefox) = try await page.reading().value else { Issue.record("Missing selection"); return }
+    #expect(firefox.text == "After")
+}
+
 /// The words after a lot of white space still have places when the time for finding them is over.
 @Test @MainActor func captureSkipsTheSpaceInASelectionAtOnce() async throws {
     let window = hiddenWindow(), page = SelectedPage(), long = String(repeating: "wörd ", count: 12_000)
@@ -1551,7 +1610,7 @@ private final class Focus: NSView {
         <ul id=list><li>First <b>bold</b> item that is so long that it goes on in a second row<li><a href="#x">Linked</a><li>Last</ul>
         <ol id=ten start=10><li>Tenth<li>I</ol><ol id=kanji style="list-style: cjk-ideographic"><li>Whole</ol><ul id=arrow class=arrow><li>Pointed</ul>
         <p id=wrap style="width: 150px">Some green parrots flew <a href="#x">over the quiet harbor</a> before it <b>dawned</b></p>
-        <p id=fields>Name <input value=and> and <textarea>or</textarea> or so</p>
+        <p id=fields>Name <input size=4 value=and> and <textarea cols=4>or</textarea> or so</p>
         <div id=blocks>Code <div><input value=done></div><div>done</div><textarea style="display: block">here</textarea><div>here too</div></div>
         <table><tr>\n<td id=cell>Rome</td>\n<td><p>Sunny</p></td></tr>\n<tr>\n<td><p>Oslo</p></td>\n<td id=last>Snowy</table><div id=top></div>
         <script>
@@ -1632,6 +1691,36 @@ private final class Focus: NSView {
         }
         #expect(places.isEmpty)
         #expect(missing == absent, "\(id)")
+    }
+    // Next to a field, Safari's marker is inside the field, but no text of the field is selected. An editor's text can be.
+    func ink(_ text: String?) -> String { text?.filter { !$0.isWhitespace && $0 != "\u{FFFC}" } ?? "" }
+    let after = "div, div.childNodes.length - 1"
+    let pages = [
+        "<input value=private>", "<input value=p>", "<input placeholder=private>", "<input type=search value=private>", "<input type=number value=1234>",
+        "<textarea>private</textarea>", "<textarea>private\n\nnote\n</textarea>", "<input><input value=private>", "<span contenteditable>note</span>"
+    ].map { ("<p>First</p><div id=div>before \($0) after</div><p>Last</p>", [(after, "...at('Last')"), ("...at('First')", after), (after, "div, div.childNodes.length"), ("div, 1", after)]) } + [
+        ("<div contenteditable><p contenteditable>alpha beta</p><p contenteditable>gamma delta</p></div>", [("...at('beta')", "...at('delta')")]),
+        ("<div role=textbox aria-multiline=true aria-readonly=true><div>alpha beta</div><div>gamma</div></div><p>Last</p>", [("...at('beta')", "...at('Last')")]),
+        ("<p>First</p><p><span contenteditable>alpha beta</span> gamma delta</p><p>Last</p>", [("...at('delta')", "...at('Last')"), ("...at('First')", "...at('delta')")]),
+        ("<ul><li id=div><button>Save</button> alpha beta<input value=private> </li><li></li></ul>", [("...at('beta')", "div, 3")]),
+        ("<p>First</p><div id=div><img alt=Bird width=9 height=9> before <input type=search value=private> after</div><p>Last <input></p>", [("...at('First')", "div, 3")]),
+        ("<p>First</p><div contenteditable>note</div><div id=div><input type=search value=private> after</div>", [("...at('First')", "div, 1")]),
+        ("<p>First</p><div id=div><img alt=Bird width=9 height=9> before<iframe></iframe><input type=search value=private> after</div>", [("...at('First')", "div, 4")])
+    ]
+    for (html, selections) in pages {
+        web.mainFrame.loadHTMLString(html + """
+            <script>const at = word => { const all = document.createTreeWalker(document.body, 4)
+                while (all.nextNode()) if (all.currentNode.data.includes(word)) return [all.currentNode, all.currentNode.data.indexOf(word) + 1] }</script>
+            """, baseURL: nil)
+        for _ in 0..<500 where web.isLoading { try await Task.sleep(for: .milliseconds(10)) }
+        for (from, to) in selections {
+            for ends in ["\(from), \(to)", "\(to), \(from)"] {
+                let passage = try? read("getSelection().setBaseAndExtent(\(ends))")
+                let selected = ink(web.stringByEvaluatingJavaScript(from: "getSelection().toString()"))
+                #expect(web.stringByEvaluatingJavaScript(from: "getSelection().rangeCount") == "1" && ink(passage?.text) == selected, "\(html), \(ends)")
+                #expect(ink(passage?.sources.map(\.text).joined()) == selected, "\(html), \(ends)")
+            }
+        }
     }
 }
 
