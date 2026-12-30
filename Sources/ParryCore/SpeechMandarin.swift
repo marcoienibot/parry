@@ -28,8 +28,10 @@ enum SpeechMandarin {
             let isOrdinal = text[..<number.range.lowerBound].last { $0 != " " } == "第"
             let isDate = ["年", "月", "日", "号"].contains(unit), isYear = unit == "年" && (digits.count > 2 || digits.first == "0")
             // “302号” may be a room, “1200年” a duration and “007” a code. The formatter rounds long numbers.
+            // “2000年1月” is a date, because a duration has “1个月”.
             let isAmbiguous = digits.count > (unit == "号" ? 2 : 12) || (digits.count > 1 && digits.first == "0" && !isDate)
-                || (isYear && digits.wholeMatch(of: #/0[0-9]|(?:19|20)(?:0[1-9]|[1-9][0-9])/#) == nil)
+                || (isYear && digits.wholeMatch(of: #/0[0-9]|(?:19|20)(?:0[1-9]|[1-9][0-9])/#) == nil
+                    && text[number.range.lowerBound...].prefixMatch(of: #/(?:19|20)00\s?年\s?(?:1[0-2]|0?[1-9])\s?月/#) == nil)
             // Times, ranges and other notations, or a number that can go on past a cut.
             let isPart = previous.map { ".,:/~–−-".contains($0) } == true
                 || isCut.start && number.range.lowerBound == text.startIndex || isCut.end && ["", "，"].contains(after)
