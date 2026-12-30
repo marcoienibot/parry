@@ -15,6 +15,8 @@ Choose the voice that matches the text. The 49 Kokoro choices cover American and
 
 Outside Mandarin, Kokoro gets unit names such as “kilograms” for “kg” and “kilometres per hour” for “km/h” from macOS. In English, “35 mm film” keeps its symbol because the unit describes a noun.
 
+In Spanish and Portuguese, Kokoro reads “n.º 5” as “número 5” and “1.º” and “2.ª” as ordinals. In Spanish it also reads “1.er” and “3.er” as “primer” and “tercer”. In Hindi it reads the decimals of amounts like “₹1,23,456.75”.
+
 ## Comparing speech quality
 
 In **Reading → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.
