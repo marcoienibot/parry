@@ -507,6 +507,23 @@ private func highlighted(_ source: String) -> [String] {
     SpeechPhrases(source).flatMap(\.onsets).map { (source as NSString).substring(with: $0.range) }
 }
 
+@Test func speechReadsFullHoursInEnglishClockTimes() {
+    let source = "Open from 08:00 to 12:00."
+    #expect(SpeechPhrases(source).map(spoken) == ["Open from 8 o'clock to 12 o'clock."])
+    #expect(highlighted(source) == ["Open", "from", "08", "00", "to", "12", "00"])
+    #expect(SpeechPhrases("At 8:00 or by 9:00").map(spoken) == ["At 8 o'clock or by 9 o'clock"])
+    for other in ["2:00 left in the quarter", "Rest 2:00 between sets", "The song lasts 3:00", "an 8:00 mile",
+                  "from 10:00 hours to 17:00 hours", "from 8:00 to 10:00 hours", "at 5:00 of the third period",
+                  "after 2:00 hrs", "at 3:00 into the recording", "at 8:00 per mile",
+                  "8:00 o'clock", "at 8:00 o’clock", "at 8:00 min/km", "at 08:00:15", "at 8:00-10:00", "at 13:00", "3:2"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(SpeechNumber.spoken("at 8:00", in: "en", isCut: (true, false)) == "at 8:00")
+    #expect(SpeechNumber.spoken("8:00", in: "en", isCut: (true, false)) == "8:00")
+    #expect(SpeechNumber.spoken("at 8:00", in: "en", isCut: (false, true)) == "at 8:00")
+    #expect(SpeechNumber.spoken("at 8:00", in: "hi", isCut: (false, false)) == "at 8:00")
+}
+
 @Test func speechKeepsEtAlWithTheFollowingVerb() {
     let source = "Smith et al. found the same pattern."
     #expect(SpeechPhrases(source).map(\.text) == [source])
