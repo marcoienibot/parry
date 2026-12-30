@@ -835,6 +835,22 @@ private func highlighted(_ source: String) -> [String] {
     #expect(highlighted("[12]") == ["12"])
 }
 
+@Test func speechSkipsPhoneticSpellings() {
+    let source = "💡 Lisbon (/ˈlɪzbən/), Lisboa [liʒˈβoɐ] or Python [pi.tɔ̃] is old."
+    let phrases = Array(SpeechPhrases(source))
+    #expect(phrases.map(spoken) == ["💡 Lisbon ( ), Lisboa or Python is old."])
+    #expect(phrases.map(\.text.utf16.count) == [source.utf16.count])
+    #expect(highlighted(source) == ["Lisbon", "Lisboa", "or", "Python", "is", "old"])
+    let mac = SpeechRanges(source).text as NSString
+    #expect(mac.length == source.utf16.count && mac.range(of: "old") == (source as NSString).range(of: "old"))
+    #expect(SpeechRanges(String(SpeechRanges.withoutMarks("[ˈlɪzbən] Lisbon is old."))).text == "         Lisbon is old.")
+    for other in ["[ˈlɪzbən]", "(/ˈlɪzbən/)", "On 12/24 we studied [ə] and on 12/25 [ɪ].", "Open /Users/Əhməd/Documents now.",
+                  "The vowels [ə] and /iː/ are long.", "Open /etc/hosts and /usr/bin/ or a/b [see note]."] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+        #expect(SpeechRanges(other).text == other)
+    }
+}
+
 @Test func speechReadsMeasurementUnitsInTheVoiceLanguage() throws {
     for (id, input, expected) in [
         ("3", "1 kg, 5kg and 1.25 km.", "1 kilogram, 5 kilograms and 1.25 kilometers."),
