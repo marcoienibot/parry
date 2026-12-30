@@ -252,6 +252,16 @@ enum CapturePage {
         var last = text.last // Of what the page shows, also after a reference mark
         var levels = [Level](), inMark = 0
 
+        /// Whether a page cuts a text off to a pixel because only a screen reader should find it, up to a zoom of 300 %. Below the
+        /// visible part, Chrome says that nothing has a height. Text that is scrolled away to the side is cut off too, but its box
+        /// has no width, or the text starts somewhere else.
+        func isHidden(_ text: String, in element: AXUIElement) -> Bool {
+            guard let box = (try? element.element(kAXParentAttribute))?.frame, (1..<4).contains(box.width), box.height < 4,
+                  let whole = bounds(of: text, in: element) else { return false }
+            // A linked “i” fits into its box.
+            return whole.width > box.width * 2 && min(abs(whole.minX - box.minX), abs(whole.maxX - box.maxX)) < 3
+        }
+
         func add(_ part: String) {
             text.append(part)
             length += part.utf16.count
@@ -261,6 +271,7 @@ enum CapturePage {
             let part = selection?.last, next = selection?.next(in: element, isField: flow.isField)
             guard let value = selection != nil ? next?.value : element.value(kAXValueAttribute) as? String, !value.isEmpty else { return }
             let run = next?.run ?? value, skipped = next?.skipped ?? ""
+            if selection == nil, let frame, frame.width < 4, frame.height < 4, isHidden(value, in: element) { return }
             defer { (left, apart, last) = (false, false, run.last) }
             if value.allSatisfy(\.isWhitespace) {
                 add(value)

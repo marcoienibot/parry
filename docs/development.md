@@ -21,6 +21,8 @@ A selection is read before Chrome has any positions. If the highlight is on, or 
 
 In a text field, Chrome says that the pointer is always at the first letter and that a wrapped paragraph is a single line. Capture finds the pointed row by the positions of its letters instead.
 
+Pages also have labels that only a screen reader should find, cut off to about one pixel. In Chrome, capture skips them in a reading that starts at the pointer. Other hidden text can't be told apart: Safari gives such a label the frame of its whole text, like text that visibly flows out of a small box. A label inside a sentence has an ordinary frame in Chrome too, and collapsed text looks like text that is scrolled away.
+
 Capture only measures the pointed line. A passage remembers which element each part of its text came from, and `CapturePosition.swift` asks that element where a word is when it's spoken, then again every 250 ms. A lookup goes through these checks:
 
 1. Neither the element nor a parent protects its content. The parents are checked again after each click, scroll or app switch and within a second, together with the line that parry remembers for each element. A lookup that takes longer than that stops without a marker.
