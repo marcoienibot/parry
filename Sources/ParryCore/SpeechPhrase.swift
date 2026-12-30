@@ -22,8 +22,9 @@ struct SpeechPhrase {
         let original = String(text.map { $0.isNewline ? " " : $0 }), limit = 4096
         guard original.utf8.count <= limit else { return original }
         let language = String(voice.phonemizer.prefix(2))
+        let dates = SpeechNumber.dates(in: text, locale: voice.language, isCut: isCut)
         // A soft hyphen only marks a wrap. A hard one may belong to a compound.
-        var joined = text.replacing(#/\u{AD}\R\h*/#, with: "")
+        var joined = dates.replacing(#/\u{AD}\R\h*/#, with: "")
         // A reference mark on a web page leaves these spaces. “1905 ,” is still a year, and Mandarin would pause.
         joined = joined.replacing(#/\u{2005}+(?=[,.;:!?)”»…।，。；：！？、）]|\p{Han})/#, with: "")
         if voice.language.hasPrefix("en") {
@@ -63,6 +64,11 @@ struct SpeechPhrase {
             spoken = prefix + spoken
         }
         return spoken.utf8.count > limit ? original : spoken
+    }
+
+    func onsets(for voice: SpeechVoice) -> [(range: NSRange, fraction: Double)] {
+        let words = SpeechNumber.dates(in: text, locale: voice.language, isCut: isCut, forHighlight: true)
+        return SpeechPhrase(text: words, range: range).onsets
     }
 
     /// The model emits an unaligned waveform. Estimate onsets using word length

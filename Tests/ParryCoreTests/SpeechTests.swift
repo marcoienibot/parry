@@ -539,6 +539,34 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test func speechReadsISOCalendarDatesInEnglish() throws {
+    let source = "Meet on 2025-03-04."
+    let british = try #require(SpeechVoice.kokoro.first { $0.language == "en-GB" })
+    let french = try #require(SpeechVoice.kokoro.first { $0.language == "fr" })
+    #expect(SpeechPhrases(source).map(spoken) == ["Meet on March 4th, 20 25."])
+    #expect(SpeechPhrases(source).map { $0.spokenText(for: british) } == ["Meet on the 4th of March 20 25."])
+    #expect(SpeechPhrases(source).map { $0.spokenText(for: french) } == [source])
+    let sentence = "🦜 Rain fell. We met on 2025-03-04 in York."
+    let words = SpeechPhrases(sentence).flatMap { $0.onsets(for: british) }
+    #expect(words.map { (sentence as NSString).substring(with: $0.range) } == ["Rain", "fell", "We", "met", "on", "2025-03-04", "in", "York"])
+    #expect(SpeechPhrases(source).flatMap { $0.onsets(for: french) }.map(\.range) == SpeechPhrases(source).flatMap(\.onsets).map(\.range))
+    for (date, expected) in [("2025-03-04", "March 4th, 20 25"), ("(1984-05-01)", "(May 1st, 19 84)"),
+                             ("1905-04-03", "April 3rd, 19 oh 5"), ("2024-02-29", "February 29th, 20 24"), ("2099-12-31", "December 31st, 20 99"),
+                             ("See (1900-01-01) and 2000-02-29.", "See (January 1st, 19 hundred) and February 29th, 2000.")] {
+        #expect(SpeechPhrases(date).map(spoken) == [expected])
+    }
+    for other in ["1900-02-29", "2025-02-29", "2025-00-01", "2025-04-31", "2025-03-00", "2025-3-4", "1899-12-31", "2100-01-01", "4/3/2025",
+                  "2025-03-04T10:15:00Z", "2025-03-04 10:45", "2025-03-04.txt", "https://example.com/2025-03-04", "ID: 2025-03-04",
+                  "Model 2025-03-04", "version 2025-03-04", "Product 2025-03-04", "SKU (2025-03-04)", "On 2025-03-04 10:45",
+                  "log-2025-03-04", "2025-03-04-12", "date = 2025-03-04", "parse(2025-03-04)", "`2025-03-04`"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    for cut in [(true, false), (false, true)] {
+        let phrase = SpeechPhrase(text: "2025-03-04", range: NSRange(location: 0, length: 10), isCut: cut)
+        #expect(spoken(phrase) == phrase.text)
+    }
+}
+
 @Test func speechReadsEnglishYearsAndDecades() {
     let source = "It opened in 1889 and closed in 1905."
     #expect(SpeechPhrases(source).map(spoken) == ["It opened in 18 89 and closed in 19 oh 5."])
@@ -554,7 +582,7 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechPhrases("By early 1943, in mid-1944 and late 1945.").map(spoken) == ["By early 19 43, in mid-19 44 and late 19 45."])
     #expect(SpeechPhrases("9 December 1834: the match").map(spoken) == ["9 December 18 34: the match"])
     for other in ["(2048 - 1024)", "(1500 - 1200)", "(1500–1500)", "Divide by 1024:", "Sales rose by 1523 while costs fell",
-                  "Sales rose by 1523 that year.", "(1080)", "(1024–2048 bytes)", "July 4, 1500 miles", "May 12, 1500.50", "(1984-05-01)",
+                  "Sales rose by 1523 that year.", "(1080)", "(1024–2048 bytes)", "July 4, 1500 miles", "May 12, 1500.50",
                   "from 1024 to about 4096 bytes", "from 1024 – 4096 bytes", "in 1250 (USD)"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
@@ -574,7 +602,8 @@ private func highlighted(_ source: String) -> [String] {
                   "Use --timeout=1440s to retry.", "Wait 1200–1440s.", "1000", "1009", "from 1000 to 5000", "1024 is a power of two", "1500 to 2000 people came",
                   "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "1889 miles", "in 1905.25",
                   "at 1905 hours", "in 1250 dollars", "in 1984:30", "in 1984%", "in 1500 2000", "1984-05-01"] {
-        #expect(SpeechPhrases(other).map(spoken) == [other])
+        let expected = other == "1984-05-01" ? "May 1st, 19 84" : other
+        #expect(SpeechPhrases(other).map(spoken) == [expected])
     }
     #expect(SpeechPhrases("in 1500 kg").map(spoken) == ["in 1500 kilograms"])
     #expect(SpeechPhrases("$1984").map(spoken) == ["1984 dollars"])
@@ -657,10 +686,11 @@ private func highlighted(_ source: String) -> [String] {
     }
     for other in ["Home > Blog > 2024 > May", "5% -10% off",
                   "10 -15 minutes", "won 2 -1", "555 -1234", "$5 -10 million", "I <3 you",
-                  "> 2020 was a difficult year.", "5-3 1-2 A-5 ->5", "<b>5</b>", "- 5 things", "2025-03-04", "3–5", "x<5 y>=3",
+                  "> 2020 was a difficult year.", "5-3 1-2 A-5 ->5", "<b>5</b>", "- 5 things", "3–5", "x<5 y>=3",
                   "x << 5", "x == -5", "cmd > 2.txt", "text[1]", "word[-1](url)", "(-3-5)", "if (x < 5) { go() }", "`tail -5 file`"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
+    #expect(SpeechNumber.signs(in: "2025-03-04", language: "en", isCut: (false, false)) == "2025-03-04")
     #expect(SpeechNumber.signs(in: "-1 1/2 cups flour", language: "en", isCut: (false, false)) == "-1 1/2 cups flour")
     #expect(SpeechNumber.signs(in: "-5 °C", language: "es", isCut: (false, false)) == "menos 5 °C")
     #expect(SpeechNumber.signs(in: "-5 °C", language: "hi", isCut: (false, false)) == "माइनस 5 °C")

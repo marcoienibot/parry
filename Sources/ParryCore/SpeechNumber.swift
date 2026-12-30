@@ -190,6 +190,30 @@ enum SpeechNumber {
         }
     }
 
+    /// The date changes order in speech, so highlight it as one word. An underscore joins
+    /// adjacent digits for word enumeration and takes the same space in UTF-16 as a hyphen.
+    static func dates(in text: String, locale: String, isCut: (start: Bool, end: Bool), forHighlight: Bool = false) -> String {
+        guard locale.hasPrefix("en"), text.contains("-"), !text.contains(#/[`{}=]/#) else { return text }
+        let date = #/((?:^|\s)[(\[]?)((?:19|20)[0-9]{2})-([0-9]{2})-([0-9]{2})(?=$|\s(?!\h*[0-9]{1,2}:)|[)\]!?;]|[.,:](?!\w))/#
+        return text.replacing(date) { match in
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = Locale(identifier: "en_US_POSIX")
+            calendar.timeZone = .gmt
+            let month = Int(match.3)!, day = Int(match.4)!
+            guard !(isCut.start && match.range.lowerBound == text.startIndex || isCut.end && match.range.upperBound == text.endIndex),
+                  !text[..<match.range.lowerBound].contains(#/\b(?:ID|SKU|part|code|version|build|product|model)[:#]?\h*$/#.ignoresCase()),
+                  DateComponents(year: Int(match.2), month: month, day: day).isValidDate(in: calendar)
+            else { return String(match.0) }
+            if forHighlight { return match.0.replacingOccurrences(of: "-", with: "_") }
+            let ordinal = NumberFormatter()
+            ordinal.locale = calendar.locale
+            ordinal.numberStyle = .ordinal
+            let name = calendar.monthSymbols[month - 1], number = ordinal.string(from: NSNumber(value: day)) ?? String(day)
+            let year = years(in: String(match.2), isCut: (false, false))
+            return locale == "en-GB" ? "\(match.1)the \(number) of \(name) \(year)" : "\(match.1)\(name) \(number), \(year)"
+        }
+    }
+
     /// Avoid amounts, codes and measures. A bare year must fill an uncut phrase.
     private static func years(in text: String, isCut: (start: Bool, end: Bool)) -> String {
         let decades = ["hundreds", "tens", "twenties", "thirties", "forties", "fifties", "sixties", "seventies", "eighties", "nineties"]
