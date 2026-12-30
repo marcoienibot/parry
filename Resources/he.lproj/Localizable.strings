@@ -99,9 +99,9 @@
 "version" = "גרסה";
 "sourceCode" = "קוד מקור";
 "checkUpdates" = "חיפוש עדכונים…";
-"updateHelp" = "parry אינו מחפש עדכונים אוטומטית.";
+"updateHelp" = "\U200Fparry אינו מחפש עדכונים אוטומטית.";
 "checkingUpdates" = "מתבצע חיפוש עדכונים…";
-"upToDate" = "parry מעודכן";
+"upToDate" = "\U200Fparry מעודכן";
 "updateAvailable" = "גרסה %@ של parry זמינה";
 "openReleases" = "פתיחת דף הגרסאות";
 "updateFailed" = "לא ניתן היה לחפש עדכונים.";

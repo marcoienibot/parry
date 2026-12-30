@@ -19,12 +19,13 @@ struct MenuStatus {
         else if shortcutUnavailable { L("taken") }
         else { accessWarning ?? feedback ?? L("ready") }
     }
-    var title: String { "parry · " + message }
+    var title: String { LocalizedApplication.mark + "parry · " + message }
     /// Shown in the menu bar instead of the parrot
     var symbol: String? { paused ? "pause.fill" : reading ? "waveform" : nil }
 
-    var toolTip: String { title + (shortcut.map { " · " + $0 } ?? "") }
-    var readNow: String { L("readNow") + (shortcut.map { "    " + $0 } ?? "") }
+    // The mark keeps ⌥⌘R in this order after a text from right to left.
+    var toolTip: String { title + (shortcut.map { " · \u{200E}" + $0 } ?? "") }
+    var readNow: String { L("readNow") + (shortcut.map { "    \u{200E}" + $0 } ?? "") }
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
@@ -274,11 +275,13 @@ extension NSColorPanel {
 
 // AppKit can otherwise inherit the system's layout when parry alone uses
 // Arabic, Hebrew, Persian or Urdu. Use the actual bundle language throughout.
-private final class LocalizedApplication: NSApplication {
+final class LocalizedApplication: NSApplication {
     nonisolated static let direction: NSUserInterfaceLayoutDirection = {
         let language = Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en")
         return language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
     }()
+    /// Starts a text on the right in these languages, even when it begins with a name in Latin letters.
+    nonisolated static let mark = direction == .rightToLeft ? "\u{200F}" : ""
 
     nonisolated override var userInterfaceLayoutDirection: NSUserInterfaceLayoutDirection { Self.direction }
 }
