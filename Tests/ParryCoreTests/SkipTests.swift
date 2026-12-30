@@ -212,6 +212,20 @@ private func storyteller() throws -> FakeHelper {
     #expect(asked == ["It rained all day.", "The river rose over the bridge.", "Nobody saw the boat.", "We slept."])
 }
 
+@Test(.enabled(if: hasAudioOutput)) @MainActor func skippingToAShortLineKeepsThePauseAfterIt() async throws {
+    let helper = try storyteller(), engine = SpeechEngine(contents: helper.contents)
+    defer {
+        engine.stop()
+        helper.remove()
+    }
+    var results = [SpeechResult]()
+    engine.speak("It rained all day.\nMilk\nEggs", provider: .kokoro, voice: "", speed: 1) { _ in } completion: { results.append($0) }
+    engine.skip(forward: true)
+    #expect(try await eventually { !results.isEmpty })
+    let asked = try String(contentsOf: helper.file("asked"), encoding: .utf8).split(separator: "\n")
+    #expect(asked.suffix(2) == ["Milk", "Eggs"])
+}
+
 @Test(.enabled(if: hasAudioOutput)) @MainActor func aSkippedSentenceThatFailsDoesNotEndTheReading() async throws {
     let helper = try storyteller(), engine = SpeechEngine(contents: helper.contents)
     defer {

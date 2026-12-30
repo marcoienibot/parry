@@ -64,6 +64,13 @@ struct SpeechRanges {
     /// Where to end the part of a long text that starts here. Voices pause between two parts,
     /// so choose a place where they would pause anyway, if there is one.
     static func partEnd(in text: NSString, from start: Int, limit: Int = 50_000) -> Int {
+        var line = text.lineRange(for: NSRange(location: start, length: 0))
+        while NSMaxRange(line) < min(start + limit, text.length) {
+            let next = text.lineRange(for: NSRange(location: NSMaxRange(line), length: 0))
+            // The text can start at any word of its first line.
+            if line.location > 0, SpeechPhrases.isShort(text.substring(with: line), before: text.substring(with: next)) { return next.location }
+            line = next
+        }
         guard text.length - start > limit else { return text.length }
         let window = NSRange(location: start, length: limit)
         // A sentence can continue on the next line.
