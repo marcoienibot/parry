@@ -10,11 +10,17 @@
 "pause" = "Pause";
 "resume" = "Resume";
 "paused" = "Paused";
+"previousSentence" = "Previous sentence";
+"nextSentence" = "Next sentence";
+"slower" = "Slower";
+"faster" = "Faster";
 "settings" = "Settings…";
 "quit" = "Quit parry";
 "hover" = "Read on hover";
 "hoverHelp" = "Hold the pointer still where you want reading to start.";
 "delay" = "Hover delay";
+"banner" = "Show controls while reading";
+"bannerHelp" = "Pause, skip sentences or change the speed. Drag the controls to move them, or an edge to resize them.";
 "launchAtLogin" = "Launch at login";
 "loginApproval" = "Approve in System Settings…";
 "loginFailed" = "Couldn’t change Launch at Login";

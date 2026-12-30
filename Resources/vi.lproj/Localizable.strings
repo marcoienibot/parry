@@ -10,11 +10,17 @@
 "pause" = "Tạm dừng";
 "resume" = "Tiếp tục";
 "paused" = "Đã tạm dừng";
+"previousSentence" = "Câu trước";
+"nextSentence" = "Câu tiếp theo";
+"slower" = "Chậm hơn";
+"faster" = "Nhanh hơn";
 "settings" = "Cài đặt…";
 "quit" = "Thoát parry";
 "hover" = "Đọc khi di con trỏ đến";
 "hoverHelp" = "Giữ con trỏ đứng yên tại vị trí bạn muốn bắt đầu đọc.";
 "delay" = "Thời gian chờ";
+"banner" = "Hiển thị nút điều khiển khi đọc";
+"bannerHelp" = "Tạm dừng, bỏ qua câu hoặc thay đổi tốc độ. Kéo các nút điều khiển để di chuyển, hoặc kéo cạnh để đổi kích thước.";
 "launchAtLogin" = "Mở khi đăng nhập";
 "loginApproval" = "Cho phép trong Cài đặt hệ thống…";
 "loginFailed" = "Không thể thay đổi cài đặt mở khi đăng nhập";

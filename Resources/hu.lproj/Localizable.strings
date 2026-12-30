@@ -10,11 +10,17 @@
 "pause" = "Szüneteltetés";
 "resume" = "Folytatás";
 "paused" = "Szüneteltetve";
+"previousSentence" = "Előző mondat";
+"nextSentence" = "Következő mondat";
+"slower" = "Lassabban";
+"faster" = "Gyorsabban";
 "settings" = "Beállítások…";
 "quit" = "Kilépés a parry appból";
 "hover" = "Felolvasás rámutatáskor";
 "hoverHelp" = "Tartsa mozdulatlanul a mutatót ott, ahonnan a felolvasást kezdené.";
 "delay" = "Várakozás rámutatáskor";
+"banner" = "Vezérlők megjelenítése felolvasáskor";
+"bannerHelp" = "Szüneteltetheti a felolvasást, átugorhat mondatokat, vagy módosíthatja a sebességet. A vezérlőket húzással helyezheti át, a szélüknél húzva pedig átméretezheti.";
 "launchAtLogin" = "Megnyitás bejelentkezéskor";
 "loginApproval" = "Engedélyezés a Rendszerbeállításokban…";
 "loginFailed" = "A bejelentkezéskori megnyitás módosítása sikertelen";

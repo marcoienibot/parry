@@ -106,9 +106,11 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     private static let number = #/([1-9][0-9]{0,2})[.)]\h/#
 
     /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
-    init(_ text: String = "", language: String = "en") {
+    /// `offset` is where the text starts in the one that is read.
+    init(_ text: String = "", language: String = "en", offset: Int = 0) {
         remaining = Self.hidingCitations(in: text, with: "\u{2028}")[...]
         self.language = language
+        self.offset = offset
     }
 
     /// Keep word offsets in UTF-16 and Mac voice offsets in UTF-8. A line separator also

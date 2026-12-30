@@ -10,11 +10,17 @@
 "pause" = "Pozastavit";
 "resume" = "Pokračovat";
 "paused" = "Pozastaveno";
+"previousSentence" = "Předchozí věta";
+"nextSentence" = "Další věta";
+"slower" = "Pomaleji";
+"faster" = "Rychleji";
 "settings" = "Nastavení…";
 "quit" = "Ukončit parry";
 "hover" = "Číst při najetí ukazatelem";
 "hoverHelp" = "Ponechte ukazatel na místě, od kterého chcete začít číst.";
 "delay" = "Prodleva po najetí";
+"banner" = "Zobrazit ovládací prvky při čtení";
+"bannerHelp" = "Pozastavte čtení, přeskakujte věty nebo změňte rychlost. Tažením ovládací prvky přesunete, tažením okraje změníte jejich velikost.";
 "launchAtLogin" = "Spustit při přihlášení";
 "loginApproval" = "Povolit v Nastavení systému…";
 "loginFailed" = "Spouštění při přihlášení se nepodařilo změnit";

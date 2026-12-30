@@ -31,7 +31,7 @@ struct Marker: View {
 }
 
 /// Draws over other apps without taking clicks or keyboard focus.
-private final class OverlayPanel: NSPanel {
+final class OverlayPanel: NSPanel {
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isOpaque = false

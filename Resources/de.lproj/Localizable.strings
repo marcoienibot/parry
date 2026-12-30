@@ -10,11 +10,17 @@
 "pause" = "Pausieren";
 "resume" = "Fortsetzen";
 "paused" = "Pausiert";
+"previousSentence" = "Vorheriger Satz";
+"nextSentence" = "Nächster Satz";
+"slower" = "Langsamer";
+"faster" = "Schneller";
 "settings" = "Einstellungen…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";
 "hoverHelp" = "Halte den Zeiger an der Stelle still, ab der vorgelesen werden soll.";
 "delay" = "Wartezeit vor dem Vorlesen";
+"banner" = "Beim Vorlesen Steuerung einblenden";
+"bannerHelp" = "Pausiere, überspringe Sätze oder ändere das Tempo. Ziehe die Steuerung an eine andere Stelle oder an einem Rand, um die Größe zu ändern.";
 "launchAtLogin" = "Bei der Anmeldung öffnen";
 "loginApproval" = "In den Systemeinstellungen erlauben …";
 "loginFailed" = "„Bei der Anmeldung öffnen“ konnte nicht geändert werden";

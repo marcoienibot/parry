@@ -10,11 +10,17 @@
 "pause" = "一時停止";
 "resume" = "再開";
 "paused" = "一時停止中";
+"previousSentence" = "前の文";
+"nextSentence" = "次の文";
+"slower" = "遅く";
+"faster" = "速く";
 "settings" = "設定…";
 "quit" = "parryを終了";
 "hover" = "ポインタを合わせて読み上げる";
 "hoverHelp" = "読み上げを開始したい位置でポインタを止めてください。";
 "delay" = "読み上げまでの待ち時間";
+"banner" = "読み上げ中にコントロールを表示";
+"bannerHelp" = "一時停止、文の移動、速度の変更ができます。ドラッグして移動し、端をドラッグしてサイズを変更します。";
 "launchAtLogin" = "ログイン時に開く";
 "loginApproval" = "システム設定で許可…";
 "loginFailed" = "ログイン時に開く設定を変更できませんでした";

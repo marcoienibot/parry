@@ -10,11 +10,17 @@
 "pause" = "Keskeytä";
 "resume" = "Jatka";
 "paused" = "Keskeytetty";
+"previousSentence" = "Edellinen virke";
+"nextSentence" = "Seuraava virke";
+"slower" = "Hitaammin";
+"faster" = "Nopeammin";
 "settings" = "Asetukset…";
 "quit" = "Lopeta parry";
 "hover" = "Lue osoitettaessa";
 "hoverHelp" = "Pidä osoitinta paikallaan kohdassa, josta haluat lukemisen alkavan.";
 "delay" = "Osoitusviive";
+"banner" = "Näytä säätimet lukemisen aikana";
+"bannerHelp" = "Keskeytä, siirry virkkeestä toiseen tai muuta nopeutta. Siirrä säätimiä vetämällä niitä tai muuta kokoa vetämällä reunasta.";
 "launchAtLogin" = "Avaa sisäänkirjauduttaessa";
 "loginApproval" = "Hyväksy Järjestelmäasetuksissa…";
 "loginFailed" = "Avaamista sisäänkirjauduttaessa ei voitu muuttaa";

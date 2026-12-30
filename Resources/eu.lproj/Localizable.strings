@@ -10,11 +10,17 @@
 "pause" = "Pausatu";
 "resume" = "Jarraitu";
 "paused" = "Pausatuta";
+"previousSentence" = "Aurreko esaldia";
+"nextSentence" = "Hurrengo esaldia";
+"slower" = "Motelago";
+"faster" = "Azkarrago";
 "settings" = "Ezarpenak…";
 "quit" = "Irten parry aplikaziotik";
 "hover" = "Irakurri erakuslea gainean jartzean";
 "hoverHelp" = "Eduki erakuslea geldirik irakurtzen hasi nahi duzun tokian.";
 "delay" = "Irakurri aurreko itxaronaldia";
+"banner" = "Erakutsi kontrolak irakurtzean";
+"bannerHelp" = "Pausatu, saltatu esaldiak edo aldatu abiadura. Arrastatu kontrolak lekuz aldatzeko, edo ertz bat tamaina aldatzeko.";
 "launchAtLogin" = "Abiarazi saioa hastean";
 "loginApproval" = "Onartu sistemaren ezarpenetan…";
 "loginFailed" = "Ezin izan da aldatu saioa hastean abiarazteko aukera";

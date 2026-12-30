@@ -10,11 +10,17 @@
 "pause" = "일시 정지";
 "resume" = "재개";
 "paused" = "일시 정지됨";
+"previousSentence" = "이전 문장";
+"nextSentence" = "다음 문장";
+"slower" = "더 느리게";
+"faster" = "더 빠르게";
 "settings" = "설정…";
 "quit" = "parry 종료";
 "hover" = "포인터를 올려 읽기";
 "hoverHelp" = "읽기를 시작할 위치에 포인터를 가만히 두세요.";
 "delay" = "읽기 전 대기 시간";
+"banner" = "읽는 동안 제어기 보기";
+"bannerHelp" = "일시 정지하거나 문장을 건너뛰거나 속도를 바꾸세요. 제어기를 드래그하면 이동하고, 가장자리를 드래그하면 크기가 바뀝니다.";
 "launchAtLogin" = "로그인 시 열기";
 "loginApproval" = "시스템 설정에서 승인…";
 "loginFailed" = "로그인 시 열기 설정을 변경할 수 없습니다";

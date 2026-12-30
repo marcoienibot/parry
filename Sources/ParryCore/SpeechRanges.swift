@@ -13,6 +13,8 @@ struct SpeechRanges {
     private let isPartial: Bool
     private let hasPercent: Bool
     private var wordEnd = 0
+    /// How many times a voice reported the whole text.
+    private var count = 0
 
     init(_ text: String = "", voice: String = "", language: String = "") {
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
@@ -67,6 +69,7 @@ struct SpeechRanges {
     /// The words to highlight, or nil to keep the current one.
     mutating func words(at range: NSRange) -> NSRange? {
         guard range.length > 0, let span = Range(range, in: text) else { return nil }
+        if range.length == text.utf16.count { count += 1 }
         isLost = range.length == text.utf16.count || hasPercent
         var (start, end) = (span.lowerBound, span.upperBound)
         if isAhead {
@@ -86,6 +89,18 @@ struct SpeechRanges {
             if words == NSRange(start..<end, in: text) { return nil }
         }
         return words
+    }
+
+    /// The word that is spoken now, if the voice reports the whole text for each one.
+    var countedWord: NSRange? {
+        var word: NSRange?, left = count
+        guard left > 0 else { return nil }
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, range, _, stop in
+            word = NSRange(range, in: text)
+            left -= 1
+            if left == 0 { stop = true }
+        }
+        return word
     }
 
     private func wholeWords(in part: Substring) -> NSRange? {

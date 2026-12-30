@@ -10,11 +10,17 @@
 "pause" = "Mettre en pause";
 "resume" = "Reprendre";
 "paused" = "En pause";
+"previousSentence" = "Phrase précédente";
+"nextSentence" = "Phrase suivante";
+"slower" = "Plus lent";
+"faster" = "Plus rapide";
 "settings" = "Réglages…";
 "quit" = "Quitter parry";
 "hover" = "Lire au survol";
 "hoverHelp" = "Laissez le pointeur immobile à l’endroit où vous souhaitez commencer la lecture.";
 "delay" = "Délai de survol";
+"banner" = "Afficher les commandes pendant la lecture";
+"bannerHelp" = "Mettez en pause, changez de phrase ou de vitesse. Faites glisser les commandes pour les déplacer, ou un bord pour les redimensionner.";
 "launchAtLogin" = "Ouvrir à l’ouverture de session";
 "loginApproval" = "Autoriser dans Réglages Système…";
 "loginFailed" = "Impossible de modifier le réglage de lancement à l’ouverture de session";

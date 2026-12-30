@@ -10,11 +10,17 @@
 "pause" = "Duraklat";
 "resume" = "Sürdür";
 "paused" = "Duraklatıldı";
+"previousSentence" = "Önceki cümle";
+"nextSentence" = "Sonraki cümle";
+"slower" = "Daha yavaş";
+"faster" = "Daha hızlı";
 "settings" = "Ayarlar…";
 "quit" = "parry’den çık";
 "hover" = "İşaretçiyi üzerinde tutunca oku";
 "hoverHelp" = "İşaretçiyi okumanın başlamasını istediğiniz yerde sabit tutun.";
 "delay" = "Bekleme süresi";
+"banner" = "Okurken denetimleri göster";
+"bannerHelp" = "Duraklatın, cümle atlayın veya hızı değiştirin. Denetimleri taşımak için sürükleyin, yeniden boyutlandırmak için bir kenarından sürükleyin.";
 "launchAtLogin" = "Oturum açıldığında başlat";
 "loginApproval" = "Sistem Ayarları’nda izin ver…";
 "loginFailed" = "Oturum açıldığında başlatma ayarı değiştirilemedi";

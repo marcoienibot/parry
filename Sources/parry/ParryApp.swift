@@ -85,6 +85,9 @@ struct MenuStatus {
         }
     }
 
+    /// The Dock or another display can leave the banner off the screen.
+    func applicationDidChangeScreenParameters(_ notification: Notification) { reader.updateBanner() }
+
     @objc private func changedApp() {
         reader.changedApp()
     }

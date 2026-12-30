@@ -10,11 +10,17 @@
 "pause" = "Jeda";
 "resume" = "Sambung semula";
 "paused" = "Dijeda";
+"previousSentence" = "Ayat sebelumnya";
+"nextSentence" = "Ayat seterusnya";
+"slower" = "Lebih perlahan";
+"faster" = "Lebih pantas";
 "settings" = "Seting…";
 "quit" = "Keluar daripada parry";
 "hover" = "Baca apabila dituding";
 "hoverHelp" = "Biarkan penuding pegun di tempat anda mahu mula mendengar.";
 "delay" = "Masa menunggu";
+"banner" = "Tunjukkan kawalan semasa membaca";
+"bannerHelp" = "Jeda, langkau ayat atau ubah kelajuan. Seret kawalan untuk mengalihkannya, atau seret tepinya untuk mengubah saiz.";
 "launchAtLogin" = "Buka semasa log masuk";
 "loginApproval" = "Luluskan dalam Seting Sistem…";
 "loginFailed" = "Seting Buka semasa log masuk tidak dapat diubah";

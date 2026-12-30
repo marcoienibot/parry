@@ -1,0 +1,297 @@
+import AppKit
+import AVFoundation
+import Testing
+@testable import ParryCore
+@testable import parry
+
+private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = BannerCard.size
+
+@Test func bannerStartsLowAndKeepsItsPlaceOnAScreenOfAnySize() {
+    let layout = BannerLayout(screen: screen)
+    let first = layout.frame(for: nil)
+    #expect(first == CGRect(x: -500 - usual.width / 2, y: 72, width: usual.width, height: usual.height))
+    #expect(layout.frame(for: layout.place(of: first)) == first)
+    let corner = CGRect(x: -usual.width * 1.5, y: 650 - usual.height * 2, width: usual.width * 1.5, height: usual.height * 2)
+    let place = layout.place(of: corner)
+    #expect(place == BannerPlace(x: 1, y: 1, width: 1.5, height: 2))
+    let other = CGRect(x: 0, y: 0, width: 3000, height: 2000)
+    #expect(BannerLayout(screen: other).frame(for: place) == CGRect(x: 3000 - corner.width, y: 2000 - corner.height, width: corner.width, height: corner.height))
+    // A screen that is too small, and values from a damaged file
+    for size in [CGSize(width: 200, height: 40), CGSize(width: 400, height: 300)] {
+        for place in [nil, place, BannerPlace(x: 7, y: -3, width: 0, height: 900)] {
+            let area = CGRect(origin: CGPoint(x: 10, y: 10), size: size)
+            #expect(area.contains(BannerLayout(screen: area).frame(for: place)))
+        }
+    }
+}
+
+@Test func bannerMovesAndResizesWithinItsScreen() {
+    let layout = BannerLayout(screen: screen), frame = CGRect(x: -700, y: 300, width: 400, height: 100)
+    func drag(_ dx: CGFloat, _ dy: CGFloat, _ edge: BannerLayout.Edge? = nil) -> CGRect {
+        layout.drag(frame, by: CGVector(dx: dx, dy: dy), from: edge)
+    }
+    #expect(drag(30, -20) == frame.offsetBy(dx: 30, dy: -20))
+    #expect(drag(-900, 900) == CGRect(x: -1000, y: 550, width: 400, height: 100))
+    #expect(drag(900, -900) == CGRect(x: -400, y: 50, width: 400, height: 100))
+    #expect(drag(50, 30, .right) == CGRect(x: -700, y: 300, width: 450, height: 100))
+    #expect(drag(50, 30, .topLeft) == CGRect(x: -650, y: 300, width: 350, height: 130))
+    #expect(drag(9000, -9000, .bottomRight) == CGRect(x: -700, y: 50, width: 700, height: 350))
+    // The opposite edge stays when it can't get smaller.
+    let least = CGSize(width: usual.width * 0.75, height: usual.height * 0.75)
+    #expect(drag(9000, 9000, .bottomLeft) == CGRect(x: -300 - least.width, y: 400 - least.height, width: least.width, height: least.height))
+}
+
+@Test func bannerHasEightEdgesAroundItsButtons() {
+    typealias Edge = BannerLayout.Edge
+    for size in [usual, CGSize(width: usual.width * 0.75, height: usual.height * 0.75), CGSize(width: 900, height: 400)] {
+        let xs = [1, size.width / 2, size.width - 1], ys = [size.height - 1, size.height / 2, 1]
+        let edges = ys.map { y in xs.map { BannerLayout.edge(at: CGPoint(x: $0, y: y), in: size) } }
+        #expect(edges == [[.topLeft, .top, .topRight], [.left, nil, .right], [.bottomLeft, .bottom, .bottomRight]])
+        #expect(BannerLayout.edge(at: CGPoint(x: 9, y: size.height / 2), in: size) == nil)
+    }
+}
+
+/// A reader with a Mac voice that only speaks when it's told to.
+@MainActor private final class Reading {
+    let store: TestDefaults, voice = SilentSynthesizer(), engine = SpeechEngine(), reader: Reader
+    var pointer: CGPoint? { get { place.point } set { place.point = newValue } }
+    private final class Place { var point: CGPoint? }
+    private let place = Place()
+
+    init(store: TestDefaults = TestDefaults()) {
+        _ = NSApplication.shared
+        self.store = store
+        engine.synthesizer = voice
+        var preferences = Preferences.load(from: store)
+        preferences.provider = .system
+        preferences.save(to: store)
+        reader = Reader(store: store, checkAccess: { _ in true }, pointer: { [place] in place.point }, speech: engine)
+    }
+
+    func start(_ trigger: Trigger = .shortcut, _ passage: Passage = Passage(text: "It rained. The river rose over the bridge. We slept.")) async throws {
+        let count = voice.queue.count
+        reader.lookup(for: trigger) { .found(passage) }
+        try #require(try await eventually { voice.queue.count > count })
+    }
+
+    func say(_ word: String) async {
+        let part = voice.queue.last!
+        engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: (part.speechString as NSString).range(of: word), utterance: part)
+        await Task { @MainActor in }.value
+    }
+
+    func finish() async {
+        engine.speechSynthesizer(voice, didFinish: voice.queue.last!)
+        await Task { @MainActor in }.value
+    }
+
+    var spoken: String? { reader.marked.flatMap { marked in marked.range.map { (marked.passage.text as NSString).substring(with: $0) } } }
+    var panel: NSPanel? { NSApp.windows.lazy.compactMap { $0 as? NSPanel }.first { $0.isVisible && self.reader.banner.owns($0) } }
+    var view: BannerView? { panel?.contentView as? BannerView }
+
+    /// Presses the mouse at a point from the lower left, then lets go after moving by `drag`.
+    func press(at start: CGPoint, drag: CGVector = .zero) throws {
+        let panel = try #require(panel)
+        func event(_ type: NSEvent.EventType, _ delta: CGVector) throws -> NSEvent {
+            // The panel can have moved since.
+            let point = panel.convertPoint(fromScreen: CGPoint(x: origin.x + start.x + delta.dx, y: origin.y + start.y + delta.dy))
+            return try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        }
+        let origin = panel.frame.origin
+        // Through the window, where SwiftUI could also handle the event
+        panel.sendEvent(try event(.leftMouseDown, .zero))
+        if drag != .zero {
+            panel.sendEvent(try event(.leftMouseDragged, CGVector(dx: drag.dx / 2, dy: drag.dy / 2)))
+            panel.sendEvent(try event(.leftMouseDragged, drag))
+        }
+        panel.sendEvent(try event(.leftMouseUp, drag))
+    }
+
+    func center(of button: BannerButton) async throws -> CGPoint {
+        let view = try #require(view), state = view.rootView.state
+        view.layoutSubtreeIfNeeded()
+        try #require(try await eventually { state.frames.count == 6 })
+        let frame = try #require(state.frames[button])
+        return CGPoint(x: frame.midX, y: view.bounds.height - frame.midY)
+    }
+
+    func click(_ button: BannerButton) async throws { try press(at: await center(of: button)) }
+}
+
+@Suite(.serialized, .onScreen) struct BannerTests {
+
+@Test(arguments: [Trigger.shortcut, .hover]) @MainActor func bannerShowsWhileAnotherAppsTextIsReadAloud(trigger: Trigger) async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    try await reading.start(trigger)
+    #expect(reading.panel == nil)
+    await reading.say("It")
+    let panel = try #require(reading.panel)
+    #expect(!panel.canBecomeKey && !panel.canBecomeMain && !panel.isKeyWindow && !NSApp.isActive)
+    #expect(panel.styleMask.contains(.nonactivatingPanel) && panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary]))
+    #expect(panel.level > .floating && !panel.hidesOnDeactivate && panel.sharingType == .none)
+    reader.togglePause()
+    #expect(reading.panel != nil && reading.view?.rootView.state.isPaused == true)
+    reader.togglePause()
+    #expect(reading.view?.rootView.state.isPaused == false)
+    reader.preferences.banner = false
+    #expect(reading.panel == nil)
+    reader.preferences.banner = true
+    #expect(reading.panel != nil)
+    await reading.finish()
+    #expect(reader.active == nil && reading.panel == nil)
+
+    try await reading.start(trigger)
+    await reading.say("It")
+    try await reading.click(.stop)
+    #expect(reader.active == nil && reading.panel == nil)
+    reader.preferences.banner = false
+    try await reading.start(trigger)
+    await reading.say("It")
+    #expect(reading.panel == nil)
+}
+
+@Test @MainActor func bannerStaysAwayFromSamples() async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    reader.preview()
+    await reading.say(String(reader.sample.prefix(3)))
+    #expect(reader.previewRange != nil && reading.panel == nil)
+}
+
+@Test @MainActor func bannerChangesTheSpeedOfThisReadingOnly() async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    reader.preferences.speed = 1.4
+    func rate() -> Double { Double(reading.voice.queue.last!.rate / AVSpeechUtteranceDefaultSpeechRate * 10).rounded() / 10 }
+    func shown() -> Double? { reading.view?.rootView.state.speed }
+    try await reading.start()
+    await reading.say("It")
+    for _ in 0..<3 { try await reading.click(.faster) }
+    #expect(shown() == 1.6 && reading.view?.rootView.state.isEnabled(.faster) == false)
+    // A Mac voice starts over at its next word.
+    try #require(try await eventually { reading.voice.stops == [.word] })
+    reading.engine.speechSynthesizer(reading.voice, didCancel: reading.voice.queue.last!)
+    try #require(try await eventually { reading.voice.queue.count == 2 })
+    #expect(rate() == 1.6)
+    try await reading.click(.slower)
+    try await reading.click(.next)
+    try #require(try await eventually { reading.voice.queue.count == 3 })
+    #expect(rate() == 1.5 && shown() == 1.5)
+    #expect(reader.preferences.speed == 1.4 && Preferences.load(from: reading.store).speed == 1.4)
+
+    try await reading.start()
+    #expect(rate() == 1.4)
+    await reading.say("It")
+    #expect(shown() == 1.4)
+    for _ in 0..<9 { reader.press(.slower) }
+    #expect(shown() == 0.6 && reading.view?.rootView.state.isEnabled(.slower) == false)
+    // The slider in Settings replaces it.
+    reader.preferences.speed = 1.2
+    #expect(shown() == 1.2)
+    try await reading.click(.previous)
+    try #require(try await eventually { reading.voice.queue.count == 5 })
+    #expect(rate() == 1.2)
+}
+
+@Test @MainActor func aPressOnTheBannerIsAClickUnlessItBecomesADrag() async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    try await reading.start()
+    await reading.say("It")
+    let start = try #require(reading.panel).frame, next = try await reading.center(of: .next)
+    #expect(start.width == usual.width && start.height == usual.height)
+    try reading.press(at: next, drag: CGVector(dx: 2, dy: 2))
+    #expect(reading.spoken == "The" && reading.panel?.frame == start)
+    try reading.press(at: next, drag: CGVector(dx: -40, dy: 60))
+    #expect(reading.spoken == "The" && reading.panel?.frame == start.offsetBy(dx: -40, dy: 60))
+    // Between the buttons, a click does nothing.
+    let frames = try #require(reading.view).rootView.state.frames
+    let groups = [[BannerButton.previous, .next], [.slower, .faster]].map { $0.compactMap { frames[$0] }.reduce(CGRect.null) { $0.union($1) } }
+        .sorted { $0.minX < $1.minX }
+    let gap = (groups[0].maxX + groups[1].minX) / 2
+    try reading.press(at: CGPoint(x: gap, y: next.y))
+    #expect(reading.spoken == "The" && !reader.isPaused && reading.view?.rootView.state.speed == 1)
+    try reading.press(at: CGPoint(x: start.width - 2, y: start.height - 2), drag: CGVector(dx: 100, dy: 48))
+    let frame = CGRect(x: start.minX - 40, y: start.minY + 60, width: start.width + 100, height: start.height + 48)
+    #expect(reading.panel?.frame == frame)
+    try await reading.click(.playPause)
+    #expect(reader.isPaused)
+
+    // The next reading finds it there, also after parry was opened again.
+    reader.stop()
+    for reading in [reading, Reading(store: reading.store)] {
+        try await reading.start()
+        await reading.say("It")
+        let shown = try #require(reading.panel).frame
+        #expect(abs(shown.minX - frame.minX) <= 1 && abs(shown.minY - frame.minY) <= 1 && shown.size == frame.size)
+        reading.reader.stop()
+    }
+    reader.restoreDefaults()
+    #expect(reader.preferences.bannerPlaces.isEmpty)
+}
+
+@Test @MainActor func voiceOverFindsTheButtonsOfTheBanner() async throws {
+    let reading = Reading()
+    defer { reading.reader.stop() }
+    try await reading.start()
+    await reading.say("It")
+    func elements(in element: AXUIElement) -> [AXUIElement] {
+        [element] + (element.value(kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap(elements)
+    }
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+    let banner = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == "parry" })
+    let buttons = elements(in: banner).filter { $0.role == kAXButtonRole }
+    #expect(buttons.map { $0.value(kAXDescriptionAttribute) as? String } ==
+        ["previousSentence", "pause", "nextSentence", "slower", "faster", "stop"].map { L($0) })
+}
+
+@Test @MainActor func bannerDoesNotDisturbAHoverReading() async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    // Text from an image loses its highlight for good once something moves.
+    try await reading.start(.hover, Passage(text: "It rained. We slept.", lines: [TextBox(range: NSRange(location: 0, length: 20), rect: CGRect(x: 50, y: 50, width: 90, height: 20))]))
+    await reading.say("It")
+    let panel = try #require(reading.panel)
+    for type in [NSEvent.EventType.leftMouseDown, .rightMouseDown] {
+        let click = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 5, y: 5), modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        reader.pointerInteraction(click, local: true)
+        #expect(reader.active == .hover && reader.marked != nil)
+    }
+    let height = try #require(NSScreen.screens.first).frame.height
+    #expect(reader.banner.frame == CGRect(x: panel.frame.minX, y: height - panel.frame.maxY, width: usual.width, height: usual.height))
+    // The pointer passed other text on its way. The app answers late.
+    let (answers, answer) = AsyncStream.makeStream(of: CaptureResult.self)
+    reader.lookup(for: .hover) { await answers.first { _ in true } ?? .blocked }
+    let enter = try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: CGPoint(x: 5, y: 5), modifierFlags: [], timestamp: 0,
+        windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+    try #require(reading.view).mouseEntered(with: enter)
+    answer.yield(.found(Passage(text: "Another text")))
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(reader.marked?.passage.text == "It rained. We slept." && reader.active == .hover)
+    // After a control was used, the pointer can go anywhere.
+    try await reading.click(.next)
+    #expect(reader.active == .shortcut && reading.spoken == "We")
+}
+
+@Test(arguments: [true, false]) @MainActor func textBehindTheBannerStaysQuietOnceItHides(isStopped: Bool) async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    for isOver in [false, true] {
+        try await reading.start()
+        await reading.say("It")
+        let frame = try #require(reader.banner.frame), count = reading.voice.queue.count
+        reading.pointer = CGPoint(x: frame.midX, y: isOver ? frame.midY : frame.minY - 20)
+        if isStopped { try await reading.click(.stop) } else { await reading.finish() }
+        #expect(reader.active == nil && reader.banner.frame == nil)
+        let line = TextBox(range: NSRange(location: 0, length: 6), rect: frame)
+        reader.lookup(for: .hover) { .found(Passage(text: "Behind", lines: [line])) }
+        if isOver { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(try await eventually { reading.voice.queue.count == (isOver ? count : count + 1) })
+    }
+}
+
+}

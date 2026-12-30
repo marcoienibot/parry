@@ -10,11 +10,17 @@
 "pause" = "Pauzeer";
 "resume" = "Hervat";
 "paused" = "Gepauzeerd";
+"previousSentence" = "Vorige zin";
+"nextSentence" = "Volgende zin";
+"slower" = "Langzamer";
+"faster" = "Sneller";
 "settings" = "Instellingen…";
 "quit" = "Stop parry";
 "hover" = "Lees voor bij aanwijzen";
 "hoverHelp" = "Houd de aanwijzer stil op de plek waar het voorlezen moet beginnen.";
 "delay" = "Wachttijd bij aanwijzen";
+"banner" = "Toon regelaars tijdens het voorlezen";
+"bannerHelp" = "Pauzeer, sla zinnen over of wijzig de snelheid. Sleep de regelaars om ze te verplaatsen, of sleep een rand om de grootte aan te passen.";
 "launchAtLogin" = "Open bij inloggen";
 "loginApproval" = "Geef toestemming in Systeeminstellingen…";
 "loginFailed" = "Open bij inloggen kon niet worden gewijzigd";

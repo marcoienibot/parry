@@ -10,11 +10,17 @@
 "pause" = "Sitisha kwa muda";
 "resume" = "Endelea";
 "paused" = "Imesitishwa kwa muda";
+"previousSentence" = "Sentensi iliyotangulia";
+"nextSentence" = "Sentensi inayofuata";
+"slower" = "Polepole zaidi";
+"faster" = "Haraka zaidi";
 "settings" = "Mipangilio…";
 "quit" = "Funga parry";
 "hover" = "Soma unapoelekeza kishale";
 "hoverHelp" = "Shikilia kishale bila kukisogeza mahali unapotaka usomaji uanzie.";
 "delay" = "Muda wa kusubiri";
+"banner" = "Onyesha vidhibiti wakati wa kusoma";
+"bannerHelp" = "Sitisha kwa muda, ruka sentensi au badilisha kasi. Buruta vidhibiti ili kuvisogeza, au ukingo ili kubadilisha ukubwa.";
 "launchAtLogin" = "Fungua unapoingia";
 "loginApproval" = "Idhinisha katika Mipangilio ya Mfumo…";
 "loginFailed" = "Imeshindikana kubadili mpangilio wa kufungua unapoingia";

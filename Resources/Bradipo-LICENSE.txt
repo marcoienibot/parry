@@ -1,4 +1,4 @@
-Some interface translations were adapted from bradipo (https://github.com/marcoieni/bradipo).
+Some interface translations and the way the banner moves and resizes were adapted from bradipo (https://github.com/marcoieni/bradipo).
 
 MIT License
 
