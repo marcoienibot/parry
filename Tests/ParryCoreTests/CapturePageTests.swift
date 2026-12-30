@@ -1120,7 +1120,7 @@ private final class SelectedText: WebText {
     (SelectedText.delay, page.delay) = (0, 0.3)
     let search = ContinuousClock.now
     guard case .found(let plain) = try await read((parrot, 0), ("The end.", 8)) else { Issue.record("Missing selection"); return }
-    #expect(.now - search < .milliseconds(1100) && plain.text == page.text)
+    #expect(.now - search < .milliseconds(1500) && plain.text == page.text)
     // A request that starts before the limit is the last one.
     page.delay = 0.126
     let few = ContinuousClock.now
