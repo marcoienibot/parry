@@ -1328,6 +1328,52 @@ private final class Focus: NSView {
     }
 }
 
+/// Pages have text that only a screen reader should find, in a box of one pixel. The frames are the ones of Chrome.
+@Test @MainActor func captureSkipsTextThatAPageHides() async throws {
+    final class Text: WebText {
+        var place = CGRect.zero
+        override func accessibilityFrame(for range: NSRange) -> NSRect { place }
+    }
+    let window = hiddenWindow(), page = NSView()
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView, frame: window.frame)
+    func add(_ value: String, _ role: String = kAXGroupRole, box: CGRect, text: CGRect, cut: CGRect? = nil) {
+        let group = NSView(), run = Text()
+        show(group, role, in: page, frame: box)
+        show(run, kAXStaticTextRole, in: group, frame: cut ?? text)
+        run.setAccessibilityValue(value)
+        run.place = text
+    }
+    let top = window.frame.maxY, edge = window.frame.minY // Nothing below it has a height.
+    func rect(_ x: Int, _ y: Int, _ width: Int, _ height: Int = 17) -> CGRect { CGRect(x: 200 + x, y: Int(top) - y - height, width: width, height: height) }
+    func below(_ x: Int, _ width: Int) -> CGRect { CGRect(x: CGFloat(200 + x), y: edge, width: CGFloat(width), height: 0) }
+    add("Alpha starts here.", box: rect(10, 10, 300, 21), text: rect(10, 12, 118))
+    add("Skip advertisement", box: rect(9, 34, 1, 1), text: rect(9, 35, 128), cut: rect(10, 35, 0, 0))
+    add("Zoomed label", "AXHeading", box: rect(8, 33, 2, 3), text: rect(8, 35, 182, 35), cut: rect(10, 35, 0, 1))
+    add("תווית", box: rect(310, 33, 1, 2), text: rect(227, 35, 85), cut: rect(311, 34, 0, 1))
+    add("Beta goes on.", box: rect(10, 35, 300, 21), text: rect(10, 37, 90))
+    add("Below the edge.", box: below(10, 300), text: rect(10, 1500, 99), cut: below(10, 99))
+    add("Label below", box: below(9, 1), text: rect(9, 1530, 80), cut: below(10, 0))
+    add("i", "AXLink", box: below(10, 3), text: rect(10, 1560, 4), cut: below(10, 3))
+    add("Axis label", box: rect(10, 60, 1, 2), text: rect(10, 60, 60)) // It flows out of its box.
+    add("Axis below", "AXLink", box: below(10, 1), text: rect(10, 1580, 70), cut: below(10, 70))
+    add("Next slide", box: below(200, 0), text: rect(200, 1600, 121), cut: below(200, 0))
+    add("Scrolled to the left", box: below(0, 1), text: rect(-300, 1600, 121), cut: below(0, 1))
+    add("Scrolled to the right", box: below(200, 0), text: rect(380, 1600, 121), cut: below(200, 0))
+    window.orderFrontRegardless()
+    let title = window.title, height = NSScreen.screens[0].frame.height, point = CGPoint(x: 215, y: height - top + 20)
+    try await Task.detached {
+        let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+        var hit = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
+        guard case .complete(.found(let passage)) = try CaptureAccessibility.pointed(at: point, hit: hit, detail: .lines)
+        else { Issue.record("Missing text"); return }
+        #expect(passage.sources.map(\.text) == ["Alpha starts here.", "Beta goes on.", "Below the edge.", "i", "Axis label", "Axis below", "Next slide",
+                                                 "Scrolled to the left", "Scrolled to the right"])
+        #expect(passage.text.hasPrefix("Alpha starts here.\n\nBeta goes on.\n\nBelow the edge.\n\ni"))
+    }.value
+}
+
 /// Chrome's page can have the text of a selection without its place. Safari's editors can be a letter off.
 @Test @MainActor func captureAsksAnEditorInChromeIfThePageHasNoPlace() throws {
     let window = hiddenWindow(), page = SelectedPage(), focus = Focus(), editor = NSTextView()
