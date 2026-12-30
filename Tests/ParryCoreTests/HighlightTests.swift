@@ -998,7 +998,7 @@ private static func phrase(seconds: Int) -> Data {
     func moveDisplays() { app.displays = []; app.applicationDidChangeScreenParameters(change) }
     func marksTheNextWord() async throws -> Bool {
         let last = reader.marked?.range
-        return try await eventually { reader.marked?.range != last && reading.isRight() }
+        return try await eventually { reader.marked?.range != last && reading.isRight() && keepsDisplayOn() }
     }
     for _ in 0..<3 { #expect(try await marksTheNextWord()) }
     for (name, act) in [("scroll", { view.scroll(NSPoint(x: 0, y: 25)); reader.pointerInteraction(.scrollWheel) }),
@@ -1014,7 +1014,7 @@ private static func phrase(seconds: Int) -> Data {
     view.scroll(NSPoint(x: 0, y: 10))
     #expect(try await marksTheNextWord())
     view.scroll(NSPoint(x: 0, y: 600))
-    #expect(try await eventually { Self.markerFrame() == nil })
+    #expect(try await eventually { Self.markerFrame() == nil && !keepsDisplayOn() })
     view.scroll(.zero)
     #expect(try await marksTheNextWord())
     reader.stop()
@@ -1033,9 +1033,10 @@ private static func phrase(seconds: Int) -> Data {
         reader.stop()
     }
     reader.lookup(for: .shortcut) { .found(Passage(text: text, lines: [area])) }
-    #expect(try await eventually { Self.markerFrame() != nil })
+    #expect(try await eventually { Self.markerFrame() != nil && keepsDisplayOn() })
     reader.pointerInteraction(.scrollWheel)
     #expect(Self.markerFrame() == nil && reader.marked == nil && reader.active == .shortcut)
+    #expect(try await eventually { !keepsDisplayOn() })
 }
 
 /// The shortcut and hover use the same marker in the sample as Listen does, and none above it.

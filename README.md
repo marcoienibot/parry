@@ -138,7 +138,7 @@ If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest q
 
 For Kokoro, **Reading → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
 
-**Reading → Highlight** follows one word or the current line. The sample above the settings shows each change. Choose a fill, outline or underline and adjust its color and opacity. The fill stays translucent, so it has its own opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
+**Reading → Highlight** follows one word or the current line. The sample above the settings shows each change. Choose a fill, outline or underline and adjust its color and opacity. The fill stays translucent, so it has its own opacity. The marker lets clicks through. While it follows a reading in another app, the display stays on. Set **Follow** to **Off** to listen without highlighting and let the display turn off as usual.
 
 With **Increase contrast** in the Accessibility settings of macOS, the marker also gets a black and white edge.
 

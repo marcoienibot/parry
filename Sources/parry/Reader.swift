@@ -196,6 +196,8 @@ struct Dwell {
     private var pause: Task<Void, Never>?
     /// When the last look for a word began, or when the text should have stopped moving after a scroll.
     private var steady = ContinuousClock.now
+    /// Someone who reads along touches nothing, so macOS would turn the display off.
+    private var displayActivity: NSObjectProtocol?
     private var dwell = Dwell()
     lazy var requestPositions: @Sendable (Passage) async -> Void = { [capture] in await capture.requestPositions(of: $0) }
     private var pendingHover: Task<Void, Never>?
@@ -490,11 +492,18 @@ struct Dwell {
         if marked?.passage.sources.isEmpty == true { marked = nil } else { mark() }
     }
 
+    private func keepDisplayOn(_ isNeeded: Bool) {
+        guard isNeeded != (displayActivity != nil) else { return }
+        displayActivity.map(ProcessInfo.processInfo.endActivity)
+        displayActivity = isNeeded ? ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled, reason: "Reading aloud") : nil
+    }
+
     private func mark() {
         pause?.cancel()
         guard let marked, let range = marked.range, preferences.scope != .off else {
             pendingMark?.cancel()
             pendingMark = nil
+            keepDisplayOn(false)
             return highlight.hide()
         }
         guard !marked.passage.sources.isEmpty else { return show(marked.passage.bounds(for: range, scope: preferences.scope)) }
@@ -531,6 +540,7 @@ struct Dwell {
     }
 
     private func show(_ rect: CGRect?, lasting: Duration? = nil) {
+        keepDisplayOn(rect != nil && !isPaused)
         if let rect { highlight.show(rect, with: preferences, lasting: lasting) } else { highlight.hide() }
     }
 
