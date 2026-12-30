@@ -586,6 +586,48 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test func speechReadsSignsBeforeNumbers() throws {
+    let source = "p < 0.05 and p > 0.05"
+    #expect(SpeechPhrases(source).map(spoken) == ["p less than 0.05 and p greater than 0.05"])
+    #expect(highlighted(source) == ["p", "0.05", "and", "p", "0.05"])
+    for (id, input, expected) in [
+        ("20", "(-5) [<10] >2", "(minus 5) [less than 10] greater than 2"),
+        ("28", "De -5 a −2 grados.", "De menos 5 a menos 2 grados."),
+        ("30", "−3,5 % et p < 0,05", "moins 3,5 % et p inférieur à 0,05"),
+        ("31", "तापमान -५ डिग्री और p > 0.05", "तापमान माइनस ५ डिग्री और p > 0.05"),
+        ("31", "चंद्रयान -3 और कोविड -19", "चंद्रयान -3 और कोविड -19"),
+        ("31", "कमी -5%", "कमी माइनस 5%"),
+        ("31", "p < 0.05", "p < 0.05"),
+        ("35", "p < 0,05", "p minore di 0,05"),
+        ("42", "Faz −5 graus e p > 0,05", "Faz menos 5 graus e p maior que 0,05"),
+        ("3", "from 1939 -1945", "from 19 39 -19 45"),
+        ("3", "p < .05", "p less than 0.05"),
+        ("3", "closed at 45.20 (-2.3%)", "closed at 45.20 (minus 2.3%)"),
+        ("3", "-5 to -10", "minus 5 to minus 10"),
+        ("3", "Overnight lows for January 14\n-5 to -10 degrees.", "Overnight lows for January 14 minus 5 to minus 10 degrees."),
+        ("3", "51.5, -0.12", "51.5, minus 0.12"),
+        ("3", "Ingredients\n-2 eggs", "Ingredients -2 eggs"),
+        ("3", "-5%", "minus 5%"),
+        ("3", "We sold\n> 500 units", "We sold > 500 units"),
+        ("28", "-2 huevos", "-2 huevos"),
+        ("30", "-200 g de farine", "-200 g de farine"),
+    ] {
+        let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+        #expect(SpeechPhrases(input).map { $0.spokenText(for: voice) } == [expected])
+    }
+    for other in ["Home > Blog > 2024 > May", "5% -10% off",
+                  "10 -15 minutes", "won 2 -1", "555 -1234", "$5 -10 million", "I <3 you",
+                  "> 2020 was a difficult year.", "5-3 1-2 A-5 ->5", "<b>5</b>", "- 5 things", "2025-03-04", "3–5", "x<5 y>=3",
+                  "x << 5", "x == -5", "cmd > 2.txt", "a[-1]", "(-3-5)", "if (x < 5) { go() }", "`tail -5 file`"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(SpeechNumber.signs(in: "-1 1/2 cups flour", language: "en", isCut: (false, false)) == "-1 1/2 cups flour")
+    #expect(SpeechNumber.signs(in: "-5 °C", language: "es", isCut: (false, false)) == "menos 5 °C")
+    #expect(SpeechNumber.signs(in: "-5 °C", language: "hi", isCut: (false, false)) == "माइनस 5 °C")
+    #expect(SpeechNumber.signs(in: "-5 °C", language: "es", isCut: (true, false)) == "-5 °C")
+    #expect(SpeechNumber.signs(in: "p < 0", language: "en", isCut: (false, true)) == "p < 0")
+}
+
 @Test func speechJoinsWordsBrokenAcrossLines() throws {
     let source = "The gov-\r\n  ernment is fine-\ntuning the plan."
     #expect(SpeechPhrases(source).map(spoken) == ["The government is fine- tuning the plan."])

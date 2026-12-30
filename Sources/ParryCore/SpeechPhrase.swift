@@ -34,9 +34,11 @@ struct SpeechPhrase {
         let lines = joined.split(whereSeparator: \.isNewline).map { line in
             let words = line.split { $0.isWhitespace }.map(String.init)
             let bare = [""] + words.map { $0.trimmingCharacters(in: SpeechPhrases.delimiters) } + [""]
-            return words.enumerated().map { index, word in
+            let line = words.enumerated().map { index, word in
                 SpeechAbbreviation.spoken(word, after: bare[index], before: bare[index + 2], in: language) ?? word
             }.joined(separator: " ")
+            // A leading “>” can quote mail, and a hyphen can start a list.
+            return voice.language == "zh-CN" ? line : SpeechNumber.signs(in: line, language: language, isCut: isCut)
         }
         var spoken = lines.joined(separator: " ")
         // Keep the marker out of the body's number rules, especially in Mandarin.

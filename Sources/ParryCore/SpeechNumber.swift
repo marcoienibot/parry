@@ -40,6 +40,39 @@ enum SpeechNumber {
         return times(in: amounts(in: text, language: language, isCut: isCut), language: language)
     }
 
+    private static let signs: [String: (minus: String, less: String, greater: String)] = [
+        "en": ("minus", "less than", "greater than"),
+        "es": ("menos", "menor que", "mayor que"),
+        "fr": ("moins", "inférieur à", "supérieur à"),
+        "hi": ("माइनस", "", ""),
+        "it": ("meno", "minore di", "maggiore di"),
+        "pt": ("menos", "menor que", "maior que"),
+    ]
+
+    /// A hyphen must touch its number. A space after it can introduce a list item.
+    static func signs(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
+        guard let words = signs[language], text.contains(where: { "-−<>".contains($0) }),
+              !text.contains(#/[`{}]|==/#) else { return text }
+        let sign = #/((?:^| )[(\[]?)([-−]|[<>] ?)((?:[0-9०-९]++(?:[.,][0-9०-९]++)?|\.[0-9]++)%?)(?=$|[ )\]!?;°।]|[.,](?!\w))/#
+        let breadcrumb = text.contains(#/ > (?![0-9.])/#)
+        return text.replacing(sign) { match in
+            let word = match.2.first == "<" ? words.less : match.2.first == ">" ? words.greater : words.minus
+            let after = text[match.range.upperBound...]
+            if word.isEmpty || match.2 == "<" && match.3 == "3"
+                || word == words.greater && (match.1.isEmpty || breadcrumb)
+                || word == words.minus && match.1 == " " && text[..<match.range.lowerBound].contains(#/[\d%]$/#)
+                || isCut.start && match.range.lowerBound == text.startIndex || isCut.end && after.isEmpty {
+                return String(match.0)
+            }
+            // A hyphen can also belong to a list item or a name like “चंद्रयान -3”.
+            if match.2 == "-", language == "hi" || match.1.isEmpty, match.3.last != "%",
+               after.prefixMatch(of: #/ ?[°%]| डिग्री\b/#) == nil,
+               !(language == "en" && after.prefixMatch(of: #/ to -\d/#) != nil) { return String(match.0) }
+            let zero = match.3.first == "." ? "0" : ""
+            return "\(match.1)\(word) \(zero)\(match.3)"
+        }
+    }
+
     /// eSpeak adds “Roman” even in “World War II”. A lone I can also be a pronoun.
     private static func romans(in text: String, isCut: Bool) -> String {
         let numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
