@@ -74,9 +74,11 @@ import Testing
     #expect(Preferences.load(from: store) == p)
     p.speed = 100
     p.opacity = -1
+    p.lineOpacity = 7
     p.save(to: store)
     #expect(Preferences.load(from: store).speed == 1.6)
     #expect(Preferences.load(from: store).opacity == 0.1)
+    #expect(Preferences.load(from: store).lineOpacity == 1)
     store.set(Data("invalid".utf8), forKey: "reading")
     #expect(Preferences.load(from: store) == Preferences())
 }

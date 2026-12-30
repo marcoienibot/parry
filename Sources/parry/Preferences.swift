@@ -45,7 +45,10 @@ struct Preferences: Codable, Equatable {
     var scope = Scope.word
     var style = Mark.fill
     var tint = Tint.palette[0]
+    /// For Fill
     var opacity = 0.42
+    /// For the outline and the underline. They are thin, so they start in the full color.
+    var lineOpacity = 1.0
 
     init() {}
 
@@ -68,6 +71,9 @@ struct Preferences: Codable, Equatable {
         style = (try? c.decode(Mark.self, forKey: .style)) ?? style
         tint = (try? c.decode(Tint.self, forKey: .tint)) ?? tint
         opacity = (try? c.decode(Double.self, forKey: .opacity)) ?? opacity
+        // Older versions had one opacity for all styles. Above 50%, or if it was changed for a line, keep it for the lines.
+        let isForLines = opacity > 0.5 || style != .fill && opacity != 0.42
+        lineOpacity = (try? c.decode(Double.self, forKey: .lineOpacity)) ?? (isForLines ? opacity : lineOpacity)
     }
 
     var provider: SpeechProvider {
@@ -75,12 +81,11 @@ struct Preferences: Codable, Equatable {
         set { providerID = newValue.rawValue }
     }
 
-    // Fill sits over the text. Keep it translucent without losing a stronger
-    // outline or underline when switching styles.
+    // Fill sits over the text, so keep it translucent.
     var opacityRange: ClosedRange<Double> { 0.1...(style == .fill ? 0.5 : 1) }
     var effectiveOpacity: Double {
-        get { min(opacity, opacityRange.upperBound) }
-        set { opacity = newValue }
+        get { style == .fill ? min(opacity, 0.5) : lineOpacity }
+        set { if style == .fill { opacity = newValue } else { lineOpacity = newValue } }
     }
 
     static func load(from store: UserDefaults = .standard) -> Preferences {
@@ -89,6 +94,7 @@ struct Preferences: Codable, Equatable {
         value.speed = min(1.6, max(0.6, value.speed))
         value.delay = min(3, max(0.3, value.delay))
         value.opacity = min(1, max(0.1, value.opacity))
+        value.lineOpacity = min(1, max(0.1, value.lineOpacity))
         return value
     }
 

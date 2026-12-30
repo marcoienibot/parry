@@ -141,7 +141,7 @@ struct Dwell {
             if oldValue.speed != preferences.speed { setSpeed(preferences.speed) }
             if oldValue.banner != preferences.banner { updateBanner() }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
-                oldValue.opacity != preferences.opacity || oldValue.tint != preferences.tint { mark() }
+                oldValue.effectiveOpacity != preferences.effectiveOpacity || oldValue.tint != preferences.tint { mark() }
             if oldValue.scope == .off, preferences.scope != .off, let marked { Task.detached { [requestPositions] in requestPositions(marked.passage) } }
         }
     }
