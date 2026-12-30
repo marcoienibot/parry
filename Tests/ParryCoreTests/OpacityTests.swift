@@ -36,6 +36,41 @@ import Testing
     }
 }
 
+@Test(arguments: Mark.allCases) @MainActor func theMarkerHasAnEdgeWithIncreasedContrast(style: Mark) throws {
+    func luminance(_ color: NSColor) throws -> Double {
+        let rgb = try #require(color.usingColorSpace(.sRGB))
+        func linear(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
+    }
+    /// The highest contrast with the page in a line down through the marker
+    func contrast(_ tint: Tint, _ opacity: Double, on page: Double, _ setting: ColorSchemeContrast, scale: Double) throws -> Double {
+        var preferences = Preferences()
+        preferences.style = style
+        preferences.tint = tint
+        preferences.opacity = opacity
+        let renderer = ImageRenderer(content: Marker(preferences: preferences).frame(width: 60, height: 20)
+            .background(Color(white: page)).environment(\._colorSchemeContrast, setting))
+        renderer.scale = scale
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // The round corners leave the page visible.
+        let back = try luminance(#require(image.colorAt(x: 0, y: 0)))
+        return try (0..<image.pixelsHigh).map { y in
+            let shade = try luminance(#require(image.colorAt(x: image.pixelsWide / 2, y: y)))
+            return (max(shade, back) + 0.05) / (min(shade, back) + 0.05)
+        }.max()!
+    }
+    for scale in [1.0, 2] {
+        for tint in Tint.palette + [Tint(0, 0, 0), Tint(1, 1, 1)] {
+            for page in [0, 0.25, 0.5, 1] {
+                for opacity in [0.1, 1] {
+                    #expect(try contrast(tint, opacity, on: page, .increased, scale: scale) >= 3, "\(tint) \(opacity) \(page) \(scale)")
+                }
+            }
+        }
+        #expect(try contrast(Tint.palette[0], 1, on: 1, .standard, scale: scale) < 3)
+    }
+}
+
 private final class Setting: ObservableObject {
     @Published var value: Double
     @Published var isOff = false

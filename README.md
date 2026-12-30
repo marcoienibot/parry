@@ -140,6 +140,8 @@ For Kokoro, **Reading → Quality** defaults to **Full precision**. If you prefe
 
 **Reading → Highlight** follows one word or the current line. The sample above the settings shows each change. Choose a fill, outline or underline and adjust its color and opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
 
+With **Increase contrast** in the Accessibility settings of macOS, the marker also gets a black and white edge.
+
 **Language** follows your Mac. To use a different interface language, go to **System Settings → General → Language & Region → Applications** and add parry. The 53 interface localizations cover 51 languages. Voice support depends on the provider.
 
 ## Compare with macOS Read & Speak
