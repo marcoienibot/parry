@@ -37,7 +37,7 @@ enum SpeechNumber {
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
         let ranged = ranges(in: text, language: language, isCut: isCut)
         let text = language == "en" ? romans(in: years(in: ranged, isCut: isCut), isCut: isCut.end) : ranged
-        return times(in: amounts(in: text, language: language, isCut: isCut), language: language)
+        return times(in: amounts(in: text, language: language, isCut: isCut), language: language, isCut: isCut)
     }
 
     private static let signs: [String: (minus: String, less: String, greater: String)] = [
@@ -197,11 +197,20 @@ enum SpeechNumber {
         return result + text[position...]
     }
 
-    private static func times(in text: String, language: String) -> String {
+    private static func times(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
         if language == "en" {
             // Otherwise “10:00 a.m.” is “ten zero zero”.
-            return text.replacing(#/(^|[^0-9:=\[])([0-9]{1,2}):0([0-9])(?=\s?[AaPp]\.?[Mm]\b)/#) { time in
+            let text = text.replacing(#/(^|[^0-9:=\[])([0-9]{1,2}):0([0-9])(?=\s?[AaPp]\.?[Mm]\b)/#) { time in
                 "\(time.1)\(time.2)" + (time.3 == "0" ? "" : " oh \(time.3)")
+            }
+            // Without a lead like “at”, “8:00” could be a duration or a pace.
+            let hour = #/\b(?:at|by|until|before|after|from) (?:1[0-2]|0?[1-9]):00(?: to (?:1[0-2]|0?[1-9]):00)?/#.ignoresCase()
+            return text.replacing(hour) { time in
+                let after = text[time.range.upperBound...]
+                guard !(isCut.start && time.range.lowerBound == text.startIndex), !(isCut.end && after.isEmpty),
+                      after.prefixMatch(of: #/$|[.,!?;)](?!\d)| (?!min|\d|o['’]clock|(?:hours?|hrs?|of|into|per)\b)/#.ignoresCase()) != nil
+                else { return String(time.0) }
+                return String(time.0).replacing(#/0?([0-9]+):00/#) { "\($0.1) o'clock" }
             }
         }
         guard ["es", "fr", "it", "pt"].contains(language) else { return text }
