@@ -12,7 +12,7 @@
 "settings" = "Stillingar…";
 "quit" = "Hætta í parry";
 "hover" = "Lesa þegar bendillinn staldrar við";
-"hoverHelp" = "Haltu bendlinum kyrrum yfir línunni þar sem lesturinn á að hefjast.";
+"hoverHelp" = "Haltu bendlinum kyrrum þar sem lesturinn á að hefjast.";
 "delay" = "Biðtími fyrir lestur";
 "launchAtLogin" = "Opna við innskráningu";
 "loginApproval" = "Samþykkja í kerfisstillingum…";

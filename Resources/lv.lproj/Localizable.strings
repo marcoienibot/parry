@@ -12,7 +12,7 @@
 "settings" = "Iestatījumi…";
 "quit" = "Aizvērt parry";
 "hover" = "Lasīt, novietojot rādītāju";
-"hoverHelp" = "Turiet rādītāju nekustīgi virs rindas, no kuras jāsāk lasīt.";
+"hoverHelp" = "Turiet rādītāju nekustīgi vietā, no kuras jāsāk lasīt.";
 "delay" = "Gaidīšanas laiks";
 "launchAtLogin" = "Palaist, piesakoties sistēmā";
 "loginApproval" = "Atļaut sistēmas iestatījumos…";

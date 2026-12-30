@@ -12,7 +12,7 @@
 "settings" = "Settings…";
 "quit" = "Quit parry";
 "hover" = "Read on hover";
-"hoverHelp" = "Hold the pointer still over the line where you want reading to start.";
+"hoverHelp" = "Hold the pointer still where you want reading to start.";
 "delay" = "Hover delay";
 "launchAtLogin" = "Launch at login";
 "loginApproval" = "Approve in System Settings…";

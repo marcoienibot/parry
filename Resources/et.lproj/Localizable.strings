@@ -12,7 +12,7 @@
 "settings" = "Seaded…";
 "quit" = "Sulge parry";
 "hover" = "Loe osutamisel ette";
-"hoverHelp" = "Hoia kursorit paigal real, kust soovid ettelugemist alustada.";
+"hoverHelp" = "Hoia kursorit paigal kohas, kust soovid ettelugemist alustada.";
 "delay" = "Viivitus osutamisel";
 "launchAtLogin" = "Käivita sisselogimisel";
 "loginApproval" = "Luba süsteemiseadetes…";

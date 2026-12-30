@@ -12,7 +12,7 @@
 "settings" = "Nastavení…";
 "quit" = "Ukončit parry";
 "hover" = "Číst při najetí ukazatelem";
-"hoverHelp" = "Ponechte ukazatel na řádku, od kterého chcete začít číst.";
+"hoverHelp" = "Ponechte ukazatel na místě, od kterého chcete začít číst.";
 "delay" = "Prodleva po najetí";
 "launchAtLogin" = "Spustit při přihlášení";
 "loginApproval" = "Povolit v Nastavení systému…";

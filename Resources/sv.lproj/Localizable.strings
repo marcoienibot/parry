@@ -12,7 +12,7 @@
 "settings" = "Inställningar…";
 "quit" = "Avsluta parry";
 "hover" = "Läs upp när pekaren vilar";
-"hoverHelp" = "Håll pekaren stilla över raden där du vill att uppläsningen ska börja.";
+"hoverHelp" = "Håll pekaren stilla där du vill att uppläsningen ska börja.";
 "delay" = "Väntetid före uppläsning";
 "launchAtLogin" = "Öppna vid inloggning";
 "loginApproval" = "Godkänn i Systeminställningar…";

@@ -12,7 +12,7 @@
 "settings" = "Seting…";
 "quit" = "Keluar daripada parry";
 "hover" = "Baca apabila dituding";
-"hoverHelp" = "Biarkan penuding pegun pada baris yang anda mahu mula dengar.";
+"hoverHelp" = "Biarkan penuding pegun di tempat anda mahu mula mendengar.";
 "delay" = "Masa menunggu";
 "launchAtLogin" = "Buka semasa log masuk";
 "loginApproval" = "Luluskan dalam Seting Sistem…";

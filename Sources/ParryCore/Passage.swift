@@ -53,17 +53,21 @@ public struct Passage: Equatable, Sendable {
         guard let line = lines.first else { return self }
         var result = self
         result.pointedCharacter = fallback.flatMap { NSLocationInRange($0, line.range) ? $0 : nil }
-        var hit: Int?
-        for word in words where NSLocationInRange(word.range.location, line.range) {
-            // A glyph at a web wrap can span two rows. Allow the same vertical
-            // rounding as the row hit, without extending words into the gaps.
-            guard word.rect.height <= line.rect.height * 1.5,
-                  word.rect.insetBy(dx: 0, dy: -3).contains(point) else { continue }
-            if word.range != line.range, word.rect.contains(line.rect) { continue }
-            guard hit == nil else { return result }
-            hit = word.range.location
+        // A glyph at a web wrap can span two rows.
+        let boxes = words.filter {
+            NSLocationInRange($0.range.location, line.range) && $0.rect.height <= line.rect.height * 1.5
+                && ($0.range == line.range || !$0.rect.contains(line.rect))
         }
-        if let hit { result.pointedCharacter = hit }
+        guard let first = boxes.first, let last = boxes.last else { return result }
+        // Allow the same vertical rounding as the row hit, without extending words into the gaps.
+        let hits = boxes.filter { $0.rect.insetBy(dx: 0, dy: -3).contains(point) }
+        // Chrome always answers with the element's first character.
+        if hits.count != 1, let index = result.pointedCharacter, index > line.range.location { return result }
+        // In a gap, take the word before it.
+        let isRightToLeft = first.rect.midX > last.rect.midX
+        let word = hits.first ?? (isRightToLeft ? boxes.filter { $0.rect.maxX >= point.x }.min { $0.rect.maxX < $1.rect.maxX }
+            : boxes.filter { $0.rect.minX <= point.x }.max { $0.rect.minX < $1.rect.minX })
+        result.pointedCharacter = word?.range.location ?? line.range.location
         return result
     }
 
@@ -81,13 +85,18 @@ public struct Passage: Equatable, Sendable {
         guard !isSelection, let line = lines.first, let index = pointedCharacter,
               NSLocationInRange(index, line.range) else { return self }
         let source = text as NSString
-        var start = source.character(at: index) == 0x2005 ? index : 0 // On a reference mark
+        var start = 0
         source.enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, range, _, stop in
-            if NSLocationInRange(index, range) { start = range.location }
-            if NSMaxRange(range) > index { stop.pointee = true }
+            if range.location <= index { start = range.location } else { stop.pointee = true }
+        }
+        if source.character(at: index) == 0x2005 { start = index } // On a reference mark
+        var prefix = String.Index(utf16Offset: start, in: text)
+        // “1 000” with a no-break space is one number.
+        if text[prefix...].first?.isNumber == true, let groups = text[..<prefix].firstRange(of: #/([0-9]+[\u{A0}\u{202F}])+$/#) {
+            prefix = groups.lowerBound
+            start = prefix.utf16Offset(in: text)
         }
         // Keep signs in “−5” and “$100”, but leave the hyphen in “well-known” behind.
-        var prefix = String.Index(utf16Offset: start, in: text)
         if text[prefix...].first?.isNumber == true, text[..<prefix].last?.isCurrencySymbol == true {
             let currency = ["US$", "R$"].first { text[..<prefix].hasSuffix($0) }
             text.formIndex(&prefix, offsetBy: -(currency?.count ?? 1))

@@ -132,12 +132,50 @@ private let startingAtWord: CaptureDetail = {
     #expect(passage.words.first?.rect.contains(point) == true)
     #expect(passage.lines.map(\.rect) == captured.lines.map(\.rect))
     let gap = captured.locatingWord(under: CGPoint(x: point.x - 3, y: 1))
-    #expect(gap.startingAtPointedWord().text == captured.text)
+    #expect(gap.startingAtPointedWord().text == "green café bird\r\n\nnext line")
     let noWords = Passage(text: captured.text, lines: captured.lines)
     #expect(noWords.locatingWord(under: point).startingAtPointedWord() == noWords)
     // The space in a number isn't a reference mark.
     let price = Passage(text: "It costs 1\u{A0}000 euros", lines: [TextBox(range: NSRange(location: 0, length: 20), rect: .zero)])
-    #expect(price.locatingWord(under: point, fallback: 10).startingAtPointedWord().text == price.text)
+    for index in [10, 12] {
+        #expect(price.locatingWord(under: point, fallback: index).startingAtPointedWord().text == "1\u{A0}000 euros")
+    }
+}
+
+@Test(arguments: [false, true]) func aGapStartsAtTheWordBeforeIt(isRightToLeft: Bool) {
+    let text = "One blue bird." as NSString
+    func box(_ range: NSRange) -> TextBox {
+        TextBox(range: range, rect: CGRect(x: isRightToLeft ? text.length - NSMaxRange(range) : range.location, y: 0, width: range.length, height: 15))
+    }
+    let passage = Passage(text: text as String, words: ["One", "blue", "bird"].map { box(text.range(of: $0)) },
+                          lines: [box(NSRange(location: 0, length: text.length))])
+    for (character, expected) in [(3, "One blue bird."), (8, "blue bird."), (13, "bird.")] {
+        let point = CGPoint(x: box(NSRange(location: character, length: 1)).rect.midX, y: 5)
+        for fallback in [nil, 0, character] {
+            #expect(passage.locatingWord(under: point, fallback: fallback).startingAtPointedWord().text == expected)
+        }
+    }
+}
+
+/// The words appear from the left as “אתמול the quick brown fox אמר”, and “brown” has no box. 0 is what Chrome always answers.
+@Test(arguments: [(9.5, 0, "quick"), (9.5, 7, "the"), (21.5, 16, "brown"), (25.5, 0, "אמר")])
+func aGapInAMixedLineStartsAtTheNearestWord(x: Double, character: Int, expected: String) {
+    let text = "אמר the quick brown fox אתמול" as NSString
+    let words = [("אמר", 26), ("the", 6), ("quick", 10), ("fox", 22), ("אתמול", 0)].map { word, x in
+        TextBox(range: text.range(of: word), rect: CGRect(x: x, y: 0, width: word.utf16.count, height: 15))
+    }
+    let line = TextBox(range: NSRange(location: 0, length: text.length), rect: CGRect(x: 0, y: 0, width: 29, height: 15))
+    let passage = Passage(text: text as String, words: words, lines: [line])
+    #expect(passage.locatingWord(under: CGPoint(x: x, y: 5), fallback: character).startingAtPointedWord().text.hasPrefix(expected))
+}
+
+@Test func aPointInTwoWordsStartsAtTheAppsAnswerOrTheFirstOne() {
+    let words = [(0, 0), (2, 30), (4, 59)].map { TextBox(range: NSRange(location: $0, length: 2), rect: CGRect(x: $1, y: 0, width: 31, height: 15)) }
+    let line = TextBox(range: NSRange(location: 0, length: 6), rect: CGRect(x: 0, y: 0, width: 90, height: 15))
+    let passage = Passage(text: "今天天气很好", words: words, lines: [line])
+    for (character, expected) in [(0, "天气很好"), (4, "很好")] {
+        #expect(passage.locatingWord(under: CGPoint(x: 60, y: 5), fallback: character).startingAtPointedWord().text == expected)
+    }
 }
 
 @Test func wordStartUsesTheNativeHitWhenTheHostOnlyReturnsLineBounds() throws {
@@ -172,7 +210,7 @@ private let startingAtWord: CaptureDetail = {
     for y in [18, 30, 40] {
         #expect(passage.locatingWord(under: CGPoint(x: 70, y: y)).startingAtPointedWord().text == "bird")
     }
-    #expect(passage.locatingWord(under: CGPoint(x: 59, y: 30)).startingAtPointedWord() == passage)
+    #expect(passage.locatingWord(under: CGPoint(x: 59, y: 30)).startingAtPointedWord().text == passage.text)
 }
 
 @Test func wordStartKeepsAttachedSignsAtTokenBoundaries() {

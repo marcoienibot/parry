@@ -12,7 +12,7 @@
 "settings" = "Asetukset…";
 "quit" = "Lopeta parry";
 "hover" = "Lue osoitettaessa";
-"hoverHelp" = "Pidä osoitinta paikallaan rivillä, jolta haluat lukemisen alkavan.";
+"hoverHelp" = "Pidä osoitinta paikallaan kohdassa, josta haluat lukemisen alkavan.";
 "delay" = "Osoitusviive";
 "launchAtLogin" = "Avaa sisäänkirjauduttaessa";
 "loginApproval" = "Hyväksy Järjestelmäasetuksissa…";

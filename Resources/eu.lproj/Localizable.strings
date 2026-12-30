@@ -12,7 +12,7 @@
 "settings" = "Ezarpenak…";
 "quit" = "Irten parry aplikaziotik";
 "hover" = "Irakurri erakuslea gainean jartzean";
-"hoverHelp" = "Eduki erakuslea geldirik irakurtzen hasi nahi duzun lerroaren gainean.";
+"hoverHelp" = "Eduki erakuslea geldirik irakurtzen hasi nahi duzun tokian.";
 "delay" = "Irakurri aurreko itxaronaldia";
 "launchAtLogin" = "Abiarazi saioa hastean";
 "loginApproval" = "Onartu sistemaren ezarpenetan…";

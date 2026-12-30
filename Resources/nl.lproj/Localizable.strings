@@ -12,7 +12,7 @@
 "settings" = "Instellingen…";
 "quit" = "Stop parry";
 "hover" = "Lees voor bij aanwijzen";
-"hoverHelp" = "Houd de aanwijzer stil boven de regel waar het voorlezen moet beginnen.";
+"hoverHelp" = "Houd de aanwijzer stil op de plek waar het voorlezen moet beginnen.";
 "delay" = "Wachttijd bij aanwijzen";
 "launchAtLogin" = "Open bij inloggen";
 "loginApproval" = "Geef toestemming in Systeeminstellingen…";

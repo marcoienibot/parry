@@ -12,7 +12,7 @@
 "settings" = "Mga setting…";
 "quit" = "Isara ang parry";
 "hover" = "Basahin kapag itinapat ang pointer";
-"hoverHelp" = "Panatilihing nakatapat ang pointer sa linyang gusto mong simulang basahin.";
+"hoverHelp" = "Panatilihing nakatapat ang pointer sa gusto mong pagsimulan ng pagbabasa.";
 "delay" = "Tagal ng paghihintay";
 "launchAtLogin" = "Buksan sa pag-log in";
 "loginApproval" = "Payagan sa System Settings…";

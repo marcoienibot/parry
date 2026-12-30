@@ -12,7 +12,7 @@
 "settings" = "Nastavenia…";
 "quit" = "Ukončiť parry";
 "hover" = "Čítať pri ukázaní";
-"hoverHelp" = "Podržte ukazovateľ bez pohybu nad riadkom, od ktorého chcete začať čítať.";
+"hoverHelp" = "Podržte ukazovateľ bez pohybu na mieste, od ktorého chcete začať čítať.";
 "delay" = "Oneskorenie pri ukázaní";
 "launchAtLogin" = "Spustiť pri prihlásení";
 "loginApproval" = "Povoliť v Systémových nastaveniach…";

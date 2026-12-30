@@ -12,7 +12,7 @@
 "settings" = "设置…";
 "quit" = "退出 parry";
 "hover" = "悬停时朗读";
-"hoverHelp" = "将指针停在要开始朗读的那一行上。";
+"hoverHelp" = "将指针停在要开始朗读的位置。";
 "delay" = "悬停延迟";
 "launchAtLogin" = "登录时打开";
 "loginApproval" = "在系统设置中允许…";
