@@ -2,17 +2,16 @@ import Foundation
 import Testing
 @testable import parry
 
-private func checkUpdate(installed: String = "1.2.9", tag: String = "v1.2.10", status: Int = 200,
-                         draft: Bool = false, prerelease: Bool = false) async -> UpdateResult {
-    await UpdateResult.check(installed: installed) { request in
-        let url = try #require(request.url)
-        #expect(url.absoluteString == "https://api.github.com/repos/marcoienibot/parry/releases/latest")
-        #expect(request.httpMethod == "GET")
+private let releases = "https://github.com/marcoienibot/parry/releases"
+
+private func checkUpdate(tag: String = "v1.2.10", status: Int = 200, destination: String? = nil) async -> UpdateResult {
+    await UpdateResult.check(installed: "1.2.9") { request in
+        #expect(request.url?.absoluteString == releases + "/latest")
+        #expect(request.httpMethod == "HEAD")
         #expect(request.httpBody == nil)
-        let json = try JSONSerialization.data(withJSONObject: [
-            "tag_name": tag, "draft": draft, "prerelease": prerelease, "html_url": "https://example.com"
-        ])
-        return (json, HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        #expect(request.timeoutInterval == 15)
+        let url = try #require(URL(string: destination ?? releases + "/tag/" + tag))
+        return (Data(), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
 }
 
@@ -33,14 +32,18 @@ func updateCheckRejectsMalformedTags(_ tag: String) async {
 }
 
 @Test func updateCheckRequiresAPublishedReleaseAndValidResponse() async {
-    #expect(await checkUpdate(draft: true) == .failed)
-    #expect(await checkUpdate(prerelease: true) == .failed)
-    #expect(await checkUpdate(status: 403) == .failed)
-    #expect(await checkUpdate(status: 503) == .failed)
-    let invalid = await UpdateResult.check(installed: "1.2.9") { request in
-        (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    let moved = "https://github.com/new-owner/Parry.mac/releases/tag/v1.2.10"
+    #expect(await checkUpdate(destination: moved) == .available("1.2.10"))
+    for destination in [releases, releases + "/latest", moved + "/more", moved + "?x", moved + "#x",
+                        "http://github.com/marcoienibot/parry/releases/tag/v1.2.10",
+                        "https://github.com.example.com/marcoienibot/parry/releases/tag/v1.2.10",
+                        "https://github.com/other/parry/extra/releases/tag/v1.2.10",
+                        "https://github.com/other/../releases/tag/v1.2.10"] {
+        #expect(await checkUpdate(destination: destination) == .failed)
     }
-    #expect(invalid == .failed)
+    #expect(await checkUpdate(status: 403) == .failed)
+    #expect(await checkUpdate(status: 404) == .failed)
+    #expect(await checkUpdate(status: 503) == .failed)
     let offline = await UpdateResult.check(installed: "1.2.9") { _ in throw URLError(.notConnectedToInternet) }
     #expect(offline == .failed)
 }

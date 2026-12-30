@@ -6,12 +6,6 @@ import SwiftUI
 enum UpdateResult: Equatable {
     case current, available(String), failed, installFailed
 
-    private struct Release: Decodable {
-        let tag_name: String
-        let draft: Bool
-        let prerelease: Bool
-    }
-
     // Both the bundle and the release tag use three unsigned decimal components.
     static func version(_ text: String) -> [UInt]? {
         var numbers: [UInt] = []
@@ -25,14 +19,14 @@ enum UpdateResult: Equatable {
     static func check(installed: String,
                       fetch: (URLRequest) async throws -> (Data, URLResponse) = fetchRelease) async -> Self {
         guard let current = version(installed) else { return .failed }
-        let url = URL(string: "https://api.github.com/repos/marcoienibot/parry/releases/latest")!
+        let url = URL(string: "https://github.com/marcoienibot/parry/releases/latest")!
         var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue("parry", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await fetch(request),
+        request.httpMethod = "HEAD"
+        let tag = #/https://github\.com/[\w-]+/(?!\.{1,2}/)[\w.-]+/releases/tag/v([0-9.]+)/#
+        guard let (_, response) = try? await fetch(request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let release = try? JSONDecoder().decode(Release.self, from: data),
-              !release.draft, !release.prerelease, release.tag_name.first == "v" else { return .failed }
-        let name = String(release.tag_name.dropFirst())
+              let match = response.url?.absoluteString.wholeMatch(of: tag) else { return .failed }
+        let name = String(match.1)
         guard let latest = version(name) else { return .failed }
         return current.lexicographicallyPrecedes(latest) ? .available(name) : .current
     }
