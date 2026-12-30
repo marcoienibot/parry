@@ -669,6 +669,22 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechPhrases("第一章  鹦鹉的历史").map { $0.spokenText(for: mandarin) } == ["第一章 鹦鹉的历史"])
 }
 
+@Test func speechReadsEnglishRecipeFractions() {
+    let source = "Add 1/2 cup or 1 1/2 cups."
+    #expect(SpeechPhrases(source).map(spoken) == ["Add one half cup or 1 and one half cups."])
+    #expect(highlighted(source) == ["Add", "1", "2", "cup", "or", "1", "1", "2", "cups"])
+    for (input, expected) in [("1/3 cup", "one third cup"), ("2/3 cup", "two thirds cup"), ("3/4 inch", "three quarters inch"),
+                              ("a 1/4 cup measure", "a one quarter cup measure"), ("1/4 inch slices", "one quarter inch slices"),
+                              ("remaining 1/4 cup butter", "remaining one quarter cup butter")] {
+        #expect(SpeechPhrases(input).map(spoken) == [expected])
+    }
+    for other in ["1/2/2024", "1/2", "24/7", "Won 3/4 games", "1/5 cup", "/1/2 cup", "$5 1/2 million"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(SpeechNumber.spoken("1/2 cup", in: "en", isCut: (true, false)) == "1/2 cup")
+    #expect(SpeechNumber.spoken("1/2 cup", in: "hi", isCut: (false, false)) == "1/2 cup")
+}
+
 @Test func speechReadsEnglishRomanNumeralsInContext() {
     let source = "Louis XIV lived long before World War II."
     #expect(SpeechPhrases(source).map(spoken) == ["Louis 14 lived long before World War 2."])
