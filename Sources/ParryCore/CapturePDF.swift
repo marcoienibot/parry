@@ -29,7 +29,7 @@ enum CapturePDF {
               var number = page.value("AXPageIndex") as? Int else { return nil }
         let text = NSMutableString(capacity: 0)
         var sources = [TextSource](), head: Passage?, start = 0
-        var batch = [page]
+        var batch = [page], pagesRead = [Range<Int>]()
         while let current = batch.popLast(), current.role == "AXPage", current.value("AXPageIndex") as? Int == number {
             guard (try? current.isProtected) == false else {
                 if head == nil { return .blocked }
@@ -39,7 +39,8 @@ enum CapturePDF {
             if text.length > 0 { text.append("\n\n") }
             let offset = text.length
             text.append(string)
-            // The page replaces wraps with spaces. Restore them where a text has just one place on this page.
+            pagesRead.append(offset..<text.length)
+            // PDFKit replaces wraps with spaces on the page, but leaves them in the text elements.
             let flat = NSMutableString(string: string.replacingOccurrences(of: "\n", with: " "))
             var end = 0
             let covered = walk(current) { element, role, frame in
@@ -57,9 +58,8 @@ enum CapturePDF {
                 guard let place = unique(match, in: flat, after: end) else { return false }
                 end = NSMaxRange(place)
                 let location = offset + place.location
-                text.replaceCharacters(in: NSRange(location: location, length: place.length), with: run)
                 if sources.isEmpty, let head { start = location + head.sources[0].location }
-                sources.append(TextSource(element: element, text: run, location: 0, start: location - start, pdfPage: current))
+                sources.append(TextSource(element: element, text: run, location: 0, start: location, pdfPage: current))
                 return false
             }
             if covered { return .blocked }
@@ -73,7 +73,8 @@ enum CapturePDF {
             head.sources[0].pdfPage = page
             return .found(head)
         }
-        var result = Passage(text: text.substring(from: start), lines: head.lines)
+        let joined = join(text, pages: pagesRead, from: start, sources: &sources)
+        var result = Passage(text: joined, lines: head.lines)
         result.pointedCharacter = head.pointedCharacter
         result.sources = sources
         return .found(result)
@@ -107,6 +108,61 @@ enum CapturePDF {
         guard place.length > 0, place.location >= end,
               text.range(of: part, options: [.literal, .backwards]) == place else { return nil }
         return place
+    }
+
+    // The difference between a printed page number and its index stays the same across a run.
+    private static func running(_ line: String, on index: Int) -> String? {
+        // “Step 2” and “Invoice 2” are what the page is about.
+        guard line.count < 150, !line.contains(#/\t| {2}|[.?!:;-]$|^(?!(?i:page|pagina|página|seite) )\p{L}+ \d+$/#) else { return nil }
+        let roman = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(separator: " ")
+        if let n = roman.firstIndex(of: line[...]) { return "roman \(n - index)" }
+        if let digits = line.range(of: #"^[0-9]{1,6}(?= |$)|(?<= )[0-9]{1,6}(?=(?:(?: */ *| of )[0-9]+)?$)"#, options: .regularExpression),
+           let n = Int(line[digits]) { return line.replacingCharacters(in: digits, with: "#\(n - index)") }
+        // Leave possible column labels and repeated prose in place.
+        return line.first?.isUppercase == true && line.contains(#/ \p{Ll}|[^\p{L}] /#) ? line : nil
+    }
+
+    static func join(_ original: NSString, pages: [Range<Int>], from start: Int, sources: inout [TextSource]) -> String {
+        // An edge must be a separate line both on the page and after restoring wraps.
+        let text = NSMutableString(string: original as String)
+        for source in sources { text.replaceCharacters(in: NSRange(source.spoken), with: source.text) }
+        var body = pages
+        for top in [true, false] {
+            let lines = pages.map { text.lineRange(for: NSRange(location: top ? $0.lowerBound : $0.upperBound - 1, length: 0)) }
+            var last = [String: Int]()
+            for (i, line) in lines.enumerated() {
+                let edge = text.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard line.length < pages[i].count, let key = running(edge, on: i),
+                      original.lineRange(for: NSRange(location: line.location, length: 0)) == line,
+                      let old = last.updateValue(i, forKey: key), i - old <= 2 else { continue }
+                // A title is read once, on its first page.
+                for j in key == edge ? [i] : [old, i] where lines[j].location > start {
+                    let lo = top ? NSMaxRange(lines[j]) : body[j].lowerBound
+                    let hi = top ? body[j].upperBound : lines[j].location - 1
+                    if max(lo, start) < hi { body[j] = lo..<hi }
+                }
+            }
+        }
+        let result = NSMutableString(capacity: text.length)
+        var kept = [TextSource](), n = 0
+        for (i, page) in pages.enumerated() {
+            let range = max(start, body[i].lowerBound)..<body[i].upperBound
+            let part = text.substring(with: NSRange(range))
+            if i > 0 {
+                let more = part.first?.isLowercase == true && ![".", "!", "?"].contains(where: result.hasSuffix)
+                result.append(more ? "\n" : "\n\n")
+            }
+            while n < sources.count, sources[n].start < page.upperBound {
+                let source = sources[n], cut = source.part(range)
+                n += 1
+                if cut.length == 0 { continue }
+                kept.append(TextSource(element: source.element, text: (source.text as NSString).substring(with: cut), location: source.own(cut).location,
+                                       start: result.length + max(0, source.start - range.lowerBound), pdfPage: source.pdfPage))
+            }
+            result.append(part)
+        }
+        sources = kept
+        return result as String
     }
 
     private static func pageText(_ page: AXUIElement) -> String? {
