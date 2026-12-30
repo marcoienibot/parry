@@ -37,6 +37,21 @@ import Testing
     #expect(reader.permissionSteps(.access) == L("addAppsSteps"))
 }
 
+@Test @MainActor func onlySomeoneWhoKnowsParryIsToldToRemoveItsOldEntry() {
+    _ = NSApplication.shared
+    let store = TestDefaults()
+    var trusted = false
+    func isTold(_ reader: Reader) -> Bool { reader.permissionSteps(.access)?.hasPrefix(L("oldEntry") + "\n") == true }
+    #expect(!isTold(Reader(store: store, checkAccess: { _ in trusted })))
+    store.set(true, forKey: "introduced")
+    let updated = Reader(store: store, checkAccess: { _ in trusted })
+    #expect(isTold(updated))
+    #expect(updated.allowed(.screen) || updated.permissionSteps(.screen)?.hasPrefix(L("oldEntry")) == true)
+    trusted = true
+    updated.refreshPermissions()
+    #expect(updated.allowed(.access) && !isTold(updated))
+}
+
 @Test @MainActor func shortcutIdentifiesDeniedAppAndRechecksItWhenReturningFromSettings() {
     _ = NSApplication.shared
     let safari = ReadingTarget(bundleID: "com.apple.Safari", name: "Safari")

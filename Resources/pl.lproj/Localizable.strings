@@ -72,6 +72,7 @@
 "screen" = "Nagrywanie ekranu";
 "screenHelp" = "Opcjonalne. Rozpoznaje tekst na obrazach i w aplikacjach, które nie udostępniają tekstu. Obrazy pozostają na tym Macu.";
 "accessSteps" = "Kliknij +, wybierz parry, a następnie wskaż aplikacje, z których parry może czytać.";
+"oldEntry" = "Jeśli parry jest już na liście, usuń tę aplikację przyciskiem − i dodaj ją ponownie przyciskiem +.";
 "addAppsSteps" = "Aby czytać z kolejnych aplikacji, kliknij ⓘ obok parry, a następnie +, aby je dodać.";
 "appAccess" = "Odczytywanie tekstu z aplikacji %@ wymaga uprawnienia.";
 "appAccessSteps" = "Kliknij ⓘ obok parry i sprawdź dostęp do aplikacji %@. Jeśli nie ma jej na liście, kliknij +, aby ją dodać.";

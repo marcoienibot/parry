@@ -72,6 +72,7 @@
 "screen" = "Ekrano įrašymas";
 "screenHelp" = "Nebūtina. Atpažįsta tekstą vaizduose ir programose, kurios nesuteikia prieigos prie teksto. Vaizdai lieka šiame „Mac“ kompiuteryje.";
 "accessSteps" = "Spustelėkite +, pasirinkite „parry“, tada nurodykite, iš kurių programų galima skaityti.";
+"oldEntry" = "Jei „parry“ jau yra sąraše, pašalinkite ją spustelėdami − ir vėl pridėkite spustelėdami +.";
 "addAppsSteps" = "Jei norite skaityti iš daugiau programų, spustelėkite ⓘ šalia „parry“, tada spustelėkite + ir jas pridėkite.";
 "appAccess" = "Norint skaityti iš programos „%@“, reikia leidimo.";
 "appAccessSteps" = "Spustelėkite ⓘ šalia „parry“ ir patikrinkite prieigą prie programos „%@“. Jei jos sąraše nėra, pridėkite ją spustelėdami +.";

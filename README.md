@@ -86,7 +86,7 @@ To start parry when you sign in, turn on **General → Launch at login** in the 
 3. Click **Choose Apps** to limit access. Use **+** to select the app you want to read, such as TextEdit. Click **Add** and authenticate if prompted. The separate **Override System Protections** option grants control over your entire Mac. The introduction shows **Allowed** as soon as parry can read from an app.
 4. For text in images, optionally click **Open System Settings** under **Screen recording**, then enable parry. Recognition runs on your Mac. Relaunch parry if prompted.
 
-After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.
+After you replace the app, macOS may no longer let it read, although parry is still in the list. Then select parry there, click **−** and add it again.
 
 ### Add Safari or another app
 
