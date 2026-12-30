@@ -2,8 +2,10 @@ import Foundation
 
 /// Rewrites numbers that eSpeak misreads. Anything unclear stays as written.
 enum SpeechNumber {
-    // “m”, “g”, “l” and “in” can also be words or stand for something else.
+    // “m”, “l” and “in” can also be words or stand for something else.
     private static let units: [String: Unit] = [
+        "min": UnitDuration.minutes, "mins": UnitDuration.minutes, "Hz": UnitFrequency.hertz,
+        "g": UnitMass.grams, "mg": UnitMass.milligrams, "lb": UnitMass.pounds, "cl": UnitVolume.centiliters,
         "kg": UnitMass.kilograms, "km": UnitLength.kilometers, "cm": UnitLength.centimeters, "mm": UnitLength.millimeters,
         "ml": UnitVolume.milliliters, "mL": UnitVolume.milliliters, "ft": UnitLength.feet,
         "km/h": UnitSpeed.kilometersPerHour, "mph": UnitSpeed.milesPerHour,
@@ -27,21 +29,32 @@ enum SpeechNumber {
             formatter.numberFormatter.maximumFractionDigits = 6
             return formatter
         }()
-        let measure = #/(^|[ (\[])([0-9०-९]{1,9}(?:[.,][0-9०-९]{1,6})?) ?([a-zA-Z°]{2,3}(?:\/h)?)(?=$|[ )\]!?;।]|[.,](?!\w))/#
+        let measure = #/(^|[ (\[])([0-9०-९]{1,9}(?:[.,][0-9०-९]{1,6})?) ?([a-zA-Z°]{1,4}(?:\/h)?)(?=$|[ )\]!?;।]|[.,](?!\w))/#
         return text.replacing(measure) { match in
             let after = text[match.range.upperBound...]
             guard let unit = units[String(match.3)], !(match.3 == "ft" && after.first == "."),
                   !(isCut.start && match.2.startIndex == text.startIndex), !(isCut.end && after.isEmpty),
                   text[..<match.range.lowerBound].last?.isNumber != true else { return String(match.0) }
-            if locale.hasPrefix("en"), let next = after.prefixMatch(of: #/ (?:\([^)]+\) )?(\p{L}+)/#),
-               !afterUnit.contains(next.1.lowercased()) { return String(match.0) }
+            // “5g” can be a network.
+            if match.3 == "g", text.contains(#/[=+^{}]| \* |\bg\(/#)
+                || match.0.contains(#/^\D?[2-6]g$/#) && after.prefixMatch(of: #/ (?:of|de|di)\b/#) == nil { return String(match.0) }
+            var singular = false
+            if locale.hasPrefix("en"), match.3 != "mins", let next = after.prefixMatch(of: #/ (?:\([^)]+\) )?(\p{L}+)/#),
+               !afterUnit.contains(next.1.lowercased()) {
+                // “100g flour” but “a 100g bag”, and “10 min read”.
+                if match.3 == "min", next.1 == "read" { singular = true }
+                else if ["g", "ml", "mL", "cl"].contains(match.3) {
+                    singular = ["bag", "ball", "bottle", "can", "cans", "pack"].contains(next.1)
+                        || text[..<match.range.lowerBound].contains(#/\b(?:a|the)$/#.ignoresCase())
+                } else { return String(match.0) }
+            }
             guard let value = formatter.numberFormatter.number(from: String(match.2)) else { return String(match.0) }
-            let name = formatter.string(from: Measurement(value: value.doubleValue, unit: unit))
+            let name = formatter.string(from: Measurement(value: singular ? 1 : value.doubleValue, unit: unit))
             let words = name.split(maxSplits: 1, whereSeparator: \.isWhitespace)
             guard words.count == 2 else { return String(match.0) }
             var number = String(match.2)
             if number == "1", let link = links[String(locale.prefix(2))] {
-                number = link.one + (match.3 == "mph" && locale != "it" ? "a" : "")
+                number = link.one + (match.3 == "lb" || match.3 == "mph" && locale != "it" ? "a" : "")
             }
             return "\(match.1)\(number) \(words[1])"
         }
@@ -157,7 +170,7 @@ enum SpeechNumber {
     }
 
     private static let durations: [String: (to: String, and: String, units: Set<String>)] = [
-        "en": ("to", "and", ["seconds", "minutes", "hours", "days", "weeks", "months", "years"]),
+        "en": ("to", "and", ["seconds", "minutes", "min", "mins", "tbsp", "tsp", "cups", "hours", "days", "weeks", "months", "years"]),
         "es": ("a", "y", ["segundos", "minutos", "horas", "días", "semanas", "meses", "años"]),
         "fr": ("à", "et", ["secondes", "minutes", "heures", "jours", "semaines", "mois", "ans"]),
         "hi": ("से", "और", ["सेकंड", "मिनट", "घंटे", "दिन", "सप्ताह", "महीने", "साल"]),
@@ -165,7 +178,7 @@ enum SpeechNumber {
         "pt": ("a", "e", ["segundos", "minutos", "horas", "dias", "semanas", "meses", "anos"]),
     ]
 
-    /// Only durations and percentages. Scores, prices and codes also use dashes.
+    /// Only durations, recipe measures and percentages. Scores, prices and codes also use dashes.
     private static func ranges(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
         guard text.contains("–") || text.contains("-"), let words = durations[language] else { return text }
         let range = #/(^|[^\p{N}\p{Sc}–+−-] |[(\[])([0-9०-९]{1,3})[-–]([0-9०-९]{1,3})( ?%(?![\d=])| \p{L}+\b)/#
