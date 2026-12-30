@@ -555,6 +555,12 @@ private func highlighted(_ source: String) -> [String] {
                   "from 1024 to about 4096 bytes", "from 1024 – 4096 bytes", "in 1250 (USD)"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
+    #expect(SpeechPhrases("In 1999 to mark the end of 1905.").map(spoken) == ["In 19 99 to mark the end of 19 oh 5."])
+    #expect(SpeechPhrases("Between 1860 and 1885, in 1930 as well.").map(spoken) == ["Between 18 60 and 18 85, in 19 30 as well."])
+    #expect(SpeechPhrases("of 1905").map(spoken) == ["of 19 oh 5"])
+    for other in ["in 1500 to 2000 words", "of 1200 people", "a total of 1200.", "a buffer of 1024.", "in 1024 to 4096 bytes", "between 1100 and 1200 kg"] {
+        #expect(SpeechNumber.spoken(other, in: "en", isCut: (false, false)) == other)
+    }
     #expect(highlighted("1984") == ["1984"])
     #expect(highlighted("the 1960s") == ["the", "1960s"])
     let pair = "From 1939 to 1945, in 1889 by Eiffel, July 1976."
@@ -567,6 +573,7 @@ private func highlighted(_ source: String) -> [String] {
     }
     #expect(SpeechPhrases("(1960s), “1970s”").map(spoken) == ["(19 sixties), “19 seventies”"])
     for other in ["Choose from 1024 or 4096 bytes.", "Use 1080 by 1920 pixels.", "Return values in 1080 by 1920 pixels.",
+                  "Divide by 1024.", "Multiply the result by 1536.", "It was divided by 1024 and 2048.",
                   "Multiply 1536 by 1024 and round down.", "Choose from 1024 and 4096 bytes.", "from 1024 to 4096 bytes",
                   "Use --timeout=1440s to retry.", "Wait 1200–1440s.", "1000", "1009", "from 1000 to 5000", "1024 is a power of two", "1500 to 2000 people came",
                   "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "1889 miles", "in 1905.25",
