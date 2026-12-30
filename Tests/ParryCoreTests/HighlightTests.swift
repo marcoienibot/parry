@@ -584,6 +584,34 @@ private func selection(at rect: CGRect, showing text: String) async throws -> Pa
     return try #require(passage, "\(String(describing: result))")
 }
 
+/// What happens while parry looks for a word below the window
+private final class Following: @unchecked Sendable {
+    var spoken: NSRange?, asked = [String?](), moved = ContinuousClock.now
+    /// Right before parry scrolls
+    var isInFront: @MainActor () -> Bool = { true }
+
+    func finder(_ passage: Passage, center: @escaping @MainActor () -> Void = {}) -> PositionFinder {
+        PositionFinder(passage, keyAge: { 2 }, isInFront: { _ in DispatchQueue.main.sync { self.isInFront() } }) { element in
+            // An action would stop the run loop of this process.
+            self.asked.append(element.role)
+            DispatchQueue.main.sync { center() }
+        }
+    }
+
+    @MainActor func find(_ word: NSRange, _ finder: PositionFinder, scrolls: Bool = true) async -> CGRect? {
+        spoken = scrolls ? word : nil
+        return await finder.position(of: word, wholeLine: false, moved: moved) { self.spoken }
+    }
+}
+
+/// A paragraph around texts
+private final class Page: NSView {
+    var role = kAXGroupRole
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .init(rawValue: role) }
+    override func accessibilityChildren() -> [Any]? { subviews }
+}
+
 /// Text whose app counts, delays or refuses requests.
 private final class Host: WebText {
     /// What the app shares besides the bounds of a range
@@ -693,6 +721,92 @@ private final class Host: WebText {
     }
 }
 
+@Test func parryOnlyScrollsInTimeAndNotAfterAKeyOrAStop() async {
+    let end = ContinuousClock.now + .seconds(60)
+    #expect(PositionFinder.mayScroll(until: end, keyAge: 1.1))
+    #expect(!PositionFinder.mayScroll(until: end, keyAge: 0.9))
+    #expect(!PositionFinder.mayScroll(until: .now - .seconds(1), keyAge: 2))
+    #expect(await !Task { withUnsafeCurrentTask { $0?.cancel() }; return PositionFinder.mayScroll(until: end, keyAge: 2) }.value)
+}
+
+/// The text is in a pane that ends above its window.
+@Test @MainActor func theReadingBringsItsNextWordsIntoATextView() async throws {
+    let (pane, view) = editor((1...3000).map { "word\($0)" }.joined(separator: " ")), other = NSTextView()
+    let page = NSView(frame: CGRect(x: 0, y: 0, width: 600, height: 380))
+    pane.frame.origin.y = 80
+    [pane, other].forEach(page.addSubview)
+    let window = try await hittableWindow(page.frame.size, page)
+    defer { window.close() }
+    let passage = try await read("word3", in: view), text = passage.text as NSString, top = window.contentScreenBox.minY
+    let reading = Following(), finder = reading.finder(passage)
+    func own(_ word: String) -> CGRect { box((view.string as NSString).range(of: word), in: view) }
+    func find(_ word: String, scrolls: Bool = true) async -> CGRect? { await reading.find(text.range(of: word), finder, scrolls: scrolls) }
+    // The test process isn't an app that could have the focus.
+    func focus(_ view: NSView?) { NSApp.setAccessibilityApplicationFocusedUIElement(view) }
+    focus(view)
+    defer { focus(nil) }
+    let last = "word\(try #require((3...3000).last { own("word\($0) ").maxY < top + 300 }))"
+    let next = "word\(try #require((3...3000).first { own("word\($0) ").minY > top + 300 }))"
+    #expect(await find(next) == nil, "No spoken word could be seen yet")
+    #expect(await find(last) == own(last))
+    #expect(await find(next, scrolls: false) == nil)
+    // Someone can pause or skip during the lookup.
+    for spoken in [nil, text.range(of: last)] {
+        reading.isInFront = { reading.spoken = spoken; return true }
+        #expect(await find(next) == nil && view.visibleRect.minY == 0)
+    }
+    reading.isInFront = { true }
+    let selected = view.selectedRange()
+    #expect(await find(next) == own(next) && view.selectedRange() == selected)
+    #expect(1..<2.5 ~= (own(next).minY - top) / own(next).height, "The line above it stays")
+    // After someone did something, it waits until a spoken word can be seen again.
+    let changes: [@MainActor () -> Void] = [
+        { view.setSelectedRange(NSRange(location: 9, length: 0)) }, { focus(other) }, { reading.isInFront = { false } },
+        { reading.moved = .now }, { view.scroll(.zero) },
+        { view.textStorage?.replaceCharacters(in: (view.string as NSString).range(of: "word900"), with: "edit900") },
+    ]
+    for (n, change) in changes.enumerated() {
+        view.scroll(NSPoint(x: 0, y: 30))
+        #expect(await find(last) == own(last))
+        change()
+        let distance = view.visibleRect.minY
+        for word in ["word900", "word902"] { #expect(await find(word) == nil && view.visibleRect.minY == distance, "\(n)") }
+        reading.isInFront = { true }
+    }
+    #expect(await find(last) == own(last))
+    #expect(await find("word902") == own("word902"))
+}
+
+/// A browser centers a whole text. If the page cuts it off, Chrome also scrolls inside of its box.
+@Test @MainActor func aPageOnlyScrollsToTextThatFitsAndIsNotCutOff() async throws {
+    let page = Page(frame: CGRect(x: 0, y: 0, width: 200, height: 100)), view = Host(frame: page.bounds)
+    page.addSubview(view)
+    view.rowLength = 20
+    let window = try await hittableWindow(page.frame.size, page)
+    defer { window.close() }
+    /// What parry asks the browser to center for two words below the window. The page only scrolls to the first one, and the voice goes on meanwhile.
+    func centered(rows: Int = 8, end: String = "", by distance: CGFloat = 30) async throws -> [String?] {
+        view.text = String(repeating: "green parrots fly to", count: rows) + end
+        view.scrolled = 0
+        let reading = Following(), first = NSRange(location: 80, length: 5), second = NSRange(location: 100, length: 5)
+        let finder = reading.finder(try await view.passage()) { (view.scrolled, reading.spoken) = (distance, second) }
+        #expect(await reading.find(NSRange(location: 20, length: 5), finder) != nil)
+        #expect((await reading.find(first, finder) != nil) == (view.scrolled > 0))
+        #expect(await reading.find(second, finder) == nil)
+        return reading.asked
+    }
+    for end in ["", "🦜", "e\u{301}"] { #expect(try await centered(end: end) == [kAXGroupRole], "Alone in its paragraph \(end)") }
+    #expect(try await centered(by: 0) == [kAXGroupRole], "The app does nothing, so parry only asks once")
+    #expect(try await centered(rows: 30).isEmpty, "The middle of a long text would be far below the word")
+    for role in [kAXScrollAreaRole, "AXWebArea"] {
+        page.role = role
+        #expect(try await centered() == [kAXStaticTextRole], "\(role) isn't a paragraph")
+    }
+    page.role = kAXGroupRole
+    page.addSubview(Host(frame: .zero))
+    #expect(try await centered() == [kAXStaticTextRole], "Beside a link")
+}
+
 @Test @MainActor func highlightAsksForNothingOnceContentIsProtected() async throws {
     let group = Host(frame: CGRect(x: 0, y: 0, width: 200, height: 100)), view = Host(frame: group.bounds)
     group.addSubview(view)
@@ -743,6 +857,16 @@ private final class Host: WebText {
     let slow = PositionFinder(try await view.passage())
     #expect(await slow.position(of: word, wholeLine: true, moved: .now) == nil)
     #expect(since != nil && late.isEmpty, "\(late)")
+    // Before it scrolls, too
+    (group.protects, view.delay, view.onRequest) = (false, 0, { _ in })
+    let reading = Following(), next = reading.finder(try await view.passage()), below = NSRange(location: 124, length: 3)
+    #expect(await reading.find(word, next) != nil)
+    #expect(await next.position(of: below, wholeLine: false, moved: reading.moved) {
+        usleep(1_100_000)
+        (group.protects, view.requests) = (true, [])
+        return below
+    } == nil)
+    #expect(view.requests.isEmpty && reading.asked.isEmpty)
 }
 
 @Test @MainActor func highlightStopsAskingWhenItIsNoLongerNeeded() async throws {
@@ -958,7 +1082,7 @@ private static func phrase(seconds: Int) -> Data {
     var pressedMouseButtons = 0
     private let helper: FakeHelper, audio: URL
 
-    init(_ passage: Passage, of view: NSTextView, seconds: Int, scope: Scope = .word) throws {
+    init(_ passage: Passage, of view: NSTextView, seconds: Int, scope: Scope = .word, trigger: Trigger = .shortcut) throws {
         (self.passage, self.view) = (passage, view)
         audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try HighlightTests.phrase(seconds: seconds).write(to: audio)
@@ -968,7 +1092,7 @@ private static func phrase(seconds: Int) -> Data {
                         speech: SpeechEngine(contents: helper.contents))
         reader.preferences.scope = scope
         pressed = { [unowned self] in pressedMouseButtons }
-        reader.lookup(for: .shortcut) { .found(passage) }
+        reader.lookup(for: trigger) { .found(passage) }
     }
 
     func end() {
@@ -1117,10 +1241,18 @@ private static func phrase(seconds: Int) -> Data {
 @Test(.enabled(if: hasAudioOutput)) @MainActor func aPausedHighlightOnlyLooksForItsWordAfterAnInteraction() async throws {
     let view = Host(), window = try await hittableWindow(CGSize(width: 200, height: 100), view)
     defer { window.close() }
-    let reading = try Reading(try await view.passage(), of: NSTextView(), seconds: 9), reader = reading.reader
+    let reading = try Reading(try await view.passage(), of: NSTextView(), seconds: 9, trigger: .hover), reader = reading.reader
     defer { reading.end() }
     try #require(try await eventually { reader.marked?.range != nil })
+    #expect(reader.wordToFollow == nil)
+    // Once someone uses the banner, the reading is their own.
+    reader.press(.slower)
+    #expect(reader.wordToFollow != nil)
+    reading.pressedMouseButtons = 1
+    #expect(reader.wordToFollow == nil)
+    reading.pressedMouseButtons = 0
     reader.togglePause()
+    #expect(reader.wordToFollow == nil)
     var frame: CGRect?
     #expect(try await eventually { frame = Self.markerFrame(); return frame != nil })
     let marker = try #require(frame), word = reader.marked?.range

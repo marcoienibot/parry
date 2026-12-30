@@ -142,6 +142,8 @@ For Kokoro, **Reading → Quality** defaults to **Full precision**. If you prefe
 
 With **Increase contrast** in the Accessibility settings of macOS, the marker also gets a black and white edge.
 
+When a reading gets past the end of the window, parry scrolls to the next words, if the app allows it. Web pages and simple text editors do. If you scroll, type or select something at that moment, parry waits until you can see the spoken word again. While hover reads, it only scrolls after you paused or used the banner.
+
 **Language** follows your Mac. To use a different interface language, go to **System Settings → General → Language & Region → Applications** and add parry. The 53 interface localizations cover 51 languages. Voice support depends on the provider.
 
 ## Compare with macOS Read & Speak

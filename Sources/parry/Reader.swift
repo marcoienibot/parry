@@ -513,7 +513,7 @@ struct Dwell {
                     continue
                 }
                 let scope = self.preferences.scope
-                let rect = await finder.position(of: range, wholeLine: scope == .line, moved: moved)
+                let rect = await finder.position(of: range, wholeLine: scope == .line, moved: moved, following: { self.wordToFollow })
                 guard !Task.isCancelled else { return }
                 guard self.preferences.scope == scope else { continue }
                 // The next word is usually on the same line, but the marker for this one would be late.
@@ -533,6 +533,9 @@ struct Dwell {
     private func show(_ rect: CGRect?, lasting: Duration? = nil) {
         if let rect { highlight.show(rect, with: preferences, lasting: lasting) } else { highlight.hide() }
     }
+
+    /// The word that the page may scroll to now. While hover reads, the pointer would be over other text.
+    var wordToFollow: NSRange? { active == .shortcut && !isPaused && pressedMouseButtons() == 0 ? marked?.range : nil }
 
     func resetHover(keepingSelection: Bool = false) {
         pendingHover?.cancel()
@@ -707,6 +710,8 @@ struct Dwell {
         if isPaused { keepReading(); speech.resume() } else { speech.pause(); keepReading() }
         updateBanner()
         // The menu can cover the word until it has closed, and the text may have moved during the pause.
+        pendingMark?.cancel()
+        pendingMark = nil
         mark()
         onStatusChange?()
     }
