@@ -668,6 +668,8 @@ struct Dwell {
     }
 
     private func sample(for language: String) -> String {
+        // macOS has voices for Kazakh, but parry's interface isn't translated to it.
+        if language.hasPrefix("kk") { return "Жасыл тотықұс теңіз үстімен ұшып барады." }
         let available = Bundle.main.localizations
         let preferred = Bundle.preferredLocalizations(from: available, forPreferences: [language, "en"]).first ?? "en"
         guard let url = Bundle.main.url(forResource: preferred, withExtension: "lproj"),
