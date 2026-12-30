@@ -544,6 +544,17 @@ private func highlighted(_ source: String) -> [String] {
                              ("In 2024, we left.", "In 20 24, we left."), ("2000", "2000"), ("2009", "2009")] {
         #expect(SpeechPhrases(year).map(spoken) == [expected])
     }
+    #expect(SpeechPhrases("July 4, 1776 was a Thursday.").map(spoken) == ["July 4, 17 76 was a Thursday."])
+    #expect(SpeechPhrases("(14 March 1879 – 18 April 1955)").map(spoken) == ["(14 March 18 79 – 18 April 19 55)"])
+    #expect(SpeechPhrases("The war (1939–1945).").map(spoken) == ["The war (19 39 to 19 45)."])
+    #expect(highlighted("The war (1939–1945).") == ["The", "war", "1939", "1945"])
+    #expect(SpeechPhrases("By early 1943, in mid-1944 and late 1945.").map(spoken) == ["By early 19 43, in mid-19 44 and late 19 45."])
+    #expect(SpeechPhrases("9 December 1834: the match").map(spoken) == ["9 December 18 34: the match"])
+    for other in ["(2048 - 1024)", "(1500 - 1200)", "(1500–1500)", "Divide by 1024:", "Sales rose by 1523 while costs fell",
+                  "Sales rose by 1523 that year.", "(1080)", "(1024–2048 bytes)", "July 4, 1500 miles", "May 12, 1500.50", "(1984-05-01)",
+                  "from 1024 to about 4096 bytes", "from 1024 – 4096 bytes", "in 1250 (USD)"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
     #expect(highlighted("1984") == ["1984"])
     #expect(highlighted("the 1960s") == ["the", "1960s"])
     let pair = "From 1939 to 1945, in 1889 by Eiffel, July 1976."
