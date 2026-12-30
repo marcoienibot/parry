@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import ScreenCaptureKit
 import Testing
 @testable import ParryCore
 @testable import parry
@@ -147,6 +148,45 @@ private extension NSString {
 }
 
 @Suite(.serialized, .onScreen) struct HighlightTests {
+
+/// The window server only shares a process's own windows without a permission.
+@Test(.enabled(if: try canRunVisionRasterTest(),
+               "The standalone Vision request in CI returned TextRecognition.CRImageReaderError code 9."))
+@MainActor func captureNeverReadsAWindowInFrontOfText() async throws {
+    let rows = ["First green parrot", "Second yellow canary", "Third old wooden fence", "Fourth quiet harbour"], font = NSFont.systemFont(ofSize: 16)
+    let image = NSImage(size: CGSize(width: 500, height: 200), flipped: true) { frame in
+        NSColor.white.setFill()
+        frame.fill()
+        for (i, row) in rows.enumerated() { row.draw(at: NSPoint(x: 40, y: 20 + i * 26), withAttributes: [.font: font, .foregroundColor: NSColor.black]) }
+        return true
+    }
+    let window = try await hittableWindow(image.size, NSImageView(image: image)), frame = window.frame
+    defer { window.close() }
+    // Narrow, over the second and the third row
+    let other = try await hittableWindow(CGSize(width: 65, height: 48), NSTextField(labelWithString: "Secret"), at: CGPoint(x: frame.minX + 100, y: frame.maxY - 94))
+    defer { other.close() }
+    let top = NSScreen.screens[0].frame.height - frame.maxY, point = CGPoint(x: frame.minX + 60, y: top + 30)
+    let shared = try #require(await SCShareableContent.currentProcess.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+    var passage = try #require(await CaptureOCR.read(shared, at: point, detail: .words, isControl: false))
+    // Vision can add a dot to a row of this faint window.
+    #expect(passage.text.replacing(".", with: "") == rows.joined(separator: "\n"))
+    #expect(await CaptureOCR.read(shared, at: point, detail: .lines, isControl: true)?.text.replacing(".", with: "") == rows[0])
+    // The boxes are where the text is. The highlight doesn't cover the other window.
+    #expect(abs(passage.lines[0].rect.minX - frame.minX - 40) < 4 && abs(passage.lines[0].rect.midY - point.y) < 4)
+    passage.window = shared.windowID
+    #expect(passage.lines.map { passage.isUncovered(at: $0.rect) } == [true, false, false, true])
+}
+
+/// The picture of a button or a menu item can show others below it.
+@Test @MainActor func captureTellsControlsFromPictures() async throws {
+    let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 60)), button = NSButton(title: "Save", target: nil, action: nil)
+    let picture = NSImageView(image: NSImage(size: CGSize(width: 100, height: 40), flipped: false) { NSColor.red.setFill(); $0.fill(); return true })
+    (button.frame, picture.frame) = (CGRect(x: 0, y: 10, width: 100, height: 40), CGRect(x: 150, y: 10, width: 100, height: 40))
+    [button, picture].forEach(view.addSubview)
+    let window = try await hittableWindow(view.frame.size, view), y = NSScreen.screens[0].frame.height - window.frame.midY, x = window.frame.minX
+    defer { window.close() }
+    #expect(await Task.detached { [50, 200].map { CaptureAccessibility.isControl(at: CGPoint(x: x + $0, y: y)) } }.value == [true, false])
+}
 
 @Test @MainActor func highlightFindsEveryWordOfALongTextWhereverItScrolls() async throws {
     let words = (1...3000).map { "word\($0)" + ($0 % 90 == 0 ? ".\r\n\r\n🦜" : "") }

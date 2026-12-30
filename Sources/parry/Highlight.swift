@@ -3,15 +3,15 @@ import ParryCore
 import SwiftUI
 
 extension Passage {
-    /// Text from an image is a single line, measured before reading. A Japanese voice can report several of its words at once.
+    /// Text from an image is measured before reading. A Japanese voice can report several of its words at once, also around
+    /// the end of a line. Then only mark the ones before it.
     func bounds(for range: NSRange, scope: Scope) -> CGRect? {
         guard scope != .off else { return nil }
-        func box(in boxes: [TextBox]) -> CGRect? {
-            let spoken = boxes.filter { NSIntersectionRange($0.range, range).length > 0 }
-            return spoken.first.map { spoken.reduce($0.rect) { $0.union($1.rect) } }
-        }
+        let line = lines.first { NSIntersectionRange($0.range, range).length > 0 }
+        let spoken = line.map { NSIntersectionRange($0.range, range) } ?? range
+        let boxes = scope == .word ? words.filter { NSIntersectionRange($0.range, spoken).length > 0 } : []
         // Vision can have boxes for only some of the words.
-        return (scope == .word ? box(in: words) : nil) ?? box(in: lines)
+        return boxes.first.map { boxes.reduce($0.rect) { $0.union($1.rect) } } ?? line?.rect
     }
 }
 

@@ -37,6 +37,18 @@ import Testing
     #expect(passage.bounds(for: NSRange(location: 0, length: 4), scope: .word) == CGRect(x: 0, y: 0, width: 60, height: 15))
 }
 
+@Test func highlightsInAnImageStayOnOneOfItsLines() {
+    let boxes = [CGRect(x: 60, y: 0, width: 30, height: 15), CGRect(x: 0, y: 20, width: 30, height: 15)]
+    let lines = [CGRect(x: 0, y: 0, width: 90, height: 15), CGRect(x: 0, y: 20, width: 70, height: 15)]
+    let passage = Passage(text: "散歩\n行き天気", words: zip([0, 3], boxes).map { TextBox(range: NSRange(location: $0, length: 2), rect: $1) },
+                          lines: [TextBox(range: NSRange(location: 0, length: 2), rect: lines[0]),
+                                  TextBox(range: NSRange(location: 3, length: 4), rect: lines[1])])
+    let both = NSRange(location: 0, length: 5)
+    #expect(passage.bounds(for: both, scope: .word) == boxes[0])
+    #expect(passage.bounds(for: both, scope: .line) == lines[0])
+    #expect(passage.bounds(for: NSRange(location: 5, length: 2), scope: .line) == lines[1])
+}
+
 @Test func dwellFiltersJitterAndDoesNotRepeatTheSameLine() {
     var dwell = Dwell()
     #expect((dwell.moved(to: CGPoint(x: -120, y: 37))) == true)

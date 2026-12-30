@@ -35,6 +35,8 @@ public struct Passage: Equatable, Sendable {
 
     /// The elements to ask where the text is now. Empty if its boxes are all there is, as in an image.
     package var sources: [TextSource] = []
+    /// The window that an image shows.
+    var window: CGWindowID?
 
     // Resolved before web runs are joined.
     var pointedCharacter: Int?
@@ -128,6 +130,15 @@ public struct Passage: Equatable, Sendable {
         }
         var result = Passage(text: source.substring(from: start), words: words.compactMap(rebased), lines: lines.compactMap(rebased))
         result.sources = shiftedSources(by: -start)
+        result.window = window
         return result
+    }
+
+    /// Whether the highlight can mark a place, or also covers another window there. The image has all rows of its window.
+    @MainActor package func isUncovered(at rect: CGRect, windowAt: (CGPoint) -> CGWindowID? = TextCapture.window) -> Bool {
+        let edge = min(2, rect.width / 4)
+        return window == nil || [rect.minX + edge, rect.midX, rect.maxX - edge].allSatisfy {
+            windowAt(CGPoint(x: $0, y: rect.midY)) == window
+        }
     }
 }

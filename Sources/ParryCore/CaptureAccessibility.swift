@@ -124,6 +124,16 @@ enum CaptureAccessibility {
         }
     }
 
+    /// Whether the text of an image belongs to something to press, such as a button or a menu item. A picture can have an action too.
+    static func isControl(at point: CGPoint) -> Bool {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.2)
+        var hit: AXUIElement?, actions: CFArray?
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success, let hit,
+              AXUIElementCopyActionNames(hit, &actions) == .success else { return false }
+        return (actions as? [String])?.contains(kAXPressAction) == true && hit.role != kAXImageRole
+    }
+
     /// An element and its parents, or nil if one of them protects its content. Stops at a parent checked before.
     static func unprotectedPath(from element: AXUIElement?, upTo checked: Set<AXUIElement> = []) throws -> [AXUIElement]? {
         let path = try ancestry(of: element, upTo: checked)
