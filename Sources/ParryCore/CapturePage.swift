@@ -99,7 +99,15 @@ enum CapturePage {
             isDone = true
             guard let own = page.markers("AXTextMarkerRangeForUIElement", element) else { return nil }
             let start = element == first ? marker : AXTextMarkerRangeCopyStartMarker(own), end = AXTextMarkerRangeCopyEndMarker(own)
-            guard let gap = element == first ? 0 : page.length(from: marker, to: start), gap < text.length - found,
+            let gap = element == first ? 0 : page.length(from: marker, to: start)
+            // After a text field, Chrome can start a selection in the group around it. Skip what's in front of the marker.
+            if last == nil, let gap, gap > 0,
+               let sorted = page.markers("AXTextMarkerRangeForUnorderedTextMarkers", [marker, start] as CFArray),
+               CFEqual(AXTextMarkerRangeCopyStartMarker(sorted), start) {
+                isDone = false
+                return nil
+            }
+            guard let gap, gap < text.length - found,
                   let before = gap == 0 ? "" : string(from: marker, to: start), let index = index(after: before, from: found),
                   !isBlank(from: index) else { return nil }
             isDone = false
@@ -376,7 +384,9 @@ enum CapturePage {
         if selection != nil { visit(hit, depth: 0, flow: previous) }
         var current = hit
         for (parent, flow) in zip(ancestors, flows.reversed()) {
-            guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) else { break }
+            // A text field in Chrome doesn't list its text, but a selection can start at the end of it.
+            guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow)
+                    || selection?.isSafari == false && editable.contains(parent.role) else { break }
             current = parent.element
             let subrole = parent.role == kAXGroupRole ? parent.element.value(kAXSubroleAttribute) as? String : nil
             if !inline(role: parent.role, subrole: subrole) { left = true }

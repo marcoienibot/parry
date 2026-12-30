@@ -131,7 +131,9 @@ private final class SelectedPage: NSView {
             return range(Place(run: run), Place(run: run, index: runs[run].value.utf16.count))
         case "AXStringForTextMarkerRange", "AXLengthForTextMarkerRange":
             let range = parameter as! AXTextMarkerRange
-            let from = place(AXTextMarkerRangeCopyStartMarker(range)), to = place(AXTextMarkerRangeCopyEndMarker(range))
+            var from = place(AXTextMarkerRangeCopyStartMarker(range)), to = place(AXTextMarkerRangeCopyEndMarker(range))
+            // Chrome takes them in any order.
+            if !isSafari, (to.run, to.index) < (from.run, from.index) { swap(&from, &to) }
             let text = parts(from: from, to: to).joined()
             guard attribute.rawValue == "AXStringForTextMarkerRange" else { return text.utf16.count }
             if to.index == 0, parts(from: end, to: to).contains(where: { !$0.isEmpty }) { strays.append(text) }
@@ -1296,6 +1298,29 @@ private final class SelectedText: WebText {
     try await Task.sleep(for: .milliseconds(100))
     stopped.cancel()
     await #expect(throws: CancellationError.self) { try await stopped.value }
+}
+
+/// After a text field, Chrome starts a selection in the group around the field, or at the end of the text that the field has but doesn't list.
+@Test @MainActor func captureFindsASelectionAfterAField() async throws {
+    let window = hiddenWindow(), page = SelectedPage()
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView)
+    let block = page.addBlock(id: 0, frame: window.frame)
+    for (text, roles) in [("Name", []), ("Private", [kAXTextAreaRole]), ("After it", []), ("Then", ["AXLink"])] {
+        page.add(text, selected: text, in: roles, of: (block, 0), frame: window.frame)
+    }
+    let field = try #require(page.runs[2].view.superview)
+    field.setAccessibilityChildren([])
+    page.runs.insert(.init(view: field, value: "", text: "", block: 0), at: 2)
+    page.runs.insert(.init(view: block, value: " ", text: "", block: 0), at: 4)
+    window.orderFrontRegardless()
+    page.end = .init(run: 6, index: 4)
+    for start in [SelectedPage.Place(run: 4), .init(run: 3, index: 7)] {
+        page.start = start
+        guard case .found(let passage) = try await page.reading().value else { Issue.record("Missing selection"); return }
+        #expect(passage.text == page.text && passage.sources.map(\.text) == ["After it", "Then"], "\(start)")
+        #expect(!page.asked.contains { $0.contains("Private") }, "\(start)")
+    }
 }
 
 /// The system's answer about the focus
