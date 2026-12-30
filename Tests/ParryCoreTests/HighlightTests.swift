@@ -674,7 +674,7 @@ private final class Host: WebText {
     #expect(Set(view.requests) == ["protected"])
     // The request for Chrome's positions looks for one too.
     view.requests = []
-    await Task.detached { ChromeCapture.requestPositions(of: selection, isBrowser: { _ in true }) { _ in Issue.record("Asked Chrome") } }.value
+    await Task.detached { await ChromeCapture.requestPositions(of: selection, isBrowser: { _ in true }) { _ in Issue.record("Asked Chrome") } }.value
     #expect(Set(view.requests) == ["protected"])
     view.protects = false
     #expect(await lookup() != nil)

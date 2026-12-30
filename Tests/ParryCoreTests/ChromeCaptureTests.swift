@@ -24,18 +24,36 @@ private let element = ChromeCapture(pid: 17, need: .element)
     }
 }
 
-@Test func chromeIsAskedForThePositionsOfASelection() {
+@Test func chromeIsAskedForThePositionsOfASelection() async {
     // An app itself has no text, so it has no position for it either.
     let app = AXUIElementCreateApplication(getpid())
     var requests = [ChromeCapture]()
     for (isSelection, isBrowser) in [(true, false), (false, true), (true, true)] {
         #expect(requests.isEmpty)
         var passage = Passage(text: "First", isSelection: isSelection)
-        ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
+        await ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
         passage.sources = [TextSource(element: app, text: "First", location: 0, start: 0)]
-        ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
+        await ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
     }
     #expect(requests == [ChromeCapture(pid: getpid(), need: .positions)])
+}
+
+/// Stopping and starting again while there's no highlight yet must not make it wait longer.
+@Test func chromeIsAskedOnceForThePositionsOfASelectionReadAgain() async {
+    let worker = CaptureWorker(), start = ContinuousClock.now
+    var asked = [Int]()
+    for time in [0, 500, 1500, 3400, 3600] {
+        await worker.requestPositions(positions, request: { _ in
+            asked.append(time)
+            return asked.count == 1 ? .cannotComplete : .notImplemented
+        }, now: start + .milliseconds(time))
+    }
+    // The first request got lost, and after three seconds Chrome had its time.
+    #expect(asked == [0, 500, 3600])
+    // Pointing at a text waits for the same request.
+    var time = start + .seconds(4)
+    _ = await worker.accessibility(read: { _ in .pending(positions) }, request: { _ in Issue.record("Asked again"); return .success }, now: { time }, wait: { time += $0 })
+    #expect(time == start + .milliseconds(7600))
 }
 
 @Test func chromeCannotFallThroughToOCRWithUnknownFocus() async {
