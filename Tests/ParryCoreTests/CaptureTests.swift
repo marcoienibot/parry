@@ -158,7 +158,7 @@ private let startingAtWord: CaptureDetail = {
 }
 
 /// The words appear from the left as “אתמול the quick brown fox אמר”, and “brown” has no box. 0 is what Chrome always answers.
-@Test(arguments: [(9.5, 0, "quick"), (9.5, 7, "the"), (21.5, 16, "brown"), (25.5, 0, "אמר")])
+@Test(arguments: [(9.5, 0, "the"), (9.5, 7, "the"), (21.5, 16, "brown"), (25.5, 0, "אמר")])
 func aGapInAMixedLineStartsAtTheNearestWord(x: Double, character: Int, expected: String) {
     let text = "אמר the quick brown fox אתמול" as NSString
     let words = [("אמר", 26), ("the", 6), ("quick", 10), ("fox", 22), ("אתמול", 0)].map { word, x in
@@ -167,6 +167,22 @@ func aGapInAMixedLineStartsAtTheNearestWord(x: Double, character: Int, expected:
     let line = TextBox(range: NSRange(location: 0, length: text.length), rect: CGRect(x: 0, y: 0, width: 29, height: 15))
     let passage = Passage(text: text as String, words: words, lines: [line])
     #expect(passage.locatingWord(under: CGPoint(x: x, y: 5), fallback: character).startingAtPointedWord().text.hasPrefix(expected))
+}
+
+/// The same words in the order of the text and as they appear from the left
+@Test(arguments: [("אמר the quick fox אתמול", "אתמול the quick fox אמר"), ("the quick חום שועל jumps", "the quick שועל חום jumps")])
+func aGapInAMixedLineStartsAtTheFirstOfItsTwoWords(text: String, row: String) {
+    var words = [TextBox]()
+    for word in row.split(separator: " ") {
+        words.append(TextBox(range: (text as NSString).range(of: String(word)),
+                             rect: CGRect(x: (words.last?.rect.maxX ?? -1) + 1, y: 0, width: CGFloat(word.utf16.count), height: 15)))
+    }
+    let line = TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: CGRect(x: 0, y: 0, width: text.utf16.count, height: 15))
+    let passage = Passage(text: text, words: words.sorted { $0.range.location < $1.range.location }, lines: [line])
+    for (left, right) in zip(words, words.dropFirst()) {
+        let start = passage.locatingWord(under: CGPoint(x: left.rect.maxX + 0.5, y: 5), fallback: 0).pointedCharacter
+        #expect(start == min(left.range.location, right.range.location))
+    }
 }
 
 @Test func aPointInTwoWordsStartsAtTheAppsAnswerOrTheFirstOne() {

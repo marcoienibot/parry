@@ -63,10 +63,11 @@ public struct Passage: Equatable, Sendable {
         let hits = boxes.filter { $0.rect.insetBy(dx: 0, dy: -3).contains(point) }
         // Chrome always answers with the element's first character.
         if hits.count != 1, let index = result.pointedCharacter, index > line.range.location { return result }
-        // In a gap, take the word before it.
-        let isRightToLeft = first.rect.midX > last.rect.midX
-        let word = hits.first ?? (isRightToLeft ? boxes.filter { $0.rect.maxX >= point.x }.min { $0.rect.maxX < $1.rect.maxX }
-            : boxes.filter { $0.rect.minX <= point.x }.max { $0.rect.minX < $1.rect.minX })
+        // In a gap, take the word before it. Hebrew text can have English words, so compare the words on both sides.
+        let left = boxes.filter { $0.rect.minX <= point.x }.max { $0.rect.minX < $1.rect.minX }
+        let right = boxes.filter { $0.rect.maxX >= point.x }.min { $0.rect.maxX < $1.rect.maxX }
+        let isRightToLeft = if let left, let right { left.range.location > right.range.location } else { first.rect.midX > last.rect.midX }
+        let word = hits.first ?? (isRightToLeft ? right : left)
         result.pointedCharacter = word?.range.location ?? line.range.location
         return result
     }
