@@ -6,10 +6,10 @@ enum SpeechSentence {
     static func start(in text: NSString, from word: NSRange, forward: Bool, language: String) -> Int? {
         let range = forward ? NSRange(word.location..<text.length) : NSRange(0..<NSMaxRange(word))
         var start: Int?
-        // Foundation ends a sentence within “3. 10. 2025”, but not before the number in “It grew. 2025 was good.”
+        // Foundation ends a sentence within “3. 10. 2025”, but not before the number or the name in “It grew. 2025 was good. eBay won.”
         let words = (text as String)
             .replacingOccurrences(of: #"([0-9])\.(\h[0-9]{1,2})\.(?=\h[0-9]{4})"#, with: "$1,$2,", options: .regularExpression)
-            .replacingOccurrences(of: #"(\.[^\w\s]*\h+[^\w\s]*)[0-9]"#, with: "$1A", options: .regularExpression) as NSString
+            .replacingOccurrences(of: #"(\.[^\w\s]*\h+[^\w\s]*)(?:[0-9]|[a-z](?=[a-z]*[A-Z]))"#, with: "$1A", options: .regularExpression) as NSString
         words.enumerateSubstrings(in: range, options: forward ? .bySentences : [.bySentences, .reverse]) { _, range, _, stop in
             guard range.location != word.location || !forward, begins(range, in: text, language: language) else { return }
             if forward || start != nil || !hasJustBegun(at: range.location, in: text, before: word) { stop.pointee = true }

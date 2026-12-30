@@ -15,7 +15,7 @@ enum SpeechAbbreviation {
         "en": ["art.", "cap.", "fig.", "gen.", "rep.", "Sr."], "fr": ["art.", "cap.", "vol."], "es": ["gen."],
     ]
     /// These can end a sentence, like the initials of “U.S.” or “a.m.”, unless a lowercase word follows.
-    private static let trailing: Set<String> = ["etc.", "ecc.", "inc.", "corp.", "ltd.", "jr.", "sr.", "uu.", "ee.uu."]
+    private static let trailing: Set<String> = ["etc.", "ecc.", "inc.", "corp.", "ltd.", "jr.", "sr.", "uu.", "ee.uu.", "cf.", "esp.", "incl.", "bzw."]
     /// A letter after one of these is a label, as in “Plan B”, and not an initial.
     private static let labels: Set<String> = [
         "plan", "option", "group", "type", "class", "grade", "team", "part", "section", "appendix", "annex", "schedule",
