@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CryptoKit
 import Testing
 @testable import ParryCore
@@ -371,4 +372,146 @@ func kokoroStartsWithAPreferredLanguage(languages: [String], expected: String) {
         reader.preferences.provider = .kokoro
         #expect(reader.preferences.voices.isEmpty)
     }
+}
+
+private let italian = "Il pappagallo dorme sul ramo più alto. Quando si sveglia, vola sopra il giardino e chiama gli altri."
+
+@Test(arguments: [
+    ("en-US", italian, "it"), ("en-US", "Der Papagei sitzt auf dem Ast und schaut in den Garten.", "de"),
+    ("it-IT", "We walked along the river until it got dark, and then we took the last bus home.", "en"),
+    ("en-US", "今天天气很好，我们一起去公园散步吧。", "zh-Hans"), ("en-US", "東京へ行きます。明日は雨が降るでしょう。", "ja"),
+    ("en-US", "बिल्ली सोफ़े पर सो रही है और बाहर बारिश हो रही है।", "hi"),
+    // Another region or script
+    ("it-IT", italian, nil), ("en-GB", "The parrot sleeps on the highest branch and dreams of a color.", nil),
+    ("pt-PT", "O papagaio dorme no galho mais alto e sonha com o ônibus para o trem.", nil),
+    ("zh-CN", "臺灣位於東亞、太平洋西北側的島嶼，四面環海。", nil), ("yue-HK", "香港是中華人民共和國的特別行政區，位於南海沿岸。", nil),
+    // Too short, mostly numbers, or code
+    ("en-US", "Apri il menu", nil), ("en-US", "Ciao!", nil), ("en-US", "€ 1.250,00 + € 300,00 (22 %) 10/12/2026", nil),
+    ("it-IT", "func preview() { if active != nil { stop(); return }; let passage = sampleView?.passage(at: nil) }", nil),
+    // Two languages, a foreign title and names
+    ("en-US", "The meeting is tomorrow at nine. La riunione è domani alle nove.", nil),
+    ("en-US", "“La vita è bella” is a film by Roberto Benigni. It won three awards and is still shown in many schools.", nil),
+    ("en-US", "Guests: Giulia Rossi, Marco Bianchi, Chiara Esposito, Lorenzo Ricci", nil),
+    ("it-IT", "Via Cavour 34, 00184 Roma, Italia\nVia Verdi 65, 20121 Milano, Italia", nil),
+    ("en-US", "Agnieszka Wiśniewska, Krzysztof Kowalczyk, Małgorzata Wójcik, Stanisław Lewandowski", nil),
+    // macOS takes these for Portuguese, Catalan and Indonesian, and the Russian ones for Kazakh.
+    ("es-ES", "A Eirexe é un lugar da parroquia de Rubián de Cima, no concello lugués do Incio, na comarca de Sarria.", nil),
+    ("fr-FR", "Los Olmos es un municipi de la província espanhòla de Teròl dins la Comunautat Autonòma d'Aragon e las Corts.", nil),
+    ("en-US", "Ang Maynila ang kabisera ng Pilipinas at isa sa mga pinakamataong lungsod sa buong mundo.", nil),
+    ("ru-RU", "Санту-Антониу-ду-Левержер (порт. Santo Antônio do Leverger) — муниципалитет в Бразилии, входит в штат Мату-Гросу.", nil),
+    ("en-US", "Санту-Антониу-ду-Левержер (порт. Santo Antônio do Leverger) — муниципалитет в Бразилии, входит в штат Мату-Гросу.", "ru"),
+    ("es-ES", "O papagaio dorme no galho mais alto e sonha com uma viagem de avião para as montanhas.", "pt"),
+    ("en-US", "El lloro dorm a la branca més alta i somia amb un viatge en vaixell fins a les illes.", "ca"),
+    ("en-US", "Hem de comprar-lo abans que tanquin les botigues i enviar-lo demà al matí a casa dels avis.", "ca"),
+    ("en-US", "Burung beo itu tidur di dahan yang paling tinggi dan bermimpi tentang laut.", "id"),
+    ("ru-RU", "Тоты құс ең биік бұтақта ұйықтап жатыр және теңіз туралы түс көріп жатыр.", "kk"),
+    ("kk-KZ", "ҚАЗАҚСТАН РЕСПУБЛИКАСЫНЫҢ ЕҢБЕК КОДЕКСІ", nil),
+    // macOS would take this for Croatian.
+    ("sl-SI", "Slovenija je država v srednji Evropi, ki meji na Italijo, Avstrijo, Madžarsko in Hrvaško.", nil),
+] as [(String, String, String?)])
+func onlyAClearlyOtherLanguageCounts(voice: String, text: String, expected: String?) {
+    #expect(SpeechLanguage.other(than: voice, in: text) == expected)
+}
+
+@Test @MainActor func eachReadingHasAMacVoiceForItsLanguage() async throws {
+    _ = NSApplication.shared
+    let engine = silentEngine(), synthesizer = engine.synthesizer as! SilentSynthesizer, store = TestDefaults(.system)
+    let reader = Reader(store: store, checkAccess: { _ in true }, speech: engine)
+    defer { reader.stop() }
+    reader.refreshVoices()
+    func voices(_ language: String) -> [SpeechVoice] { reader.voices.filter { $0.language == language && !$0.isNovelty } }
+    func read(_ text: String) async throws -> AVSpeechSynthesisVoice? {
+        reader.stop()
+        reader.lookup(for: .shortcut) { .found(Passage(text: text)) }
+        try #require(try await eventually { reader.canPause })
+        return synthesizer.queue.last?.voice
+    }
+    let english = try #require(voices("en-GB").first).id
+    reader.voice = english
+    let saved = reader.preferences
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.")?.identifier == english)
+    #expect(try await read(italian)?.language == "it-IT")
+    // It stays for the whole reading, and only for that one.
+    reader.togglePause()
+    reader.press(.next)
+    reader.press(.faster)
+    reader.togglePause()
+    #expect(try await eventually { synthesizer.queue.last?.speechString.hasPrefix("Quando") == true })
+    #expect(synthesizer.queue.last?.voice?.language == "it-IT")
+    #expect(reader.preferences == saved && reader.voice == english)
+    // Without a voice for the language, the chosen one reads.
+    let german = "Der Papagei sitzt auf dem Ast und schaut in den Garten."
+    #expect(try await read(german)?.language == "de-DE")
+    reader.refreshVoices(reader.voices.filter { $0.language != "de-DE" })
+    #expect(try await read(german)?.identifier == english)
+    reader.refreshVoices()
+    // The sample and the picker keep theirs.
+    #expect(try await read(italian)?.language == "it-IT")
+    reader.stop()
+    let count = synthesizer.queue.count
+    reader.preview()
+    #expect(synthesizer.queue.count > count && synthesizer.queue.last?.voice?.identifier == english)
+    let french = try #require(voices("fr-CA").first)
+    reader.preview(french)
+    #expect(synthesizer.queue.last?.voice?.identifier == french.id)
+    // A voice picked during a reading in another language stays for that language, and the one before for its own.
+    let perroquet = "Le perroquet dort sur la plus haute branche et rêve de la mer."
+    #expect(try await read(perroquet)?.language.hasPrefix("fr-") == true)
+    reader.voice = french.id
+    #expect(!reader.canPause)
+    #expect(try await read(perroquet)?.identifier == french.id)
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.")?.identifier == english)
+    reader.voice = english
+    #expect(try await read(perroquet)?.identifier == french.id)
+    #expect(Preferences.load(from: store).voices["system"] == english)
+    // Without the voice chosen last for English, the one before it doesn't come back.
+    let bells = try #require(reader.voices.first { $0.isNovelty && $0.language == "en-US" }).id, installed = reader.voices
+    reader.voice = bells
+    reader.voice = english
+    reader.refreshVoices(installed.filter { $0.language != "en-GB" })
+    reader.voice = french.id
+    let other = try await read("The parrot sleeps on the highest branch of the tree.")
+    #expect(other?.language.hasPrefix("en-") == true && other?.identifier != bells)
+    reader.refreshVoices(installed)
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.")?.identifier == english)
+    // Older settings have no voice for each language.
+    reader.preferences.voices = ["system": english]
+    reader.voice = french.id
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.")?.identifier == english)
+}
+
+@Test @MainActor func kokoroReadsTheLanguagesItSpeaksAndLeavesOthersToAMacVoice() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper(#"while read request; do echo "$request" >> asked; done"#)
+    let engine = SpeechEngine(files: helper.files), synthesizer = SilentSynthesizer()
+    engine.synthesizer = synthesizer
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: engine)
+    defer {
+        reader.stop()
+        helper.remove()
+    }
+    reader.refreshVoices()
+    reader.voice = "2"
+    /// The Kokoro voice and its phonemizer
+    func read(_ text: String) async throws -> [Substring] {
+        reader.stop()
+        try? FileManager.default.removeItem(at: helper.file("asked"))
+        reader.lookup(for: .shortcut) { .found(Passage(text: text)) }
+        func asked() -> [Substring] { ((try? String(contentsOf: helper.file("asked"), encoding: .utf8)) ?? "").split(separator: " ") }
+        try #require(try await eventually { asked().count > 3 })
+        return [asked()[0], asked()[2]]
+    }
+    #expect(try await read(italian) == ["35", "it"])
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.") == ["2", "en-us"])
+    #expect(try await read("今天天气很好，我们一起去公园散步吧。") == ["45", "en-us"])
+    // Nicola was chosen last.
+    reader.voice = "36"
+    #expect(try await read("The parrot sleeps on the highest branch of the tree.") == ["2", "en-us"])
+    reader.voice = "2"
+    #expect(try await read(italian) == ["36", "it"])
+    #expect(synthesizer.queue.isEmpty)
+    reader.stop()
+    reader.lookup(for: .shortcut) { .found(Passage(text: "Der Papagei sitzt auf dem Ast und schaut in den Garten.")) }
+    #expect(try await eventually { synthesizer.queue.last?.voice?.language == "de-DE" })
+    #expect(reader.provider == .kokoro && reader.voice == "2")
 }

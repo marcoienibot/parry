@@ -315,7 +315,7 @@ import Testing
     reader.preview(french)
     #expect(reader.previewVoice == nil)
     #expect(reader.active == nil)
-    #expect(Preferences.load(from: store).voices == ["kokoro": saved.id])
+    #expect(Preferences.load(from: store).voices == ["kokoro": saved.id, "kokoro-en": saved.id])
 }
 
 @Test @MainActor func macVoiceRefreshPreservesSavedIDsEvenWhenAVoiceIsMissing() {

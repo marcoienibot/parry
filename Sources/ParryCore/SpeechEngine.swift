@@ -89,12 +89,13 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         super.init()
     }
 
-    public func voices(for provider: SpeechProvider, startingWith language: String? = nil) -> [SpeechVoice] {
+    /// macOS needs 0.1 seconds or more to list its voices, so pass them if they are known.
+    public func voices(for provider: SpeechProvider, startingWith language: String? = nil, among known: [SpeechVoice]? = nil) -> [SpeechVoice] {
         guard provider == .system else { return SpeechVoice.kokoro(for: language.map { [$0] } ?? Locale.preferredLanguages) }
         guard let language else { return SpeechVoice.installed() }
         // For just "fr", macOS picks a Canadian voice.
         let region = Locale.Language(identifier: language).maximalIdentifier
-        return SpeechVoice.installed(for: [region], current: region)
+        return SpeechVoice.installed(for: [region], current: region, among: known)
     }
 
     /// Load Kokoro while the text is still being found. The helper exits when idle, even if nothing is spoken.
