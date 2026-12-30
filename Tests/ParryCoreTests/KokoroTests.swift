@@ -323,17 +323,52 @@ private final class QuittingApplication: NSApplication {
     #expect(reader.provider == .system && reader.voice == picked)
 }
 
-/// Before anyone chose a voice, Kokoro read with Heart, who speaks American English.
-@Test(arguments: [(SpeechProvider.kokoro, "en-US"), (.system, "it-IT")])
-@MainActor func onlyMacVoicesFollowTheMacWithoutAChoice(provider: SpeechProvider, language: String) throws {
-    let helper = try FakeHelper("", installed: []), defaults = UserDefaults.standard, domain = UserDefaults.argumentDomain
+@Test(arguments: [(["it-IT", "en-US"], "Sara"), (["fr-CA"], "Siwis"), (["es-MX"], "Dora"), (["pt-PT"], "Dora"), (["hi-IN"], "Alpha"),
+                  (["zh-Hant-TW"], "Xiaobei"), (["en-US", "it-IT"], "Heart"), (["en-GB"], "Heart"), (["de-DE"], "Heart"),
+                  (["de-DE", "en-GB", "fr-FR"], "Heart"), (["ca-ES", "es-ES"], "Dora"), (["fil-PH"], "Heart"), ([], "Heart")])
+func kokoroStartsWithAPreferredLanguage(languages: [String], expected: String) {
+    let voices = SpeechVoice.kokoro(for: languages)
+    #expect(voices.first?.name == expected)
+    #expect(voices.count == SpeechVoice.kokoro.count && Set(voices) == Set(SpeechVoice.kokoro))
+}
+
+/// Versions that contained Kokoro stored `true` after the first launch and read with Heart, who speaks American English.
+@Test(arguments: [(SpeechProvider.kokoro, false, "35" as String?, "it-IT"), (.kokoro, true, "3", "en-US"), (.system, true, nil, "it-IT")])
+@MainActor func theFirstVoiceFollowsTheMacUnlessKokoroReadBefore(provider: SpeechProvider, isUpdate: Bool, kokoro: String?, language: String) throws {
+    let helper = try FakeHelper(""), defaults = UserDefaults.standard, domain = UserDefaults.argumentDomain
     let arguments = defaults.volatileDomain(forName: domain)
     defaults.setVolatileDomain(["AppleLanguages": ["it-IT"]], forName: domain)
     defer {
         defaults.setVolatileDomain(arguments, forName: domain)
         helper.remove()
     }
-    let reader = Reader(store: TestDefaults(provider), speech: SpeechEngine(files: helper.files))
-    reader.refreshVoices()
-    #expect(reader.voices.first?.language == language)
+    let store = TestDefaults(provider)
+    if isUpdate { store.set(true, forKey: "introduced") }
+    // The second launch is no update any more.
+    for _ in 1...2 {
+        let reader = Reader(store: store, speech: SpeechEngine(files: helper.files))
+        reader.refreshVoices()
+        #expect(reader.voices.first?.language == (kokoro == nil ? "it-IT" : "it"))
+        if let kokoro { #expect(reader.voice == kokoro) }
+        // Until Kokoro is downloaded, a Mac voice reads in the same language.
+        try FileManager.default.removeItem(at: helper.files.data)
+        reader.refreshVoices()
+        #expect(reader.voices.first?.language == language)
+        #expect(reader.preferences.voices["kokoro"] == (isUpdate ? kokoro : nil))
+        try helper.install(.full)
+        store.set(2, forKey: "introduced")
+    }
+}
+
+/// An update can lose its access, and then it still looks new at the next launch.
+@Test @MainActor func aFirstVoiceChosenAfterTheUpdateStays() throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper(""), store = TestDefaults(.system)
+    defer { helper.remove() }
+    store.set(true, forKey: "introduced")
+    for _ in 1...2 {
+        let reader = Reader(store: store, checkAccess: { _ in false }, speech: SpeechEngine(files: helper.files))
+        reader.preferences.provider = .kokoro
+        #expect(reader.preferences.voices.isEmpty)
+    }
 }

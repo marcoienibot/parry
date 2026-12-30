@@ -39,7 +39,7 @@ private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: S
 
 @Test @MainActor func speechEngineRejectsEmptyInputAndOffersDistinctVoices() {
     let engine = SpeechEngine()
-    let voices = engine.voices(for: .kokoro)
+    let voices = engine.voices(for: .kokoro, startingWith: "en")
     #expect(voices.first?.id == "3")
     #expect(Set(voices.map(\.id)).count == voices.count)
     #expect(Set(voices.map(\.language)).count == 8)

@@ -225,6 +225,15 @@ struct Dwell {
         hasAnyAccess = checkAccess(nil)
         lostAccess = store.bool(forKey: "introduced") && !checkAccess(nil)
         preferences = Preferences.load(from: store)
+        // Versions that contained Kokoro stored `true` and started with Heart in every language.
+        // People who never changed that may read English, so she stays. It stays 1 while access is missing, so look once.
+        if store.integer(forKey: "introduced") == 1, !store.bool(forKey: "keptHeart") {
+            store.set(true, forKey: "keptHeart")
+            if preferences.provider == .kokoro, preferences.voices["kokoro"] == nil {
+                preferences.voices["kokoro"] = "3"
+                preferences.save(to: store)
+            }
+        }
         refreshAccessScope()
         for (quality, data) in kokoroData {
             data.onInstall = { [weak self] in self?.installedKokoro(quality) }
@@ -329,7 +338,8 @@ struct Dwell {
         // While Kokoro is missing, a Mac voice for the same language takes over from its voice.
         let kokoro = speech.voices(for: .kokoro)
         let missing = kokoro.first { $0.id == preferences.voices[preferences.providerID] } ?? kokoro[0]
-        voices = inventory ?? speech.voices(for: provider, startingWith: preferences.provider == .kokoro ? missing.language : nil)
+        voices = inventory ?? (provider == .kokoro ? kokoro
+            : speech.voices(for: .system, startingWith: preferences.provider == .kokoro ? missing.language : nil))
         if let match = availableVoice(previewVoice), match != previewVoice { previewVoice = match }
     }
 
