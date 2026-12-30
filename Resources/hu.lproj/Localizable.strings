@@ -25,7 +25,7 @@
 "launchAtLogin" = "Megnyitás bejelentkezéskor";
 "loginApproval" = "Engedélyezés a Rendszerbeállításokban…";
 "loginFailed" = "A bejelentkezéskori megnyitás módosítása sikertelen";
-"loginItems" = "Bejelentkezési elemek megnyitása…";
+"loginItems" = "Indítóelemek megnyitása…";
 "resetLogin" = "A megnyitás bejelentkezéskor ki lesz kapcsolva.";
 "loginInstall" = "Másolja a parry alkalmazást az Alkalmazások mappába, majd nyissa meg onnan.";
 "shortcut" = "Billentyűparancs";

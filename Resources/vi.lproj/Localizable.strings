@@ -1,6 +1,6 @@
 "general" = "Cài đặt chung";
 "readingPage" = "Đọc";
-"voice" = "Giọng đọc";
+"voice" = "Giọng nói";
 "highlight" = "Tô sáng";
 "permissions" = "Quyền truy cập";
 "search" = "Tìm kiếm";
@@ -39,8 +39,8 @@
 "resetAll" = "Khôi phục mặc định…";
 "resetPrompt" = "Đặt lại tất cả cài đặt của parry? Các quyền trong macOS sẽ không thay đổi.";
 "provider" = "Nhà cung cấp";
-"system" = "Giọng đọc của Mac";
-"siriHelp" = "macOS không cho phép ứng dụng của bên thứ ba sử dụng giọng đọc của Siri.";
+"system" = "Giọng nói của Mac";
+"siriHelp" = "macOS không cho phép ứng dụng của bên thứ ba sử dụng giọng nói của Siri.";
 "voiceLanguage" = "Ngôn ngữ";
 "defaultVoice" = "Mặc định";
 "novelty" = "Giọng vui nhộn";
@@ -85,8 +85,8 @@
 "ready" = "Sẵn sàng";
 "guide" = "Chọn văn bản hoặc trỏ vào vị trí bạn muốn bắt đầu đọc, sau đó nhấn phím tắt.";
 "introduction" = "Hiện phần giới thiệu";
-"chooseVoice" = "Chọn giọng đọc";
-"chooseVoiceHelp" = "parry đọc to văn bản trong các ứng dụng của bạn. Hãy chọn giọng đọc nói ngôn ngữ của văn bản.";
+"chooseVoice" = "Chọn giọng nói";
+"chooseVoiceHelp" = "parry đọc to văn bản trong các ứng dụng của bạn. Hãy chọn giọng nói hợp với ngôn ngữ của văn bản.";
 "allowReading" = "Cho phép đọc trong các ứng dụng khác";
 "allowReadingHelp" = "parry cần quyền này để tìm văn bản bạn muốn nghe. Văn bản luôn ở trên máy Mac này.";
 "tryIt" = "Dùng thử";

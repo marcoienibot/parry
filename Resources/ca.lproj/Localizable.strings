@@ -27,7 +27,7 @@
 "loginFailed" = "No s’ha pogut canviar l’opció d’obrir en iniciar la sessió";
 "loginItems" = "Obre els ítems d’inici de sessió…";
 "resetLogin" = "L’obertura en iniciar la sessió es desactivarà.";
-"loginInstall" = "Copia el parry a la carpeta Aplicacions i obre’l des d’allà.";
+"loginInstall" = "Copia el parry a la carpeta Apps i obre’l des d’allà.";
 "shortcut" = "Drecera de teclat";
 "shortcutHelp" = "Prem-la una vegada per llegir i una altra per aturar la lectura. El text seleccionat té prioritat.";
 "startReadingFrom" = "Comença a llegir des de";
@@ -37,7 +37,7 @@
 "taken" = "La drecera no està disponible. Prova’n una altra.";
 "reset" = "Restableix";
 "resetAll" = "Restaura els valors per omissió…";
-"resetPrompt" = "Vols restablir tots els ajustos de parry? Els permisos del macOS no canviaran.";
+"resetPrompt" = "Vols restablir tota la configuració de parry? Els permisos del macOS no canviaran.";
 "provider" = "Proveïdor";
 "system" = "Veus del Mac";
 "siriHelp" = "macOS no permet que les apps de tercers facin servir les veus de Siri.";
@@ -73,7 +73,7 @@
 "screenHelp" = "Opcional. Reconeix text en imatges i en apps que no donen accés al text. Les imatges es queden en aquest Mac.";
 "accessSteps" = "Fes clic a +, selecciona parry i tria de quines apps pot llegir el text.";
 "addAppsSteps" = "Per llegir text de més apps, fes clic a ⓘ al costat de parry i després a + per afegir-les.";
-"appAccess" = "Cal permís per llegir el text de %@.";
+"appAccess" = "Cal permís per llegir el text de l’app %@.";
 "appAccessSteps" = "Fes clic a ⓘ al costat de parry i comprova l’accés a %@. Si l’app no és a la llista, afegeix-la amb +.";
 "enableSteps" = "Activa parry i torna’l a obrir si se’t demana.";
 "allowed" = "Permès";

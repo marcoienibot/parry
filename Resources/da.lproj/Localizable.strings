@@ -27,7 +27,7 @@
 "loginFailed" = "Kunne ikke ændre Åbn ved login";
 "loginItems" = "Åbn Loginemner…";
 "resetLogin" = "Åbning ved login slås fra.";
-"loginInstall" = "Kopiér parry til mappen Programmer, og åbn den derfra.";
+"loginInstall" = "Kopiér parry til mappen Apps, og åbn den derfra.";
 "shortcut" = "Tastaturgenvej";
 "shortcutHelp" = "Tryk én gang for at læse op og igen for at stoppe. Markeret tekst har forrang.";
 "startReadingFrom" = "Start oplæsning fra";

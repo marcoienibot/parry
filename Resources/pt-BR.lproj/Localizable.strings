@@ -22,11 +22,11 @@
 "delay" = "Tempo de espera";
 "banner" = "Mostrar controles durante a leitura";
 "bannerHelp" = "Pause, pule frases ou mude a velocidade. Arraste os controles para movê-los, ou uma borda para redimensioná-los.";
-"launchAtLogin" = "Abrir ao iniciar sessão";
+"launchAtLogin" = "Abrir no Início da Sessão";
 "loginApproval" = "Permitir nos Ajustes do Sistema…";
-"loginFailed" = "Não foi possível alterar a opção Abrir ao iniciar sessão";
+"loginFailed" = "Não foi possível alterar a opção Abrir no Início da Sessão";
 "loginItems" = "Abrir Itens de Início…";
-"resetLogin" = "A abertura ao iniciar sessão será desativada.";
+"resetLogin" = "A abertura no início da sessão será desativada.";
 "loginInstall" = "Copie o parry para a pasta Aplicativos e abra-o a partir dessa pasta.";
 "shortcut" = "Atalho de teclado";
 "shortcutHelp" = "Pressione uma vez para ler e novamente para parar. O texto selecionado tem prioridade.";
@@ -69,7 +69,7 @@
 "opacity" = "Opacidade";
 "access" = "Acessibilidade";
 "accessHelp" = "Permita que o parry leia a seleção ou o texto desde a posição do cursor até o fim.";
-"screen" = "Gravação da tela";
+"screen" = "Gravação de Tela";
 "screenHelp" = "Opcional. Reconhece texto em imagens e em apps que não dão acesso ao texto. As imagens ficam neste Mac.";
 "accessSteps" = "Clique em +, selecione parry e escolha de quais apps ele pode ler o texto.";
 "addAppsSteps" = "Para ler o texto de mais apps, clique em ⓘ ao lado de parry e depois em + para adicioná-los.";

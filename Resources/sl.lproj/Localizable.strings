@@ -15,7 +15,7 @@
 "nextSentence" = "Naslednji stavek";
 "slower" = "Počasneje";
 "faster" = "Hitreje";
-"settings" = "Nastavitve…";
+"settings" = "Nastavitve\U00A0…";
 "quit" = "Zapri parry";
 "hover" = "Beri ob mirovanju kazalca";
 "hoverHelp" = "Kazalec zadržite pri miru na mestu, kjer želite začeti branje.";
@@ -23,9 +23,9 @@
 "banner" = "Pokaži upravljalne gumbe med branjem";
 "bannerHelp" = "Začasno ustavite branje, preskakujte stavke ali spremenite hitrost. Povlecite gumbe, da jih premaknete, ali rob, da spremenite njihovo velikost.";
 "launchAtLogin" = "Odpri ob prijavi";
-"loginApproval" = "Dovoli v Nastavitvah sistema …";
+"loginApproval" = "Dovoli v Nastavitvah sistema\U00A0…";
 "loginFailed" = "Odpiranja ob prijavi ni bilo mogoče spremeniti";
-"loginItems" = "Odpri prijavne elemente …";
+"loginItems" = "Odpri elemente prijave\U00A0…";
 "resetLogin" = "Odpiranje ob prijavi bo izklopljeno.";
 "loginInstall" = "Kopirajte parry v mapo Aplikacije in ga odprite iz te mape.";
 "shortcut" = "Bližnjica na tipkovnici";
@@ -36,7 +36,7 @@
 "invalid" = "Uporabite črko ali številko skupaj s tipko ⌘, ⌥ ali ⌃.";
 "taken" = "Bližnjica ni na voljo. Poskusite drugo.";
 "reset" = "Ponastavi";
-"resetAll" = "Obnovi privzete nastavitve…";
+"resetAll" = "Obnovi privzete nastavitve\U00A0…";
 "resetPrompt" = "Ponastavim vse nastavitve aplikacije parry? Dovoljenja v macOS se ne bodo spremenila.";
 "provider" = "Ponudnik";
 "system" = "Glasovi v Macu";
@@ -50,7 +50,7 @@
 "tryPremium" = "Za naravnejši govor poskusite prvovrsten glas";
 "downloadVoices" = "Prenesi več glasov";
 "voiceSteps" = "V razdelku Dostopnost → Branje in govorjenje kliknite ⓘ poleg možnosti Sistemski glas. Prenesite prvovrsten glas ali, če ta ni na voljo, izboljšan glas. Nato ga izberite tukaj.";
-"useVoice" = "Uporabi %@";
+"useVoice" = "Uporabi glas %@";
 "quality" = "Kakovost";
 "fullPrecision" = "Polna natančnost";
 "lessMemory" = "Manj pomnilnika";
@@ -81,7 +81,7 @@
 "missing" = "Za branje besedila v drugih aplikacijah odobrite dostop do funkcij dostopnosti.";
 "empty" = "Besedila ni mogoče najti";
 "failed" = "Besedila ni bilo mogoče prebrati. Poskusite drug glas.";
-"reading" = "Branje…";
+"reading" = "Branje\U00A0…";
 "ready" = "Pripravljeno";
 "guide" = "Izberite besedilo ali pokažite, kje želite začeti branje, in pritisnite bližnjico na tipkovnici.";
 "introduction" = "Prikaži uvod";
@@ -99,13 +99,13 @@
 "done" = "Končano";
 "version" = "Različica";
 "sourceCode" = "Izvorna koda";
-"checkUpdates" = "Preveri posodobitve …";
+"checkUpdates" = "Preveri posodobitve\U00A0…";
 "updateHelp" = "parry nikoli ne preverja posodobitev samodejno.";
-"checkingUpdates" = "Preverjanje posodobitev …";
+"checkingUpdates" = "Preverjanje posodobitev\U00A0…";
 "upToDate" = "parry je posodobljen";
 "updateAvailable" = "Na voljo je parry %@";
 "openReleases" = "Odpri stran z izdajami";
 "updateFailed" = "Posodobitev ni bilo mogoče preveriti.";
 "installUpdate" = "Namesti in znova zaženi";
-"installingUpdate" = "Nameščanje posodobitve…";
+"installingUpdate" = "Nameščanje posodobitve\U00A0…";
 "installFailed" = "Posodobitve ni bilo mogoče namestiti.";

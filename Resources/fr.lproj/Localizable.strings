@@ -22,11 +22,11 @@
 "delay" = "Délai de survol";
 "banner" = "Afficher les commandes pendant la lecture";
 "bannerHelp" = "Mettez en pause, changez de phrase ou de vitesse. Faites glisser les commandes pour les déplacer, ou un bord pour les redimensionner.";
-"launchAtLogin" = "Ouvrir à l’ouverture de session";
+"launchAtLogin" = "Ouvrir avec la session";
 "loginApproval" = "Autoriser dans Réglages Système…";
-"loginFailed" = "Impossible de modifier le réglage de lancement à l’ouverture de session";
-"loginItems" = "Ouvrir les éléments d’ouverture…";
-"resetLogin" = "parry ne s’ouvrira plus à l’ouverture de session.";
+"loginFailed" = "Impossible de modifier le réglage «\U00A0Ouvrir avec la session\U00A0»";
+"loginItems" = "Ouvrir «\U00A0Ouverture\U00A0»…";
+"resetLogin" = "parry ne s’ouvrira plus avec la session.";
 "loginInstall" = "Copiez parry dans le dossier Applications et ouvrez-le depuis ce dossier.";
 "shortcut" = "Raccourci clavier";
 "shortcutHelp" = "Appuyez une fois pour lire et une autre fois pour arrêter. Le texte sélectionné est prioritaire.";
@@ -37,7 +37,7 @@
 "taken" = "Raccourci indisponible. Essayez-en un autre.";
 "reset" = "Réinitialiser";
 "resetAll" = "Rétablir les réglages par défaut…";
-"resetPrompt" = "Réinitialiser tous les réglages de parry ? Les autorisations de macOS resteront inchangées.";
+"resetPrompt" = "Réinitialiser tous les réglages de parry\U00A0? Les autorisations de macOS resteront inchangées.";
 "provider" = "Fournisseur";
 "system" = "Voix du Mac";
 "siriHelp" = "macOS ne permet pas aux apps tierces d’utiliser les voix de Siri.";
@@ -47,9 +47,9 @@
 "basic" = "Basique";
 "enhanced" = "Premium";
 "premium" = "De qualité";
-"tryPremium" = "Essayez une voix « de qualité » pour une lecture plus naturelle";
+"tryPremium" = "Essayez une voix «\U00A0de qualité\U00A0» pour une lecture plus naturelle";
 "downloadVoices" = "Télécharger d’autres voix";
-"voiceSteps" = "Dans Accessibilité → Lire et énoncer, cliquez sur ⓘ à côté de « Voix système ». Téléchargez une voix « de qualité » ou, à défaut, une voix « premium ». Sélectionnez-la ensuite ici.";
+"voiceSteps" = "Dans Accessibilité → Lire et énoncer, cliquez sur ⓘ à côté de «\U00A0Voix système\U00A0». Téléchargez une voix «\U00A0de qualité\U00A0» ou, à défaut, une voix «\U00A0premium\U00A0». Sélectionnez-la ensuite ici.";
 "useVoice" = "Utiliser %@";
 "quality" = "Qualité";
 "fullPrecision" = "Pleine précision";
@@ -90,7 +90,7 @@
 "allowReading" = "Autorisez la lecture dans d’autres apps";
 "allowReadingHelp" = "parry en a besoin pour trouver le texte que vous voulez entendre. Le texte reste sur ce Mac.";
 "tryIt" = "Essayez";
-"itWorks" = "Ça marche !";
+"itWorks" = "Ça marche\U00A0!";
 "menuBar" = "parry se trouve dans la barre des menus. Ouvrez son menu pour mettre la lecture en pause ou modifier les réglages.";
 "step" = "Étape %1$@ sur %2$@";
 "back" = "Retour";

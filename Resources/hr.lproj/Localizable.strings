@@ -25,10 +25,10 @@
 "launchAtLogin" = "Otvori pri prijavi";
 "loginApproval" = "Dopusti u Postavkama sustava…";
 "loginFailed" = "Nije moguće promijeniti otvaranje pri prijavi";
-"loginItems" = "Otvori stavke prijave…";
+"loginItems" = "Otvori stavke za prijavu…";
 "resetLogin" = "Otvaranje pri prijavi bit će isključeno.";
 "loginInstall" = "Kopirajte parry u mapu Aplikacije i otvorite ga odande.";
-"shortcut" = "Prečac na tipkovnici";
+"shortcut" = "Prečac tipkovnice";
 "shortcutHelp" = "Pritisnite jednom za čitanje i ponovno za zaustavljanje. Odabrani tekst ima prednost.";
 "startReadingFrom" = "Početak čitanja";
 "record" = "Snimi prečac";
@@ -50,7 +50,7 @@
 "tryPremium" = "Isprobajte vrhunski glas za prirodniji govor";
 "downloadVoices" = "Preuzmite još glasova";
 "voiceSteps" = "U odjeljku Pristupačnost → Čitanje i govorenje kliknite ⓘ uz Glas sustava. Preuzmite vrhunski glas ili, ako nije dostupan, poboljšani glas. Zatim ga odaberite ovdje.";
-"useVoice" = "Koristi %@";
+"useVoice" = "Koristi glas %@";
 "quality" = "Kvaliteta";
 "fullPrecision" = "Puna preciznost";
 "lessMemory" = "Manje memorije";

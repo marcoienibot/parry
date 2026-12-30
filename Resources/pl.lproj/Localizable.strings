@@ -22,11 +22,11 @@
 "delay" = "Opóźnienie po wskazaniu";
 "banner" = "Pokazuj przyciski sterowania podczas czytania";
 "bannerHelp" = "Wstrzymuj czytanie, pomijaj zdania lub zmieniaj szybkość. Przeciągnij przyciski, aby je przenieść, albo krawędź, aby zmienić ich rozmiar.";
-"launchAtLogin" = "Otwieraj przy logowaniu";
+"launchAtLogin" = "Otwieraj podczas logowania";
 "loginApproval" = "Zatwierdź w Ustawieniach systemowych…";
-"loginFailed" = "Nie udało się zmienić ustawienia otwierania przy logowaniu";
+"loginFailed" = "Nie udało się zmienić ustawienia otwierania podczas logowania";
 "loginItems" = "Otwórz rzeczy otwierane podczas logowania…";
-"resetLogin" = "Otwieranie przy logowaniu zostanie wyłączone.";
+"resetLogin" = "Otwieranie podczas logowania zostanie wyłączone.";
 "loginInstall" = "Skopiuj parry do folderu Aplikacje i otwórz z tego folderu.";
 "shortcut" = "Skrót klawiszowy";
 "shortcutHelp" = "Naciśnij raz, aby rozpocząć czytanie, i ponownie, aby je zatrzymać. Zaznaczony tekst ma pierwszeństwo.";
@@ -50,7 +50,7 @@
 "tryPremium" = "Wypróbuj głos premium, aby uzyskać bardziej naturalne brzmienie";
 "downloadVoices" = "Pobierz więcej głosów";
 "voiceSteps" = "W sekcji Dostępność → Czytaj i mów kliknij ⓘ obok pozycji Głos systemowy. Pobierz głos premium, a jeśli nie jest dostępny, głos rozszerzony. Następnie wybierz go tutaj.";
-"useVoice" = "Użyj %@";
+"useVoice" = "Użyj głosu %@";
 "quality" = "Jakość";
 "fullPrecision" = "Pełna precyzja";
 "lessMemory" = "Mniej pamięci";

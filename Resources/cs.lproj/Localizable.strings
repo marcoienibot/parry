@@ -25,7 +25,7 @@
 "launchAtLogin" = "Spustit při přihlášení";
 "loginApproval" = "Povolit v Nastavení systému…";
 "loginFailed" = "Spouštění při přihlášení se nepodařilo změnit";
-"loginItems" = "Otevřít přihlašovací položky…";
+"loginItems" = "Otevřít položky přihlášení…";
 "resetLogin" = "Spouštění při přihlášení se vypne.";
 "loginInstall" = "Zkopírujte parry do složky Aplikace a spusťte ho odtud.";
 "shortcut" = "Klávesová zkratka";
@@ -50,7 +50,7 @@
 "tryPremium" = "Pro přirozenější přednes vyzkoušejte prémiový hlas";
 "downloadVoices" = "Stáhnout další hlasy";
 "voiceSteps" = "V části Zpřístupnění → Čtení a mluvení klikněte na ⓘ u položky Hlas systému. Stáhněte si prémiový hlas, nebo pokud není k dispozici, vylepšenou verzi. Potom ho zde vyberte.";
-"useVoice" = "Použít %@";
+"useVoice" = "Použít hlas %@";
 "quality" = "Kvalita";
 "fullPrecision" = "Plná přesnost";
 "lessMemory" = "Nižší spotřeba paměti";
