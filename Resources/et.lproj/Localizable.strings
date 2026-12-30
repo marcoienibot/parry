@@ -4,6 +4,7 @@
 "highlight" = "Esiletõstmine";
 "permissions" = "Õigused";
 "search" = "Otsi";
+"clearSearch" = "Tühjenda otsing";
 "noResults" = "Tulemusi pole";
 "readNow" = "Loe kohe ette";
 "stop" = "Peata ettelugemine";

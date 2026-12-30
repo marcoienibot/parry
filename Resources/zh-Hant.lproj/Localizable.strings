@@ -4,6 +4,7 @@
 "highlight" = "醒目提示";
 "permissions" = "權限";
 "search" = "搜尋";
+"clearSearch" = "清除搜尋";
 "noResults" = "沒有結果";
 "readNow" = "立即朗讀";
 "stop" = "停止朗讀";

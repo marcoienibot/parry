@@ -4,6 +4,7 @@
 "highlight" = "হাইলাইট";
 "permissions" = "অনুমতি";
 "search" = "খুঁজুন";
+"clearSearch" = "অনুসন্ধান মুছুন";
 "noResults" = "কোনো ফলাফল নেই";
 "readNow" = "এখনই পড়ুন";
 "stop" = "পড়া বন্ধ করুন";

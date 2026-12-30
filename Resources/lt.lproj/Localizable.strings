@@ -4,6 +4,7 @@
 "highlight" = "Paryškinimas";
 "permissions" = "Leidimai";
 "search" = "Ieškoti";
+"clearSearch" = "Išvalyti paiešką";
 "noResults" = "Rezultatų nėra";
 "readNow" = "Skaityti dabar";
 "stop" = "Stabdyti skaitymą";

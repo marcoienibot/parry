@@ -4,6 +4,7 @@
 "highlight" = "Markering";
 "permissions" = "Behörigheter";
 "search" = "Sök";
+"clearSearch" = "Rensa sökning";
 "noResults" = "Inga träffar";
 "readNow" = "Läs upp nu";
 "stop" = "Stoppa uppläsning";

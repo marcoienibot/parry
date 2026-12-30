@@ -83,8 +83,9 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L("search"), text: $query).textFieldStyle(.plain).focused(focus)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("reset"))
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").padding(5).contentShape(.rect) }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L("clearSearch"))
+                    .padding(-5) // Clicks also count around the symbol, up to the end of the text.
             }
         }
         .padding(.horizontal, 9).frame(height: 29)
@@ -248,8 +249,10 @@ struct Settings: View {
                                         Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Tint.checkmark)
                                     }
                                 }
+                                .padding(5).contentShape(.rect)
                         }.buttonStyle(.plain)
-                        .accessibilityLabel(Text([NSColor.systemYellow, .systemGreen, .systemBlue, .systemPurple, .systemRed][i].accessibilityName))
+                        .padding(-5) // Clicks also count around the circle.
+                        .accessibilityLabel(Tint.names[i])
                         .accessibilityAddTraits(reader.preferences.tint == tint ? [.isSelected] : [])
                     }
                     ColorPicker(L("color"), selection: Binding(get: { reader.preferences.tint.color },
@@ -380,7 +383,7 @@ struct PermissionRow: View {
         let deniedApp = permission == .access ? reader.deniedApp : nil
         let symbol = permission == .access ? "accessibility" : "text.viewfinder"
         let openSettings = Button(L("openSettings")) { reader.openPrivacy(permission) }
-            .accessibilityHint(L(key))
+            .accessibilityLabel(L("openSettings") + ", " + L(key))
         return HStack(alignment: .top, spacing: 14) {
             Image(systemName: deniedApp == nil ? symbol : "exclamationmark.triangle.fill")
                 .font(.system(size: 25)).foregroundStyle(deniedApp == nil ? Color.blue : .orange)

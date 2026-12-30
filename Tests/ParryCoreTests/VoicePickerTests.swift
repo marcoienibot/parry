@@ -279,6 +279,55 @@ func nodes(in parent: NSObject) -> [NSObject] {
     [parent] + (parent.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(nodes)
 }
 
+@Test @MainActor func smallButtonsHaveTheirOwnNameAndRoomToClick() async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let navigation = Navigation(), reader = Reader(store: TestDefaults(), checkAccess: { _ in false })
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 100, width: 735, height: 700), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = NSHostingView(rootView: Settings(reader: reader, navigation: navigation))
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let top = try #require(NSScreen.screens.first).frame.height
+    func buttons(on page: Page, _ names: [String]) async throws -> [CGRect] {
+        navigation.page = page
+        var frames = [String: CGRect](), found = [String]()
+        for _ in 0..<10 where !names.allSatisfy(found.contains) {
+            try await Task.sleep(for: .milliseconds(100))
+            let buttons = elements().filter { $0.role == kAXButtonRole }
+            found = buttons.compactMap { $0.value(kAXDescriptionAttribute) as? String }
+            for button in buttons { if let name = button.value(kAXDescriptionAttribute) as? String { frames[name] = button.frame } }
+        }
+        #expect(Set(found).count == found.count, "\(found)")
+        return try names.map { try #require(frames[$0], "\($0) \(found)") }
+    }
+    func click(_ x: CGFloat, _ y: CGFloat) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: window.convertPoint(fromScreen: CGPoint(x: x, y: top - y)), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1)))
+        }
+    }
+
+    navigation.query = L("permissions")
+    let clear = try await buttons(on: .permissions, ["clearSearch"].map(L) + ["access", "screen"].map { L("openSettings") + ", " + L($0) })[0]
+    let field = try #require(elements().first { $0.role == kAXTextFieldRole }?.frame)
+    // Sending a click to the text field would stop the test's run loop.
+    #expect(window.contentView?.hitTest(window.convertPoint(fromScreen: CGPoint(x: field.maxX - 1, y: top - clear.midY))) is NSTextField)
+    try click(field.maxX + 1, clear.midY - 11)
+    #expect(try await eventually { navigation.query.isEmpty })
+
+    // macOS can add a word such as “dark”.
+    #expect(zip(Tint.names, ["yellow", "green", "blue", "purple", "red"]).allSatisfy { $0.contains($1) }, "\(Tint.names)")
+    let swatches = try await buttons(on: .reading, Tint.names)
+    for (swatch, tint) in zip(swatches, Tint.palette).reversed() {
+        try click(swatch.midX + 11, swatch.midY + 11)
+        #expect(try await eventually { reader.preferences.tint == tint })
+    }
+}
+
 @Test @MainActor func theWholeRowExpandsTheDownloadInstructions() async throws {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })

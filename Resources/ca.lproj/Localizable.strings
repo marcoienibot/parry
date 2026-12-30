@@ -4,6 +4,7 @@
 "highlight" = "Ressaltat";
 "permissions" = "Permisos";
 "search" = "Cerca";
+"clearSearch" = "Esborra la cerca";
 "noResults" = "Cap resultat";
 "readNow" = "Llegeix ara";
 "stop" = "Atura la lectura";

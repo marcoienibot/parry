@@ -4,6 +4,7 @@
 "highlight" = "Nabarmentzea";
 "permissions" = "Baimenak";
 "search" = "Bilatu";
+"clearSearch" = "Garbitu bilaketa";
 "noResults" = "Ez dago emaitzarik";
 "readNow" = "Irakurri orain";
 "stop" = "Gelditu irakurketa";

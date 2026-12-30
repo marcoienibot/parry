@@ -4,6 +4,7 @@
 "highlight" = "Истицање";
 "permissions" = "Дозволе";
 "search" = "Претрага";
+"clearSearch" = "Обриши претрагу";
 "noResults" = "Нема резултата";
 "readNow" = "Читај сада";
 "stop" = "Заустави читање";

@@ -4,6 +4,7 @@
 "highlight" = "Realce";
 "permissions" = "Permissões";
 "search" = "Pesquisar";
+"clearSearch" = "Limpar pesquisa";
 "noResults" = "Sem resultados";
 "readNow" = "Ler agora";
 "stop" = "Parar leitura";

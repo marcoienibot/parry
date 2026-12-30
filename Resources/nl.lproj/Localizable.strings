@@ -4,6 +4,7 @@
 "highlight" = "Markering";
 "permissions" = "Bevoegdheden";
 "search" = "Zoek";
+"clearSearch" = "Wis zoekopdracht";
 "noResults" = "Geen resultaten";
 "readNow" = "Lees nu voor";
 "stop" = "Stop voorlezen";

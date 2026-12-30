@@ -4,6 +4,7 @@
 "highlight" = "ไฮไลต์";
 "permissions" = "สิทธิ์";
 "search" = "ค้นหา";
+"clearSearch" = "ล้างการค้นหา";
 "noResults" = "ไม่พบผลลัพธ์";
 "readNow" = "อ่านตอนนี้";
 "stop" = "หยุดอ่าน";

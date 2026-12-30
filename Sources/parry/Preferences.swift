@@ -23,6 +23,11 @@ struct Tint: Codable, Equatable {
         Tint(1, 0.75, 0.03), Tint(0.06, 0.77, 0.54), Tint(0.04, 0.66, 1),
         Tint(0.57, 0.35, 1), Tint(1, 0.25, 0.41)
     ]
+    /// The names of the palette. macOS calls its green “bright blue green” and its purple “indigo”, so these are
+    /// similar colors with a plain name.
+    static let names = [
+        Tint(0.8, 0.8, 0.15), Tint(0.05, 0.65, 0), Tint(0.3, 0.4, 1), Tint(0.7, 0.35, 0.95), Tint(1, 0.3, 0.35)
+    ].map { NSColor($0.color).accessibilityName }
 }
 
 struct Preferences: Codable, Equatable {

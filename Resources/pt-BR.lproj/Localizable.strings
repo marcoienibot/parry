@@ -4,6 +4,7 @@
 "highlight" = "Destaque";
 "permissions" = "Permissões";
 "search" = "Buscar";
+"clearSearch" = "Limpar busca";
 "noResults" = "Nenhum resultado";
 "readNow" = "Ler agora";
 "stop" = "Parar leitura";
