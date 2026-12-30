@@ -43,7 +43,6 @@
 "downloadVoices" = "Last ned flere stemmer";
 "voiceSteps" = "Klikk på ⓘ ved siden av Systemstemme under Tilgjengelighet → Opplesing og tale. Last ned en premiumstemme eller en forbedret stemme hvis det ikke finnes en premiumstemme. Velg den deretter her.";
 "useVoice" = "Bruk %@";
-"local" = "Talen genereres på denne Macen.";
 "quality" = "Kvalitet";
 "fullPrecision" = "Full presisjon";
 "lessMemory" = "Mindre minne";

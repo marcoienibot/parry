@@ -43,7 +43,6 @@
 "downloadVoices" = "下載更多聲音";
 "voiceSteps" = "在「輔助使用」→「閱讀與朗讀」中，按一下「系統聲音」旁的 ⓘ。下載高音質聲音，若沒有，可下載增強音質聲音。然後在此選取下載的聲音。";
 "useVoice" = "使用%@";
-"local" = "語音會在這部 Mac 上產生。";
 "quality" = "音質";
 "fullPrecision" = "全精度";
 "lessMemory" = "節省記憶體";

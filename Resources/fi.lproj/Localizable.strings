@@ -43,7 +43,6 @@
 "downloadVoices" = "Lataa lisää ääniä";
 "voiceSteps" = "Avaa Käyttöapu → Lue ja puhu ja klikkaa Järjestelmän puheääni ‑kohdan vieressä olevaa ⓘ-painiketta. Lataa korkealaatuinen ääni tai, jos sellaista ei ole, parannettu ääni. Valitse se sitten tästä.";
 "useVoice" = "Käytä ääntä %@";
-"local" = "Puhe tuotetaan tällä Macilla.";
 "quality" = "Laatu";
 "fullPrecision" = "Täysi tarkkuus";
 "lessMemory" = "Pienempi muistinkäyttö";

@@ -43,7 +43,6 @@
 "downloadVoices" = "Weitere Stimmen laden";
 "voiceSteps" = "Klicke unter „Bedienungshilfen“ → „Lesen & Sprechen“ neben „Systemstimme“ auf ⓘ. Lade eine Premium-Stimme oder, falls keine verfügbar ist, eine erweiterte Stimme. Wähle sie anschließend hier aus.";
 "useVoice" = "%@ verwenden";
-"local" = "Die Sprache wird auf diesem Mac erzeugt.";
 "quality" = "Qualität";
 "fullPrecision" = "Volle Präzision";
 "lessMemory" = "Weniger Speicher";

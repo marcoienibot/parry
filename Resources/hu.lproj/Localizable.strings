@@ -43,7 +43,6 @@
 "downloadVoices" = "További hangok letöltése";
 "voiceSteps" = "A Kisegítő lehetőségek → Felolvasás és kimondás részen kattintson a Rendszer beszédhangja melletti ⓘ gombra. Töltsön le egy prémium hangot, vagy ha nincs ilyen, egy továbbfejlesztettet. Ezután válassza ki itt.";
 "useVoice" = "%@ használata";
-"local" = "A beszéd ezen a Macen jön létre.";
 "quality" = "Minőség";
 "fullPrecision" = "Teljes pontosság";
 "lessMemory" = "Kevesebb memória";

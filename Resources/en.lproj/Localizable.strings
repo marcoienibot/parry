@@ -43,7 +43,6 @@
 "downloadVoices" = "Download more voices";
 "voiceSteps" = "In Accessibility → Read & Speak, click ⓘ next to System voice. Download a Premium voice, or an Enhanced voice if Premium isn’t available. Then select it here.";
 "useVoice" = "Use %@";
-"local" = "Speech is generated on this Mac.";
 "quality" = "Quality";
 "fullPrecision" = "Full precision";
 "lessMemory" = "Less memory";

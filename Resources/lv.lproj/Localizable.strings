@@ -43,7 +43,6 @@
 "downloadVoices" = "Lejupielādēt citas balsis";
 "voiceSteps" = "Sadaļā Pieejamība → Read & Speak noklikšķiniet uz ⓘ blakus System voice. Lejupielādējiet Premium balsi vai, ja tā nav pieejama, uzlaboto balsi. Pēc tam izvēlieties to šeit.";
 "useVoice" = "Izmantot %@";
-"local" = "Runa tiek ģenerēta šajā Mac datorā.";
 "quality" = "Kvalitāte";
 "fullPrecision" = "Pilna precizitāte";
 "lessMemory" = "Mazāk atmiņas";

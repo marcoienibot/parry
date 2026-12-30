@@ -43,7 +43,6 @@
 "downloadVoices" = "Tải thêm giọng nói";
 "voiceSteps" = "Trong Trợ năng → Đọc & Nói, bấm vào ⓘ bên cạnh Giọng nói của hệ thống. Tải về giọng nói cao cấp hoặc giọng nói nâng cao nếu không có giọng cao cấp. Sau đó chọn giọng đó tại đây.";
 "useVoice" = "Dùng %@";
-"local" = "Giọng nói được tạo trên máy Mac này.";
 "quality" = "Chất lượng";
 "fullPrecision" = "Độ chính xác đầy đủ";
 "lessMemory" = "Ít bộ nhớ hơn";

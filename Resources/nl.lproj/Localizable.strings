@@ -43,7 +43,6 @@
 "downloadVoices" = "Meer stemmen downloaden";
 "voiceSteps" = "Klik in Toegankelijkheid → Lezen en spreken op ⓘ naast ‘Systeemstem’. Download een premiumstem of, als die er niet is, een verbeterde stem. Selecteer de stem daarna hier.";
 "useVoice" = "Gebruik %@";
-"local" = "De spraak wordt op deze Mac gegenereerd.";
 "quality" = "Kwaliteit";
 "fullPrecision" = "Volledige precisie";
 "lessMemory" = "Minder geheugen";

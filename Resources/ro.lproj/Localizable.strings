@@ -43,7 +43,6 @@
 "downloadVoices" = "Descărcați mai multe voci";
 "voiceSteps" = "În Accesibilitate → Citire și enunțare, faceți clic pe ⓘ lângă „Voce sistem”. Descărcați o voce premium sau, dacă nu este disponibilă, o voce îmbunătățită. Apoi selectați-o aici.";
 "useVoice" = "Utilizați %@";
-"local" = "Vorbirea este generată pe acest Mac.";
 "quality" = "Calitate";
 "fullPrecision" = "Precizie completă";
 "lessMemory" = "Mai puțină memorie";

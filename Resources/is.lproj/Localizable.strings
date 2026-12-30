@@ -43,7 +43,6 @@
 "downloadVoices" = "Sækja fleiri raddir";
 "voiceSteps" = "Í Aðgengi → Read & Speak skaltu smella á ⓘ við hliðina á „System voice“. Sæktu Premium-rödd eða endurbætta rödd ef Premium er ekki í boði. Veldu hana síðan hér.";
 "useVoice" = "Nota %@";
-"local" = "Talið er myndað á þessari Mac-tölvu.";
 "quality" = "Gæði";
 "fullPrecision" = "Full nákvæmni";
 "lessMemory" = "Minni minnisnotkun";
