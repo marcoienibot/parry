@@ -693,8 +693,8 @@ struct Dwell {
 
     func togglePause() {
         guard canPause else { return }
-        if isPaused { speech.resume() } else { speech.pause() }
-        keepReading()
+        // A voice that failed during the pause says so now.
+        if isPaused { keepReading(); speech.resume() } else { speech.pause(); keepReading() }
         updateBanner()
         // The menu can cover the word until it has closed, and the text may have moved during the pause.
         mark()
@@ -785,7 +785,7 @@ struct Dwell {
             case .failed: L("failed")
             }
             // Settings shows its own message below the sample.
-            if trigger == .shortcut, source == .external, let message { self.notice.show(message) }
+            if self.active == .shortcut, source == .external, let message { self.notice.show(message) }
             // A voice can fail while nobody looks at the pointer.
             if source == .sample || result == .failed { self.feedback = message }
             if self.pendingRead == nil { self.active = nil }
