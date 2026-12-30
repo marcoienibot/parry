@@ -235,6 +235,16 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     #expect(reader.voice == basic.id)
 }
 
+@Test @MainActor func kazakhVoicesSpeakKazakhWithoutATranslationOfTheInterface() {
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
+    reader.preferences.provider = .system
+    reader.refreshVoices([macVoice("aru", .default, name: "Aru", language: "kk-KZ"), macVoice("ava", .premium, name: "Ava")])
+    reader.voice = "aru"
+    #expect(reader.sample.hasPrefix("Жасыл тотықұс"))
+    reader.voice = "ava"
+    #expect(reader.sample == L("sample"))
+}
+
 @Test @MainActor func macVoiceSurvivesCompactIdentifierChangesAndRelaunch() throws {
     let store = TestDefaults()
     let fallback = macVoice("other", .default)
