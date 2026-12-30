@@ -115,7 +115,7 @@ struct VoiceGroup: Identifiable {
         var name = rowName(for: voice)
         if includeRegion { name += " · " + title }
         if let key = voice.sectionKey { name += " · " + L(key) }
-        return name
+        return LocalizedApplication.mark + name
     }
 }
 

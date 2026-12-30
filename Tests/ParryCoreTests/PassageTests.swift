@@ -112,6 +112,22 @@ func translationTable(_ language: String) throws -> [String: String] {
     return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
 }
 
+/// The first letter sets the direction of a text. Put \U200F in front of a text that begins with a name in Latin letters.
+@Test func rightToLeftTextsStartOnTheRight() throws {
+    func line(_ text: String) -> CTLine { CTLineCreateWithAttributedString(NSAttributedString(string: text)) }
+    for language in ["ar", "fa", "he", "ur"] {
+        let table = try translationTable(language)
+        for (key, text) in table {
+            let start = CTLineGetOffsetForStringIndex(line(text.replacingOccurrences(of: "%@", with: "Safari")), 0, nil)
+            #expect(start > 0, "\(language) \(key)")
+        }
+        let status = MenuStatus(reading: false, recording: false, accessWarning: table["missing"], shortcut: "⌥⌘R", feedback: nil)
+        let tip = "\u{200F}" + status.toolTip, end = tip.utf16.count
+        let keys = (end - 3..<end).map { CTLineGetOffsetForStringIndex(line(tip), $0, nil) }
+        #expect(keys == keys.sorted(), "\(language) \(keys)")
+    }
+}
+
 @Test func translationTablesCoverEverySetting() throws {
     let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "lproj" }
