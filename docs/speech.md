@@ -14,6 +14,8 @@ Kokoro reads “at 8:00” as “at eight o’clock” in English. A time on its
 
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 
+With an English voice, Kokoro reads “Mt. Everest” as “Mount Everest”, “Lt.”, “Sgt.”, “Capt.”, “Col.” and “Maj.” before a name as whole words, and “Roe v. Wade” and “Smith et al., 2019” without a stop.
+
 Outside Mandarin, Kokoro gets unit names such as “kilograms” for “kg” and “kilometres per hour” for “km/h” from macOS. In English, “35 mm film” keeps its symbol because the unit describes a noun.
 
 In Spanish and Portuguese, Kokoro reads “n.º 5” as “número 5” and “1.º” and “2.ª” as ordinals. In Spanish it also reads “1.er” and “3.er” as “primer” and “tercer”. In Hindi it reads the decimals of amounts like “₹1,23,456.75”.

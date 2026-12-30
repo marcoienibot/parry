@@ -4,6 +4,10 @@ enum SpeechAbbreviation {
         "dr.", "mr.", "mrs.", "ms.", "prof.", "st.", "rev.", "gen.", "sen.", "rep.", "gov.",
         "dra.", "sr.", "sra.", "srta.", "sig.", "dott.", "avv.", "ing.", "mme.", "mlle.", "डॉ.", "प्रो.",
     ]
+    /// English titles that are also units, books of the Bible or columns, as in “5 mt.” or “Col. 3”.
+    private static let ranks = [
+        "Mt.": "Mount", "Lt.": "Lieutenant", "Sgt.": "Sergeant", "Capt.": "Captain", "Col.": "Colonel", "Maj.": "Major", "Cpl.": "Corporal",
+    ]
     private static let connectors: Set<String> = ["e.g.", "i.e.", "vs.", "ee."]
     /// Part of the number that follows. “no.”, “mar.” and “APR.” are also words.
     private static let numbered: Set<String> = [
@@ -15,7 +19,7 @@ enum SpeechAbbreviation {
         "en": ["art.", "cap.", "fig.", "gen.", "rep.", "Sr."], "fr": ["art.", "cap.", "vol."], "es": ["gen."],
     ]
     /// These can end a sentence, like the initials of “U.S.” or “a.m.”, unless a lowercase word follows.
-    private static let trailing: Set<String> = ["etc.", "ecc.", "inc.", "corp.", "ltd.", "jr.", "sr.", "uu.", "ee.uu.", "cf.", "esp.", "incl.", "bzw."]
+    private static let trailing: Set<String> = ["etc.", "ecc.", "inc.", "corp.", "ltd.", "jr.", "sr.", "uu.", "ee.uu.", "cf.", "esp.", "incl.", "bzw.", "ph.d."]
     /// A letter after one of these is a label, as in “Plan B”, and not an initial.
     private static let labels: Set<String> = [
         "plan", "option", "group", "type", "class", "grade", "team", "part", "section", "appendix", "annex", "schedule",
@@ -51,6 +55,11 @@ enum SpeechAbbreviation {
         if connectors.contains(key) { return true }
         if !isWord, titles.contains(key) { return next == "He" || !opensSentence(next) }
         guard let first = next.first else { return false }
+        // “Roe v. Wade”, but not “see part v. Smith”.
+        if language == "en", !first.isNumber, ranks[word] != nil
+            || word == "v." && !first.isLowercase && (previous.first?.isLowercase != true || previous == "al.") {
+            return !opensSentence(next)
+        }
         if key == "al.", previous.lowercased() == "et" {
             return first.isLowercase || next.prefixMatch(of: #/[12][0-9]{3}(?![0-9])/#) != nil
         }
@@ -64,11 +73,14 @@ enum SpeechAbbreviation {
     /// eSpeak pauses at the period as if the sentence had ended.
     static func spoken(_ word: String, after previous: String, before next: String, in language: String) -> String? {
         if let number = number(word, in: language) { return number }
+        // eSpeak says the dots of “Ph.D.”.
+        if language == "en", word.contains("Ph.D.") { return word.replacing(#/Ph\.D\.(?!\w)/#, with: "PhD.") }
         let stem = String(stem(word)), key = stem.lowercased()
         guard word.last == ".", stem.filter({ $0 == "." }).count == 1, next.first?.isLowercase == false,
               continues(word, after: previous, before: next, in: language) else { return nil }
         // “Main St.”, “with MS.”, “20 ms.” and “mon prof.” can end a sentence. English and French titles have one capital.
         if key == "st.", previous.first?.isLowercase == false { return nil }
+        if let rank = ranks[stem] { return word.dropLast(stem.count) + rank }
         if titles.contains(key), stem != key.capitalized,
            stem != key || key == "ms." || ["en", "fr"].contains(language) { return nil }
         // “Jean M. Dupont” and “M. C. Escher” have an initial, “selon M. Dupont” has a title.
@@ -84,6 +96,14 @@ enum SpeechAbbreviation {
 
     private static func opensSentence(_ word: String) -> Bool {
         word.first?.isUppercase == true && !isInitial(word) && openers.contains(word.prefix { $0.isLetter }.lowercased())
+    }
+
+    /// eSpeak ends the sentence at “et al., 2019” and drops the comma of “Inc., which”, but it knows “e.g.”.
+    /// Use it after `spoken`, whose rules need the period.
+    static func droppingPeriodBeforeComma(_ word: String) -> String {
+        guard word.hasSuffix(".,"), !word.hasSuffix("..,"), !connectors.contains(String(stem(word).lowercased().dropLast()))
+        else { return word }
+        return word.dropLast(2) + ","
     }
 
     private static func isInitial(_ word: String) -> Bool {
