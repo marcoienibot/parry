@@ -18,19 +18,22 @@ import Testing
     #expect(navigation.results.isEmpty)
 }
 
-@Test func settingsSearchPutsTheTypedTitleOrSettingBeforeHelp() throws {
+@Test func settingsSearchFindsEveryPageAndSettingByItsName() throws {
     let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
     for language in folders.filter({ $0.pathExtension == "lproj" }).map({ $0.deletingPathExtension().lastPathComponent }) {
-        let labels = try translationTable(language)
-        for page in Page.allCases {
-            let title = try #require(labels[page.rawValue])
-            #expect(Page.results(for: " \(title)… ", localize: { labels[$0] ?? $0 }).first == page, "\(language) \(title)")
+        let table = try translationTable(language), localize = { table[$0] ?? $0 }
+        let titles = Page.allCases.map { localize($0.rawValue) }
+        let settings = Page.allCases.map { Set($0.terms.filter { !$0.hasSuffix("Help") }.map(localize)) }
+        for name in settings.reduce(Set(titles), { $0.union($1) }) {
+            let first = try #require(Page.results(for: " \(name.lowercased())… ", localize: localize).first), i = Page.allCases.firstIndex(of: first)!
+            // Two pages can have a setting of the same name, or one that is called like the other page.
+            #expect(titles.contains(name) ? titles[i] == name : settings[i].contains(name), "\(language) \(name) \(first)")
         }
-        // The help for the banner mentions the speed.
-        let speed = try #require(labels["speed"])
-        #expect(Page.results(for: speed, localize: { labels[$0] ?? $0 }).first == .reading, "\(language) \(speed)")
     }
     #expect(Page.results(for: "", localize: { $0 }) == Page.allCases)
+    // The start of the Thai word for permissions only differs from the one for color by its vowel sign.
+    let thai = try translationTable("th")
+    #expect(Page.results(for: "สิ", localize: { thai[$0] ?? $0 }).first == .permissions)
 }
 
 @Test func settingsSearchMatchesTranslatedLabelsAndTypedEllipses() {
