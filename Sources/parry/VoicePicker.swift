@@ -220,7 +220,7 @@ struct VoicePicker: View {
     }
 }
 
-private struct VoicePopover: View {
+struct VoicePopover: View {
     @ObservedObject var reader: Reader
     let groups: [VoiceGroup]
     let current: VoiceGroup
@@ -289,9 +289,16 @@ private struct VoicePopover: View {
             .overlay {
                 if sections.isEmpty { Text(L("noResults")).foregroundStyle(.secondary) }
             }
+            // The list covers the one below the sample.
+            if let feedback = reader.feedback {
+                Divider()
+                Text(feedback).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(12)
+            }
         }
         .frame(width: 400, height: 380)
-        .onAppear { searching = true }
+        .onAppear { searching = true; stopPreview() }
+        .onReceive(reader.$feedback.dropFirst().compactMap { $0 }) { AccessibilityNotification.Announcement($0).post() }
         .onReceive(NotificationCenter.default.publisher(for: .findVoice)) { _ in searching = true }
         .onChange(of: group.id) { query = ""; highlightedID = nil; stopPreview() }
         .onChange(of: query) { stopPreview() }
@@ -335,5 +342,6 @@ private struct VoicePopover: View {
 
     private func stopPreview() {
         if reader.previewVoice != nil { reader.stop() }
+        reader.clearPlaybackFeedback()
     }
 }

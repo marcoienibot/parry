@@ -269,6 +269,39 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     reopened.stop()
 }
 
+@Test @MainActor func aSampleThatFailsSaysSoInTheVoiceList() async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let helper = try FakeHelper("exit 1")
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { helper.remove() }
+    reader.refreshVoices()
+    let voice = try #require(reader.voices.first)
+    let groups = VoiceGroup.grouped(reader.voices, locale: Locale(identifier: "en"))
+    let view = NSHostingView(rootView: VoicePopover(reader: reader, groups: groups, current: try #require(groups.first { $0.id == voice.language })))
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 200, width: 400, height: 380), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = view
+    window.orderFrontRegardless()
+    defer { window.close() }
+    func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    /// The message below the list makes it shorter.
+    var height: CGFloat? { views(in: view).lazy.compactMap { ($0 as? NSTableView)?.enclosingScrollView?.frame.height }.first }
+    try #require(try await eventually { height != nil })
+    let full = try #require(height)
+    func fail() async throws {
+        reader.preview(voice)
+        #expect(reader.previewVoice == voice.id && reader.feedback == nil)
+        #expect(try await eventually { reader.feedback == L("failed") && (height ?? full) < full })
+    }
+    try await fail()
+    try await fail()
+    let field = try #require(views(in: view).lazy.compactMap { $0 as? NSTextField }.first { $0.isEditable })
+    window.makeFirstResponder(field)
+    (field.currentEditor() as? NSTextView)?.insertText("a", replacementRange: NSRange(location: 0, length: 0))
+    #expect(try await eventually { reader.feedback == nil && height == full })
+}
+
 /// SwiftUI has no elements for VoiceOver until something asks the app for them.
 func elements(in element: AXUIElement = AXUIElementCreateApplication(getpid())) -> [AXUIElement] {
     [element] + (element.value(kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { elements(in: $0) }
