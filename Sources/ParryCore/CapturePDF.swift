@@ -54,9 +54,7 @@ enum CapturePDF {
                     head = line
                 }
                 let match = run.replacingOccurrences(of: "\n", with: " ")
-                let place = flat.range(of: match, options: .literal)
-                guard place.length > 0, place.location >= end,
-                      flat.range(of: match, options: [.literal, .backwards]) == place else { return false }
+                guard let place = unique(match, in: flat, after: end) else { return false }
                 end = NSMaxRange(place)
                 let location = offset + place.location
                 text.replaceCharacters(in: NSRange(location: location, length: place.length), with: run)
@@ -79,6 +77,36 @@ enum CapturePDF {
         result.pointedCharacter = head.pointedCharacter
         result.sources = sources
         return .found(result)
+    }
+
+    // Every element shares the selection's text. Only the selected ones have local ranges.
+    static func selection(_ text: String, in document: AXUIElement) -> [TextSource] {
+        let selected = NSMutableString(string: text)
+        var sources = [TextSource](), end = 0
+        for page in visiblePages(in: document) {
+            guard page.role == "AXPage", (try? page.isProtected) == false else { break }
+            let done = walk(page) { element, role, _ in
+                // AXSelectedTextRange alone can be just the first of several disjoint ranges.
+                guard role == kAXStaticTextRole, let ranges = element.value(kAXSelectedTextRangesAttribute) as? [CFTypeRef],
+                      ranges.count == 1, let range = axRange(ranges[0]), range.length > 0,
+                      let part = try? element.string(in: range, of: { nil }),
+                      let place = unique(part, in: selected, after: end) else { return false }
+                sources.append(TextSource(element: element, text: part, location: range.location, start: place.location,
+                                          attribute: kAXSelectedTextAttribute, pdfPage: page))
+                end = NSMaxRange(place)
+                return end == selected.length
+            }
+            if done { break }
+        }
+        guard let current = document.value(kAXSelectedTextAttribute) as? String, current.utf16.elementsEqual(text.utf16) else { return [] }
+        return sources
+    }
+
+    private static func unique(_ part: String, in text: NSString, after end: Int) -> NSRange? {
+        let place = text.range(of: part, options: .literal)
+        guard place.length > 0, place.location >= end,
+              text.range(of: part, options: [.literal, .backwards]) == place else { return nil }
+        return place
     }
 
     private static func pageText(_ page: AXUIElement) -> String? {

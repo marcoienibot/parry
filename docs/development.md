@@ -25,6 +25,8 @@ Pages also have labels that only a screen reader should find, cut off to about o
 
 PDFKit answers a hit test with the shared document and can leave whole sentences out of its text elements near links. Capture reads each page’s attributed string and uses the elements only for positions and line breaks. A text has to match once on its page, in order, allowing a space for a wrap. An ambiguous start gives just the pointed line. Capture and highlighting both check the visible pages because hidden pages can report the same positions. With no visible page, the usual line and OCR fallbacks still apply. Capture asks for pages by index because asking for the next sibling turns the page. It stops at a page break after 200,000 UTF-16 units, at a missing or empty page, one over 65,536 units or after 750 ms. Hover stops after 20,000 units because each rest of the pointer can start another lookup.
 
+For a PDF selection, the shared document has the text but only the selected elements have ranges. Capture checks the visible pages until it reaches the end of the selection. It keeps a position where an element has a single selected range and its text matches exactly once, in order. Other parts are still read without a highlight.
+
 Capture only measures the pointed line. A passage remembers which element each part of its text came from, and `CapturePosition.swift` asks that element where a word is when it's spoken, then again every 250 ms. A lookup goes through these checks:
 
 1. Neither the element nor a parent protects its content. The parents are checked again after each click, scroll or app switch and within a second, together with the line that parry remembers for each element. A lookup that takes longer than that stops without a marker.
