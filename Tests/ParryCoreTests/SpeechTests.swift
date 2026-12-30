@@ -912,6 +912,9 @@ private func highlighted(_ source: String) -> [String] {
     ("35", "Costa $42 milioni o €3 mila, dalle 08:05 all'1:30.", "Costa 42 milioni di dollari o 3 mila euro, dalle 08 05 all'1 30."),
     ("35", "Costa €1 e £1. Vale $1 miliardo.", "Costa un euro e una sterlina. Vale un miliardo di dollari."),
     ("42", "R$ 20 às 14:30, R$ 3 bilhões às 2h, £1 às 2:30 h.", "20 reais às 14 30, 3 bilhões de reais às 2 horas, uma libra às 2 30 h."),
+    ("42", "No período 2023-2026, venceu por 2-1.", "No período 2023 a 2026, venceu por 2 a 1."),
+    ("42", "O placar foi 2-1.", "O placar foi 2 a 1."),
+    ("42", "2-1=1, 2023-10-12, 12-10-2023, 2023-2026-9", nil),
     ("42", "A empresa lucrou R$ 1 trilhão no ano.", "A empresa lucrou um trilhão de reais no ano."),
     // Shared scales, fractions, currencies that follow, other languages' scales, signs and codes.
     ("3", "We raised $10 to 20 million, $4 – 5 million, or $5, $6 or $7 million.", nil),

@@ -168,6 +168,16 @@ enum SpeechNumber {
     /// Only durations and percentages. Scores, prices and codes also use dashes.
     private static func ranges(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
         guard text.contains("–") || text.contains("-"), let words = durations[language] else { return text }
+        // A hyphen in a Portuguese date span or score sounds like “menos”.
+        let spans = #/(^|[ (])((?:1[0-9]|20)[0-9]{2}|[0-9])-((?:1[0-9]|20)[0-9]{2}|[0-9])(?=$|[ )!?;]|[.,](?!\w))/#
+        let text = language != "pt" ? text : text.replacing(spans) { match in
+            let before = text[..<match.2.startIndex]
+            guard !(isCut.start && match.1.isEmpty), !(isCut.end && match.range.upperBound == text.endIndex),
+                  match.2.count == match.3.count,
+                  match.2.count == 4 ? match.2 < match.3 : before.contains(#/\b(?:por|venceu|ganhou|perdeu|empatou|placar de|placar foi) $/#.ignoresCase())
+            else { return String(match.0) }
+            return "\(match.1)\(match.2) a \(match.3)"
+        }
         let range = #/(^|[^\p{N}\p{Sc}–+−-] |[(\[])([0-9०-९]{1,3})[-–]([0-9०-९]{1,3})( ?%(?![\d=])| \p{L}+\b)/#
         return text.replacing(range) { match in
             guard !(isCut.start && match.range.lowerBound == text.startIndex), match.4.last == "%" || words.units.contains(String(match.4.dropFirst()))
