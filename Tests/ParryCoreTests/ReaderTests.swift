@@ -155,12 +155,12 @@ import Testing
     await attempt(.blocked)
     #expect(windowsChecked == 0)
     #expect(opened == 0)
-    #expect(reader.feedback == L("empty"))
+    #expect(reader.notice.text == L("empty"))
     await attempt(.pointAccessDenied)
     #expect(windowsChecked == 1)
     #expect(opened == 1)
     #expect(reader.deniedApp == safari)
-    #expect(reader.feedback == nil)
+    #expect(reader.notice.text == nil)
     #expect(reader.active == nil)
 }
 
@@ -499,24 +499,24 @@ import Testing
         reader.pointerInteraction(event)
         #expect(reader.active == nil)
         await Task.yield()
-        #expect(reader.feedback == nil)
+        #expect(reader.notice.text == nil)
     }
 }
 
 @Test @MainActor func shortcutTakesPriorityOverHoverButCancelsItsOwnLookup() {
     _ = NSApplication.shared
-    let reader = Reader(store: TestDefaults())
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
     defer { reader.stop() }
     var requestedAccess = false
     reader.showPermissions = { requestedAccess = true }
     reader.lookup(for: .shortcut) { .unavailable }
     reader.toggle(at: .zero, local: true)
     #expect(reader.active == nil)
-    #expect(reader.feedback == nil)
+    #expect(reader.notice.text == nil)
     reader.lookup(for: .hover) { .unavailable }
     reader.toggle(at: .zero, local: true)
     #expect(reader.active == nil)
-    #expect(reader.feedback == L("empty"))
+    #expect(reader.notice.text == L("empty"))
     #expect(!requestedAccess)
 }
 
@@ -543,6 +543,40 @@ import Testing
     await attempt(.shortcut)
     reader.stop()
     #expect(reader.notice.text == nil)
+}
+
+@Test @MainActor func onlyAVoiceThatFailedIsWorthRemembering() async throws {
+    _ = NSApplication.shared
+    let speech = SpeechEngine(), voice = SilentSynthesizer(), store = TestDefaults()
+    speech.synthesizer = voice
+    var preferences = Preferences()
+    preferences.provider = .system
+    preferences.save(to: store)
+    let reader = Reader(store: store, checkAccess: { _ in true }, speech: speech)
+    defer { reader.stop() }
+    func attempt(_ trigger: Trigger, _ result: CaptureResult) async throws -> [String?] {
+        reader.lookup(for: trigger) { result }
+        try #require(try await eventually { reader.active == nil || reader.canPause })
+        if reader.canPause { speech.speechSynthesizer(voice, didCancel: try #require(voice.queue.last)) }
+        try #require(try await eventually { reader.active == nil })
+        return [reader.notice.text, reader.feedback]
+    }
+    let silence = CaptureResult.found(Passage(text: " \n")), failure = CaptureResult.found(Passage(text: "Parrot"))
+    #expect(try await attempt(.shortcut, .unavailable) == [L("empty"), nil])
+    #expect(try await attempt(.shortcut, silence) == [L("empty"), nil])
+    #expect(try await attempt(.shortcut, failure) == [L("failed"), L("failed")])
+    #expect(try await attempt(.shortcut, silence) == [L("empty"), nil])
+    #expect(try await attempt(.hover, failure) == [nil, L("failed")])
+    #expect(try await attempt(.hover, .unavailable) == [nil, L("failed")])
+    #expect(try await attempt(.shortcut, .unavailable) == [L("empty"), nil])
+    #expect(try await attempt(.hover, silence) == [nil, nil])
+    #expect(try await attempt(.hover, failure) == [nil, L("failed")])
+    // Settings without a sample
+    reader.toggle(at: .zero, local: true)
+    #expect(reader.notice.text == L("empty") && reader.feedback == nil)
+    #expect(try await attempt(.hover, failure) == [nil, L("failed")])
+    reader.settingsPageChanged()
+    #expect(reader.feedback == nil)
 }
 
 @Test @MainActor func shortcutShowsThatSpeechIsComingUntilItStarts() async throws {
