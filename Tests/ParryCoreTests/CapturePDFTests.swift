@@ -147,7 +147,8 @@ private func selectedPDF(at point: CGPoint) throws -> Passage {
         guard case .found(let line) = result else { Issue.record("Missed the PDF"); return }
         #expect(line.text.hasPrefix("watching the company"))
         let passage = line.startingAtPointedWord()
-        #expect(passage.text == expected)
+        #expect(passage.text == expected.replacingOccurrences(of: "\nPage 1\n\nJournal of Birds\n", with: "\n\n")
+            .replacingOccurrences(of: "\nPage 2", with: ""))
         #expect(passage.text.contains("morn-\ning"))
         #expect(!passage.text.contains("private"))
         let first = NSRange(location: 0, length: 7)
@@ -159,6 +160,12 @@ private func selectedPDF(at point: CGPoint) throws -> Passage {
         guard case .found(let right) = second else { Issue.record("Missed the second column"); return }
         #expect(right.startingAtPointedWord().text.hasPrefix("second line ends here."))
         #expect(view.currentPage == page)
+
+        let number = try point("Page 1", in: view)
+        let numbered = try await Task.detached { try read(number) }.value
+        guard case .found(let footer) = numbered else { Issue.record("Missed the page number"); return }
+        #expect(footer.text.hasPrefix("Page 1\n\nA parrot"))
+        #expect(await position(of: NSRange(location: 0, length: 4), in: footer)?.contains(number) == true)
 
         // The same word has exactly the same place on the next page.
         let later = (passage.text as NSString).range(of: "company", options: .backwards)
@@ -188,6 +195,42 @@ private func selectedPDF(at point: CGPoint) throws -> Passage {
                 #expect(hover ? last < 74 : last == 74)
             }
         }.value
+    }
+
+    @Test func skipsRunningLinesOnlyWhereThePagesAgree() {
+        func joined(_ strings: [String], wrapped: [String]? = nil) -> String {
+            let text = NSMutableString(capacity: 0)
+            var pages = [Range<Int>](), sources = [TextSource]()
+            let element = AXUIElementCreateApplication(getpid())
+            for (i, page) in strings.enumerated() {
+                if text.length > 0 { text.append("\n\n") }
+                let start = text.length
+                sources.append(TextSource(element: element, text: wrapped?[i] ?? page, location: 0, start: start))
+                text.append(page)
+                pages.append(start..<text.length)
+            }
+            let result = CapturePDF.join(text, pages: pages, from: 0, sources: &sources)
+            #expect(sources.count == strings.count)
+            for (page, source) in zip(wrapped ?? strings, sources) {
+                #expect((page as NSString).substring(with: source.range) == source.text)
+                #expect((result as NSString).substring(with: NSRange(source.spoken)) == source.text)
+            }
+            return result
+        }
+        let book = ["Wild Birds 98\nA 🦜 high-\n98", "99 Wings\nway crosses\n99", "Wild Birds 100\nthe town.\n100", "101 Wings\nNext.\n101"]
+        #expect(joined(book) == "Wild Birds 98\nA 🦜 high-\nway crosses\nthe town.\n\nNext.")
+        #expect(joined(["A.\niv", "B.\nv", "C.\nvi"]) == "A.\n\nB.\n\nC.")
+        #expect(joined(["A\nJournal 1 / 12", "parrot.\nJournal 2 / 12"]) == "A\nparrot.")
+        #expect(joined(["A\nPage 1 of 12", "parrot.\nPage 2 of 12"]) == "A\nparrot.")
+        #expect(joined(["Birds of Rome\nA.", "Birds of Rome\nB.", "Birds of Rome\nC."]) == "Birds of Rome\nA.\n\nB.\n\nC.")
+        let wrapped = ["On the way\nhome.\n1", "On the way\nback.\n2"]
+        #expect(joined(["On the way home.\n1", "On the way back.\n2"], wrapped: wrapped) == "On the way\nhome.\n\nOn the way\nback.")
+        #expect(joined(["A\n1", "B\n2"], wrapped: ["A 1", "B 2"]) == "A 1\n\nB 2")
+        for pages in [["Figure 1\nA.\nExercise 3", "Figure 2\nB.\nExercise 4"], ["XVII\nA.", "XVIII\nB."],
+                      ["Method Score\nA.\nRepeat this.", "Method Score\nB.\nRepeat this."],
+                      ["Day\tCount\nA.\n2", "Day\tCount\nB.\n9"], ["1", "2"], ["1. Name a bird.\n5", "2. Name a bird.\n5"]] {
+            #expect(joined(pages) == pages.joined(separator: "\n\n"))
+        }
     }
 
     @Test @MainActor func readsTaggedTextAndStopsAtAnAmbiguousHeading() async throws {
@@ -256,6 +299,10 @@ private func selectedPDF(at point: CGPoint) throws -> Passage {
             let last = await position(of: (passage.text as NSString).range(of: "second"), in: passage)
             #expect(last?.contains(end) == true)
         }.value
+        let all = try #require(document.selectionForEntireDocument)
+        view.setCurrentSelection(all, animate: false)
+        let full = try await Task.detached { try selectedPDF(at: start) }.value
+        #expect(full.text == all.string)
     }
 
     @Test @MainActor func readsDisjointPDFTextWithoutGuessingItsPlace() async throws {
