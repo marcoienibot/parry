@@ -913,6 +913,10 @@ private func highlighted(_ source: String) -> [String] {
     ("35", "Costa €1 e £1. Vale $1 miliardo.", "Costa un euro e una sterlina. Vale un miliardo di dollari."),
     ("42", "R$ 20 às 14:30, R$ 3 bilhões às 2h, £1 às 2:30 h.", "20 reais às 14 30, 3 bilhões de reais às 2 horas, uma libra às 2 30 h."),
     ("42", "A empresa lucrou R$ 1 trilhão no ano.", "A empresa lucrou um trilhão de reais no ano."),
+    ("28", "El 1.º de mayo, la 2.ª edición y el 21.º (4.ª).", "El 1º de mayo, la 2ª edición y el 21º (4ª)."),
+    ("28", "El 1.er premio (3er piso) es el n.º 5, N°7 o nº 8.", "El primer premio (tercer piso) es el número 5, número 7 o número 8."),
+    ("42", "O 1.º de maio, a 2.ª edição e os n.ºs 3 e 4.", "O 1º de maio, a 2ª edição e os números 3 e 4."),
+    ("31", "₹1,23,456.75 और १,२७५.९३ किमी, 1,23,456 लोग", "123456.75 रुपये और १२७५.९३ किमी, 1,23,456 लोग"),
     // Shared scales, fractions, currencies that follow, other languages' scales, signs and codes.
     ("3", "We raised $10 to 20 million, $4 – 5 million, or $5, $6 or $7 million.", nil),
     ("3", "Between $5 and $10 million, $2½ million, $5 1/2", nil),
@@ -932,6 +936,8 @@ private func highlighted(_ source: String) -> [String] {
     ("30", "https://ex.fr/?t=2:00 ou ?t=2h30", nil),
     ("30", "Courez à 4:30 min/km, 90 km/h, 1,5 h, 10h30min, 10:30h, 1 234,50 €",
           "Courez à 4:30 min/km, 90 kilomètres par heure, 1,5 h, 10h30min, 10:30h, 1 234,50 €"),
+    ("28", "El 21.er día, 1.234,50, 40° N y la 1.ᵃ", nil), ("31", "1,2,3 और 10,20,30.5 तथा 1234.50", nil),
+    ("31", "98.6,100.4,102.2 और 1,500.00 तथा १,५००.००", nil), ("42", "O 1.er e o 3er", nil),
     ("35", "valori[1:20], 3:2, 10:30-12:00, delle 10:30 200 persone", nil),
     ("45", "I have 3 cats, $5 and 5% in 2019.", nil),
 ] as [(String, String, String?)])

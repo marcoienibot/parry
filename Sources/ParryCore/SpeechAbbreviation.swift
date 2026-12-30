@@ -63,6 +63,7 @@ enum SpeechAbbreviation {
     /// What to send for `word`, or nil to leave it alone. Before a name or a number,
     /// eSpeak pauses at the period as if the sentence had ended.
     static func spoken(_ word: String, after previous: String, before next: String, in language: String) -> String? {
+        if let number = number(word, in: language) { return number }
         let stem = String(stem(word)), key = stem.lowercased()
         guard word.last == ".", stem.filter({ $0 == "." }).count == 1, next.first?.isLowercase == false,
               continues(word, after: previous, before: next, in: language) else { return nil }
@@ -99,5 +100,23 @@ enum SpeechAbbreviation {
         // “I” is also a pronoun and a numeral. “Answer: B.” has no first name.
         return isTitle || isInitial(previous)
             || (previous.first?.isUppercase == true && previous.last != ":" && word != "I.")
+    }
+
+    /// eSpeak reads “n.º” as “ene o”, “1.er” as “uno punto er” and “1.º” as “uno punto o”.
+    /// In Hindi it drops the decimals of a number with commas. Nobody says those of “1,500.00”.
+    private static func number(_ word: String, in language: String) -> String? {
+        guard word.contains(where: { $0.isNumber || $0 == "º" || $0 == "°" }) else { return nil }
+        let number = switch language {
+        case "es", "pt":
+            word.replacing(#/^(\P{L}*)[Nn]\.?[º°](?=([0-9]?))/#) { "\($0.1)número\($0.2.isEmpty ? "" : " ")" }
+                .replacing(#/(^|[^\w.,])([13])\.?er(?!\w)/#) { language == "pt" ? String($0.0) : "\($0.1)\($0.2 == "1" ? "primer" : "tercer")" }
+                .replacing(#/([0-9])\.([ºª])/#) { "\($0.1)\($0.2)" }
+        case "hi":
+            word.replacing(#/(?:^|[^0-9०-९.,])[0-9०-९]{1,3},(?:[0-9०-९]{2,3},)*[0-9०-९]{3}\.(?![0०]+(?![0-9०-९]))[0-9०-९]/#) {
+                $0.output.filter { $0 != "," }
+            }
+        default: word
+        }
+        return number == word ? nil : number
     }
 }
