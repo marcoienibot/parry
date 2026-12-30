@@ -328,6 +328,41 @@ func nodes(in parent: NSObject) -> [NSObject] {
     }
 }
 
+@Test @MainActor func voiceSearchFindsOtherLanguagesAndRegionsWhenTheChosenOneHasNoMatch() async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
+    reader.preferences.provider = .system
+    reader.refreshVoices([macVoice("ava", .premium, name: "Ava"), macVoice("daniel", .default, name: "Daniel", language: "en-GB"),
+                          macVoice("fiona", .enhanced, name: "Fiona", language: "en-GB"), macVoice("alice", .default, name: "Alice", language: "it-IT")])
+    reader.voice = "ava"
+    let groups = VoiceGroup.grouped(reader.voices, locale: Locale(identifier: "en"))
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 200, width: 400, height: 380), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = NSHostingView(rootView: VoicePopover(reader: reader, groups: groups, current: try #require(groups.first { $0.id == "en-US" })))
+    window.orderFrontRegardless()
+    defer { window.close() }
+    func field(in view: NSView) -> NSTextField? {
+        (view as? NSTextField).flatMap { $0.isEditable ? $0 : nil } ?? view.subviews.lazy.compactMap(field).first
+    }
+    try #require(try await eventually { window.contentView.flatMap(field) != nil })
+    let search = try #require(window.contentView.flatMap(field))
+    window.makeFirstResponder(search)
+    let editor = try #require(search.currentEditor() as? NSTextView)
+    func names() -> [String] {
+        elements().filter { $0.role == kAXButtonRole }.compactMap { $0.value(kAXDescriptionAttribute) as? String }
+            .filter { $0.contains(" · ") && !$0.hasPrefix(L("preview")) }.map { $0.replacingOccurrences(of: LocalizedApplication.mark, with: "") }
+    }
+    let ava = "Ava · " + L("premium"), daniel = "Daniel · English (United Kingdom) · " + L("basic")
+    let fiona = "Fiona · English (United Kingdom) · " + L("enhanced"), alice = "Alice · Italian (Italy) · " + L("basic")
+    for (query, expected) in [("a", [ava]), ("i", [fiona, daniel, alice]), ("daniel", [daniel])] {
+        editor.insertText(query, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+        #expect(try await eventually { names() == expected }, "\(query) \(names())")
+    }
+    editor.insertNewline(nil)
+    #expect(try await eventually { reader.voice == "daniel" })
+}
+
 @Test @MainActor func theWholeRowExpandsTheDownloadInstructions() async throws {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
