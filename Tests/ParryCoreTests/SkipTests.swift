@@ -24,6 +24,8 @@ private func sentences(_ text: String, language: String = "en") -> [String] {
     ("en", ["Sales grew.", "2025 was a record year.", "Profits followed in 2024.", "“2025 was fine.”", "$5 was enough, see No. 5 and Fig. 2 there."]),
     ("en", ["She turned 18.", "2025 was a good year."]), ("de", ["Es regnete.", "30 Boote kamen an."]),
     ("cs", ["Přišla 3. 10. 2025 večer.", "Odešla 24. 12. 2025.", "Pak spala."]),
+    ("en", ["It rained.", "iPhone sales fell.", "“eBay grew,” said Dr. deGrasse, e.g. in iPad sales, incl. iPhone cases.", "(macOS is a system.)", "We slept."]),
+    ("de", ["Es gilt für iPad bzw. iPhone.", "eBay wuchs."]),
     ("ar", ["هل أنت هنا؟", "نعم.", "أنا هنا."]), ("ur", ["یہ ایک کتاب ہے۔", "وہ گھر گیا۔"]),
     ("hi", ["डॉ. शर्मा आए।", "आप कैसे हैं?"]), ("es", ["¿Qué?", "¡No!", "La Sra. Gil 🦜 sale."])
 ])
@@ -66,6 +68,8 @@ func sentencesEndWithTheirParagraphButNotWithALine(text: String, expected: [Stri
     #expect(SpeechSentence.start(in: text, from: text.range(of: "slept"), forward: true, language: "en") == nil)
     let numbers = "Sales grew. 2025 was a record year. We slept." as NSString, year = numbers.range(of: "2025").location
     #expect(["was", "record", "We"].map { SpeechSentence.start(in: numbers, from: numbers.range(of: $0), forward: false, language: "en") } == [0, year, year])
+    let names = "We plan to go. iPhone sales fell. eBay grew." as NSString, starts = ["iPhone", "eBay"].map { names.range(of: $0).location }
+    #expect(["sales", "eBay", "grew"].map { SpeechSentence.start(in: names, from: names.range(of: $0), forward: false, language: "en") } == [0, starts[0], starts[0]])
     #expect(SpeechSentence.start(in: "", from: NSRange(), forward: false, language: "") == 0)
 }
 
