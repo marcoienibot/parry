@@ -553,6 +553,150 @@ private final class SelectedText: WebText {
     #expect(views[4].requests < 450) // 750 ms
 }
 
+/// In Chrome, an editor has elements for its text, but a text field only has the text itself. It says that the pointer is at
+/// the first letter, and that a wrapped paragraph is a single line.
+@Test @MainActor func captureReadsEditableTextFromThePointedWord() async throws {
+    final class Text: WebText, Glyphs {
+        nonisolated(unsafe) static var hasPositions = true
+        var glyphs = [CGRect](), isField = false, isSafari = false, requests = 0
+        var onMeasure: () -> Void = {}
+        private var text: NSString { super.accessibilityValue() as? NSString ?? "" }
+        override func accessibilityValue() -> Any? {
+            requests += 1
+            return text
+        }
+        override func accessibilityNumberOfCharacters() -> Int { isField ? text.length : 0 }
+        override func accessibilityRange(for point: NSPoint) -> NSRange {
+            if isSafari, let letter = glyphs.firstIndex(where: { $0.contains(point) }) { return NSRange(location: letter, length: 1) }
+            return isField ? NSRange() : super.accessibilityRange(for: point)
+        }
+        override func accessibilityLine(for index: Int) -> Int {
+            isField ? text.substring(to: index).count { $0 == "\n" } : super.accessibilityLine(for: index)
+        }
+        override func accessibilityRange(forLine line: Int) -> NSRange {
+            guard isField else { return super.accessibilityRange(forLine: line) }
+            return (0..<line).reduce(text.lineRange(for: NSRange())) { last, _ in text.lineRange(for: NSRange(location: NSMaxRange(last), length: 0)) }
+        }
+        override func accessibilityFrame() -> NSRect { glyphs.reduce(.null) { $0.union($1) } }
+        override func accessibilityFrame(for range: NSRange) -> NSRect {
+            onMeasure()
+            return Self.hasPositions ? glyphs[range.location..<NSMaxRange(range)].reduce(.null) { $0.union($1) } : .zero
+        }
+    }
+    let stack = Pages(), window = try await hittableWindow(CGSize(width: 700, height: 320), stack, at: CGPoint(x: 180, y: 240))
+    defer { window.close() }
+    let page = NSView()
+    show(page, "AXWebArea", in: stack)
+    func group(_ role: String, in parent: NSView) -> NSView {
+        let view = NSView()
+        show(view, role, in: parent)
+        return view
+    }
+    var row = 0, views = [Text]()
+    func add(_ rows: [String], _ role: String = kAXStaticTextRole, in parent: NSView) {
+        let view = Text()
+        show(view, role, in: parent)
+        view.isField = role != kAXStaticTextRole
+        view.setAccessibilityValue(rows.joined())
+        for text in rows {
+            let y = window.frame.maxY - CGFloat(row * 22 + 18)
+            // Neither a line break nor the space at a wrap has a width.
+            view.glyphs += text.utf16.indices.map { i in
+                let x = text.utf16.distance(from: text.startIndex, to: i)
+                return CGRect(x: 200 + x * 10, y: Int(y), width: x == text.utf16.count - 1 && text.last!.isWhitespace ? 0 : 10, height: 18)
+            }
+            row += 1
+        }
+        views.append(view)
+    }
+    add(["Before it."], in: group(kAXGroupRole, in: page))
+    add(["Break reminders ", "that never cover"], in: group(kAXTextAreaRole, in: group("AXHeading", in: page)))
+    add(["bradipo lives in ", "your menu bar.\n", "\n", "Start a break ", "from there."], kAXTextAreaRole, in: page)
+    let mail = group(kAXTextAreaRole, in: page)
+    mail.setAccessibilityValue("Dear Anna, Best wishes")
+    add(["Dear Anna, "], in: group(kAXGroupRole, in: mail))
+    add(["Best wishes"], in: group(kAXGroupRole, in: mail))
+    add(["Fresh bread"], kAXTextFieldRole, in: page)
+    add(["Secret"], kAXTextFieldRole, in: page)
+    views.last!.setAccessibilitySubrole(.secureTextField)
+    add(["After it."], in: group(kAXGroupRole, in: page))
+    // Safari knows the letter, also in a long text that is scrolled to its end.
+    add([String(repeating: "a ", count: 600) + "long list"], kAXTextFieldRole, in: page)
+    views.last!.isSafari = true
+    views.last!.glyphs = views.last!.glyphs.map { $0.offsetBy(dx: -12_000, dy: 0) }
+    // The text, the row and letter under the pointer, and what to read from there.
+    let cases: [(view: Int, row: Int, letter: Int, text: String?)] = [
+        (0, 0, 1, "Before it.\n\nAfter it."),
+        (1, 1, 1, "Break reminders that never cover"), (1, 2, 6, "never cover"),
+        (2, 3, 9, "lives in your menu bar.\n\nStart a break from there."), (2, 4, 6, "menu bar.\n\nStart a break from there."),
+        (2, 4, 15, nil), (2, 4, 20, nil), (2, 5, 2, nil), (2, 6, 6, "a break from there."), (2, 7, 6, "there."),
+        (3, 8, 6, "Anna, \n\nBest wishes"), (4, 9, 6, "wishes"), (5, 10, 7, "bread"), (6, 11, 2, nil),
+        (8, 13, 6, "list")
+    ]
+    for (i, view) in views.enumerated() { view.setAccessibilityIdentifier("\(i)") }
+    let title = window.title, origin = CGPoint(x: 205, y: NSScreen.screens[0].frame.height - window.frame.maxY + 9)
+    func pointed(_ view: Int, row: Int, letter: Int) async throws -> CaptureAccessibility.Attempt {
+        for view in views { view.requests = 0 }
+        return try await Task.detached {
+            func find(_ element: AXUIElement) -> AXUIElement? {
+                if element.value(kAXIdentifierAttribute) as? String == "\(view)" { return element }
+                return (element.value(kAXChildrenAttribute) as? [AXUIElement])?.lazy.compactMap(find).first
+            }
+            let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+            let hit = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title }.flatMap(find))
+            var detail = CaptureDetail.words
+            detail.startAtWord = true
+            return try CaptureAccessibility.pointed(at: CGPoint(x: origin.x + CGFloat(letter * 10), y: origin.y + CGFloat(row * 22)), hit: hit,
+                                                    detail: detail, isBrowser: { _ in true })
+        }.value
+    }
+    for (index, row, letter, text) in cases {
+        let attempt = try await pointed(index, row: row, letter: letter)
+        // A control is only asked for its text if it's under the pointer.
+        #expect(views.indices.allSatisfy { $0 == index || !views[$0].isField || views[$0].requests == 0 })
+        guard case .complete(.found(let found)) = attempt else {
+            #expect(text == nil, "Nothing found instead of “\(text ?? "")”")
+            continue
+        }
+        let passage = found.startingAtPointedWord()
+        #expect(passage.text == text)
+        for source in passage.sources {
+            let id = await Task.detached { source.element.value(kAXIdentifierAttribute) as? String }.value
+            let glyphs = views[try #require(id.flatMap { Int($0) })].glyphs
+            var words = [NSRange]()
+            (source.text as NSString).enumerateSubstrings(in: NSRange(location: 0, length: source.text.utf16.count), options: .byWords) { _, word, _, _ in
+                if source.start + word.location >= 0 { words.append(word) }
+            }
+            for word in words {
+                var box = glyphs[source.own(word).location..<NSMaxRange(source.own(word))].reduce(CGRect.null) { $0.union($1) }
+                box.origin.y = NSScreen.screens[0].frame.height - box.maxY
+                let spoken = NSRange(location: source.start + word.location, length: word.length)
+                #expect(await position(of: spoken, in: passage) == box)
+                // One row of a wrapped paragraph
+                let line = await position(of: spoken, in: passage, wholeLine: true)
+                #expect(line?.contains(box) == true && line?.height == 18)
+            }
+        }
+    }
+    #expect(views[6].requests == 0)
+    // Finding the row and the word in it share 750 ms.
+    var measured = 0
+    views[8].isSafari = false
+    views[8].onMeasure = {
+        measured += 1
+        Thread.sleep(forTimeInterval: measured == 1 ? 0.6 : 0.001)
+    }
+    _ = try await pointed(8, row: 13, letter: 6)
+    #expect(measured < 160)
+    // Chrome has no positions yet, and never any for the space around an editor's text.
+    Text.hasPositions = false
+    defer { Text.hasPositions = true }
+    for (view, row, letter) in [(1, 1, 1), (2, 3, 9), (5, 10, 7)] {
+        guard case .pending(let chrome) = try await pointed(view, row: row, letter: letter) else { Issue.record("Didn't wait"); continue }
+        #expect(chrome.need == .positions)
+    }
+}
+
 /// This process stands in for Chrome. At a new position, Chrome first answers with
 /// any element whose frame contains it. It can also be too busy, or refuse.
 @Test @MainActor func chromeReadsOnlyThePageThatWasUnderThePointer() async throws {

@@ -48,7 +48,7 @@ struct ChromeCapture: Equatable {
         if role == kAXScrollAreaRole { return ChromeCapture(pid: pid, need: .document) }
 
         guard path.contains(where: { $0.role == "AXWebArea" }) else { return nil }
-        if role == kAXStaticTextRole, hit.frame?.contains(point) == true,
+        if role == kAXStaticTextRole || CapturePage.isField(path), hit.frame?.contains(point) == true,
            let text = try hit.checkedValue(kAXValueAttribute) as? String,
            let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted),
            try hit.checkedBounds(for: NSRange(first, in: text)) == nil {

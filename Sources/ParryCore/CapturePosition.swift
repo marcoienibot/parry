@@ -184,8 +184,14 @@ package actor PositionFinder {
            let rect = try bounds(for: source.own(last.range), of: source), rect.size == last.rect.size {
             return TextBox(range: last.range, rect: rect)
         }
-        // Chrome answers with an empty line.
-        guard let line = try element.line(at: own).flatMap({ $0.length > 0 ? $0 : nil })
+        // Chrome answers with an empty line, or with a whole paragraph of a text field.
+        func isRow(_ line: NSRange) throws -> Bool {
+            guard line.length > 0 else { return false }
+            guard let rect = try bounds(for: line, of: source),
+                  let letter = try bounds(for: NSRange(location: own, length: 1), of: source) else { return true }
+            return rect.height < letter.height * 1.5
+        }
+        guard let line = try element.line(at: own).flatMap({ try isRow($0) ? $0 : nil })
                 ?? CapturePage.row(at: own, of: value(of: element), bounds: { try? bounds(for: $0, of: source) }),
               let part = line.intersection(source.range) else { return nil }
         let ink = CapturePage.visible(NSRange(location: part.location - source.location, length: part.length), in: source.text as NSString)

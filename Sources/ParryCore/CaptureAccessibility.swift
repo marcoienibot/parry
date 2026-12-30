@@ -92,22 +92,25 @@ enum CaptureAccessibility {
             try check(status)
             guard let hitPath = try unprotectedPath(from: hit) else { return .complete(.blocked) }
             guard !Task.isCancelled else { return .complete(.blocked) }
-            let character = hit?.character(at: point)
+            // For a text field, Chrome always answers with an empty range at the first letter.
+            let range = hit?.range(at: point)
+            let character = range?.length == 0 && CapturePage.isField(hitPath) ? nil : range?.location
             if let page = CapturePage.read(path: hitPath, at: point, character: character, detail: detail) {
                 return .complete(.found(page))
             }
             for element in hitPath {
                 guard !Task.isCancelled else { return .complete(.blocked) }
-                let index = element == hit ? character : element.character(at: point)
+                let index = element == hit ? character : element.range(at: point)?.location
                 if let result = pointedText(in: element, at: point, character: index, detail: detail) {
                     return .complete(.found(result))
                 }
             }
-            // Some labels provide line ranges but lack hit testing or range bounds.
-            if let hit, let passage = label(in: hit, at: point, character: character, detail: detail) {
+            let chrome = try ChromeCapture.missing(in: hitPath, at: point, isBrowser: isBrowser)
+            // Some labels provide line ranges but lack hit testing or range bounds. Chrome can get those of a text field.
+            if chrome?.need != .positions, let hit, let passage = label(in: hit, at: point, character: character, detail: detail) {
                 return .complete(.found(passage))
             }
-            if let chrome = try ChromeCapture.missing(in: hitPath, at: point, isBrowser: isBrowser) { return .pending(chrome) }
+            if let chrome { return .pending(chrome) }
             return .complete(.unavailable)
         } catch is AccessDenied {
             return .complete(.pointAccessDenied)
@@ -380,10 +383,10 @@ extension AXUIElement {
         return (role, values[1] as? String, Self.frame(position: values[3], size: values[4]))
     }
 
-    func character(at point: CGPoint) -> Int? {
+    func range(at point: CGPoint) -> NSRange? {
         var position = point
         guard let parameter = AXValueCreate(.cgPoint, &position) else { return nil }
-        return axRange(value(kAXRangeForPositionParameterizedAttribute, parameter))?.location
+        return axRange(value(kAXRangeForPositionParameterizedAttribute, parameter))
     }
 
     func line(at index: Int) -> NSRange? {
