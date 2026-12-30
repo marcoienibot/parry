@@ -76,7 +76,7 @@
 "appAccessSteps" = "Kliknite ⓘ poleg aplikacije parry in preverite dostop do aplikacije %@. Če je ni na seznamu, jo dodajte s klikom na +.";
 "enableSteps" = "Vklopite parry in ga znova odprite, če ste k temu pozvani.";
 "allowed" = "Dovoljeno";
-"openSettings" = "Odpri sistemske nastavitve";
+"openSettings" = "Odpri Nastavitve sistema";
 "missing" = "Za branje besedila v drugih aplikacijah odobrite dostop do funkcij dostopnosti.";
 "empty" = "Besedila ni mogoče najti";
 "failed" = "Besedila ni bilo mogoče prebrati. Poskusite drug glas.";
