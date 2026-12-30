@@ -505,6 +505,18 @@ import Testing
     }
 }
 
+@Test @MainActor func screenChangesOnlyCancelReadsByHover() async throws {
+    _ = NSApplication.shared
+    let reader = Reader(store: TestDefaults())
+    defer { reader.stop() }
+    for trigger in [Trigger.hover, .shortcut] {
+        reader.lookup(for: trigger) { .unavailable }
+        reader.changedScreen()
+        #expect(reader.active == (trigger == .hover ? nil : .shortcut))
+    }
+    #expect(try await eventually { reader.active == nil && reader.notice.text == L("empty") })
+}
+
 @Test @MainActor func shortcutTakesPriorityOverHoverButCancelsItsOwnLookup() {
     _ = NSApplication.shared
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })

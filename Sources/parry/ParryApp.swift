@@ -37,6 +37,7 @@ struct MenuStatus {
     private(set) var settings: NSWindow?
     private(set) var onboarding: OnboardingWindow?
     private var previousApp: NSRunningApplication?
+    var displays = NSScreen.screens.map(\.frame)
     static let parrot: NSImage? = {
         let image = Bundle.main.url(forResource: "MenuParrot", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: nil)
@@ -86,17 +87,20 @@ struct MenuStatus {
         }
     }
 
-    /// The Dock or another display can leave the banner off the screen.
-    func applicationDidChangeScreenParameters(_ notification: Notification) { reader.updateBanner() }
+    /// The Dock or another display can leave the banner off the screen. A display's brightness can change too, which moves nothing.
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        reader.updateBanner()
+        let frames = NSScreen.screens.map(\.frame)
+        if frames != displays { reader.changedScreen() }
+        displays = frames
+    }
 
     @objc private func changedApp() {
         reader.changedApp()
     }
 
-    /// While paused, nothing else notices.
-    @objc private func changedSpace() {
-        if reader.isPaused { reader.changedApp() }
-    }
+    /// The same app can be in front on both Spaces.
+    @objc func changedSpace() { reader.changedScreen() }
 
     @discardableResult private func updateStatus() -> MenuStatus {
         let status = MenuStatus(reading: reader.active != nil, paused: reader.isPaused, recording: reader.recording,
