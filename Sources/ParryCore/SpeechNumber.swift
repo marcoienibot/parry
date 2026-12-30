@@ -95,8 +95,21 @@ enum SpeechNumber {
         "pt": ("menos", "menor que", "maior que"),
     ]
 
+    private static let colons = ["en": "colon", "es": "dos puntos", "fr": "deux points", "hi": "कोलन", "it": "due punti", "pt": "dois pontos"]
+
+    /// In a subscript, “word[-1]” loses the minus and “s[:i]” sounds like “s[i:]”.
+    private static func indexes(in text: String, language: String) -> String {
+        guard text.contains("["), let minus = signs[language]?.minus, let colon = colons[language] else { return text }
+        let index = #/\b([a-zA-Z_]\w*\[)(-\d+|(?:-?\d+|[a-zA-Z])?:|:(?:-?\d+|[a-zA-Z]))\](?!\()/#
+        return text.replacing(index) { match in
+            let value = match.2.replacing("-", with: minus + " ").replacing(":", with: " " + colon + " ")
+            return match.1 + value.trimmingCharacters(in: .whitespaces) + "]"
+        }
+    }
+
     /// A hyphen must touch its number. A space after it can introduce a list item.
     static func signs(in text: String, language: String, isCut: (start: Bool, end: Bool)) -> String {
+        let text = indexes(in: text, language: language)
         guard let words = signs[language], text.contains(where: { "-−<>".contains($0) }),
               !text.contains(#/[`{}]|==/#) else { return text }
         let sign = #/((?:^| )[(\[]?)([-−]|[<>] ?)((?:[0-9०-९]++(?:[.,][0-9०-९]++)?|\.[0-9]++)%?)(?=$|[ )\]!?;°।]|[.,](?!\w))/#

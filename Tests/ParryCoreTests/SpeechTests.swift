@@ -631,6 +631,10 @@ private func highlighted(_ source: String) -> [String] {
         ("31", "चंद्रयान -3 और कोविड -19", "चंद्रयान -3 और कोविड -19"),
         ("31", "कमी -5%", "कमी माइनस 5%"),
         ("31", "p < 0.05", "p < 0.05"),
+        ("3", "a[-1]", "a[minus 1]"),
+        ("35", "word[-1] e word[1]", "word[meno 1] e word[1]"),
+        ("42", "s[:i] e s[i:]", "s[dois pontos i] e s[i dois pontos]"),
+        ("3", "day[1] (3:45) [1:2] word[1:20] a[1:]", "day[1] (3:45) [1:2] word[1:20] a[1 colon]"),
         ("35", "p < 0,05", "p minore di 0,05"),
         ("42", "Faz −5 graus e p > 0,05", "Faz menos 5 graus e p maior que 0,05"),
         ("3", "from 1939 -1945", "from 19 39 -19 45"),
@@ -651,7 +655,7 @@ private func highlighted(_ source: String) -> [String] {
     for other in ["Home > Blog > 2024 > May", "5% -10% off",
                   "10 -15 minutes", "won 2 -1", "555 -1234", "$5 -10 million", "I <3 you",
                   "> 2020 was a difficult year.", "5-3 1-2 A-5 ->5", "<b>5</b>", "- 5 things", "2025-03-04", "3–5", "x<5 y>=3",
-                  "x << 5", "x == -5", "cmd > 2.txt", "a[-1]", "(-3-5)", "if (x < 5) { go() }", "`tail -5 file`"] {
+                  "x << 5", "x == -5", "cmd > 2.txt", "text[1]", "word[-1](url)", "(-3-5)", "if (x < 5) { go() }", "`tail -5 file`"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
     #expect(SpeechNumber.signs(in: "-1 1/2 cups flour", language: "en", isCut: (false, false)) == "-1 1/2 cups flour")
