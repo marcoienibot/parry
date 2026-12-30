@@ -253,7 +253,7 @@ private extension NSString {
     #expect(await position(of: word, in: inside, wholeLine: true) == line(at: 0, in: text))
 }
 
-@Test @MainActor func highlightOnlyMarksTextInItsOldPlace() async throws {
+@Test @MainActor func highlightFollowsEditsOnlyWithMatchingContext() async throws {
     let rows = ["A", "B", "C"].map { $0 + " 12345678 target 12345678\n" }
     let original = "First. " + rows.joined() + "A bird saw a cat and a 🦜"
     let (window, view) = try await editorWindow(original)
@@ -261,9 +261,10 @@ private extension NSString {
     let passage = try await read("First", in: view), text = passage.text as NSString, finder = PositionFinder(passage)
     let target = text.range(of: "target", options: .backwards)
     let words = text.ranges(of: ["bird", "a cat", "and", "🦜"]).map { NSRange(location: $0.location, length: min($0.length, 4)) } + [target]
-    func areMarked() async -> Bool {
+    func areMarked(after shift: Int = 0) async -> Bool {
         for word in words {
-            let start = text.rangeOfComposedCharacterSequence(at: word.location)
+            var start = text.rangeOfComposedCharacterSequence(at: word.location)
+            start.location += shift
             guard await finder.position(of: word, wholeLine: false, moved: .now)?.minX == box(start, in: view).minX else { return false }
         }
         return true
@@ -271,9 +272,9 @@ private extension NSString {
     func edit(_ range: NSRange, _ new: String) { view.insertText(new, replacementRange: range) }
     #expect(await areMarked())
     edit(NSRange(location: 0, length: 0), "Hello! ")
-    for word in words {
-        for wholeLine in [false, true] { #expect(await finder.position(of: word, wholeLine: wholeLine, moved: .now) == nil) }
-    }
+    #expect(await areMarked(after: 7))
+    let shifted = NSRange(location: target.location + 7, length: target.length)
+    #expect(await finder.position(of: target, wholeLine: true, moved: .now) == line(at: shifted.location, in: view))
     edit(NSRange(location: 0, length: 7), "")
     #expect(await areMarked())
     // The row before has the same words.
@@ -297,6 +298,102 @@ private extension NSString {
     #expect(await position(of: NSRange(location: 0, length: 3), in: second) == box(NSRange(location: 5, length: 3), in: view))
 }
 
+@Test @MainActor func highlightFollowsRepeatedEditsInAnEditorAndItsSelection() async throws {
+    let original = "A quick note.\nThe wind carried the little blue boat out beyond the lighthouse.\nA fisherman waved."
+    let (window, view) = try await editorWindow(original)
+    defer { window.close() }
+    let text = original as NSString, word = text.range(of: "lighthouse")
+    for selected in [false, true] {
+        view.string = original
+        view.setSelectedRange(selected ? NSRange(location: 14, length: text.length - 14) : NSRange())
+        let passage = selected ? try await selection(at: box(word, in: view), showing: original) : try await read("A", in: view)
+        let finder = PositionFinder(passage), spoken = (passage.text as NSString).range(of: "lighthouse")
+        let moved = ContinuousClock.now
+        for now in [original, String(original.dropFirst(14)), "🦜 " + original, "🦜 " + original + " A wave.", original] {
+            view.string = now
+            let here = (now as NSString).range(of: "lighthouse")
+            let marked = await finder.position(of: spoken, wholeLine: false, moved: moved)
+            #expect(marked == box(here, in: view), "At \(here.location), selected \(selected)")
+            #expect(await finder.position(of: spoken, wholeLine: true, moved: moved) == line(at: here.location, in: view))
+        }
+        view.string = original.replacingOccurrences(of: "lighthouse", with: "boathouse")
+        #expect(await finder.position(of: spoken, wholeLine: false, moved: moved) == nil)
+    }
+}
+
+@Test @MainActor func highlightNeverMovesToAnotherCopyOfTheSameWords() async throws {
+    let paragraph = "An old lighthouse stood on the headland above a quiet fishing village.\n"
+    let (window, view) = try await editorWindow(paragraph)
+    defer { window.close() }
+    for copies in [1, 2] {
+        view.string = String(repeating: paragraph, count: copies)
+        let passage = try await read("An", in: view), finder = PositionFinder(passage)
+        let word = (passage.text as NSString).range(of: "headland")
+        view.string = "New. " + String(repeating: paragraph, count: 3 - copies)
+        for whole in [false, true] { #expect(await finder.position(of: word, wholeLine: whole, moved: .now) == nil) }
+    }
+}
+
+@Test @MainActor func highlightWontFindAPartOfALongerWordAfterAnEdit() async throws {
+    let (window, view) = try await editorWindow("A bright blue bird")
+    defer { window.close() }
+    let passage = try await read("A", in: view), word = (passage.text as NSString).range(of: "bird")
+    let finder = PositionFinder(passage)
+    view.string = "New. A bright blue bird"
+    #expect(await finder.position(of: word, wholeLine: false, moved: .now) == box((view.string as NSString).range(of: "bird"), in: view))
+    view.string += "house"
+    #expect(await position(of: word, in: passage) == nil)
+    #expect(await finder.position(of: word, wholeLine: false, moved: .now) == nil)
+}
+
+@Test @MainActor func highlightChecksEachPartOfAnEditedLine() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 620, height: 100), view)
+    defer { window.close() }
+    let parts = ["The little red boat", "sailed past the lighthouse"]
+    view.text = parts.joined(separator: " ")
+    let source = try #require(try await view.passage().sources.first)
+    let sources = parts.map { part in
+        let offset = (view.text as NSString).range(of: part).location
+        return TextSource(element: source.element, text: part, location: offset, start: offset)
+    }
+    let passage = Passage(text: view.text, sources: sources), finder = PositionFinder(passage)
+    let moved = ContinuousClock.now
+    for shares in [Host.Shares.ranges, .value] {
+        view.shares = shares
+        view.text = "Once " + passage.text
+        for word in ["past", "little"] {
+            let spoken = (passage.text as NSString).range(of: word)
+            let mark = await finder.position(of: spoken, wholeLine: true, moved: moved)
+            #expect(mark == view.box((view.text as NSString).range(of: word)))
+        }
+        view.text = passage.text
+        #expect(await finder.position(of: (passage.text as NSString).range(of: "little"), wholeLine: false, moved: moved)
+                == view.box((view.text as NSString).range(of: "little")))
+    }
+    // A style split the two copies. Deleting one must not move its marker to the other.
+    let first = sources[0], second = TextSource(element: first.element, text: first.text, location: 20, start: 20)
+    let repeated = Passage(text: first.text + " " + first.text, sources: [first, second])
+    view.text = "Once " + first.text
+    #expect(await position(of: (first.text as NSString).range(of: "little"), in: repeated) == nil)
+}
+
+@Test @MainActor func highlightChecksTheSameSmallRangeAfterMoving() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 650, height: 100), view)
+    defer { window.close() }
+    view.text = "The little blue boat sailed past the lighthouse to the shore."
+    let passage = try await view.passage(), finder = PositionFinder(passage), text = passage.text as NSString
+    let moved = ContinuousClock.now
+    for (i, word) in ["boat", "sailed", "past", "lighthouse"].enumerated() {
+        if i == 1 { view.text = "An edit. " + passage.text }
+        view.requests = []
+        let spoken = text.range(of: word), now = (view.text as NSString).range(of: word)
+        let rect = await finder.position(of: spoken, wholeLine: false, moved: moved)
+        #expect(rect == view.box(now))
+        #expect(view.requests.filter { $0 == "value" }.count == (i == 1 ? 1 : 0))
+        if i != 1 { #expect(view.requests.filter { $0 == "string" }.count == 1) }
+    }
+}
+
 /// A web page splits a line into several elements, and each one can change.
 @Test @MainActor func highlightMarksOnlyTheWordBesideChangedText() async throws {
     let page = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
@@ -316,7 +413,10 @@ private extension NSString {
     #expect(await line(at: one) == left.box(one))
     // The remembered line now starts before its element does.
     right.text = "Oh, three four five"
-    #expect(await line(at: four) == nil)
+    #expect(await line(at: one) == left.box(one))
+    let shifted = right.box(NSRange(location: 10, length: 4))
+    #expect(await finder.position(of: four, wholeLine: false, moved: moved) == shifted)
+    #expect(await line(at: four)?.contains(shifted) == true)
     #expect(await line(at: one) == left.box(one))
     right.text = "three four five and more"
     #expect(await line(at: one) == whole)
