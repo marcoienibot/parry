@@ -3,7 +3,7 @@ import ApplicationServices
 
 /// Chrome can expose just the scroll area, then the text without its glyph
 /// positions. Each stage needs a different request to the browser process.
-struct ChromeCapture: Equatable {
+package struct ChromeCapture: Equatable {
     enum Need: Equatable {
         case focus
         case answer
@@ -55,6 +55,16 @@ struct ChromeCapture: Equatable {
             return ChromeCapture(pid: pid, need: .positions)
         }
         return ChromeCapture(pid: pid, need: .element)
+    }
+
+    /// A selection can be read without positions, but not highlighted. Chrome needs about two seconds for them.
+    package static func requestPositions(of passage: Passage, isBrowser: (pid_t) -> Bool = isBrowser,
+                                         request: (ChromeCapture) -> Void = { _ = $0.request() }) {
+        guard passage.isSelection, let source = passage.sources.first, let pid = source.element.pid, isBrowser(pid),
+              (try? CaptureAccessibility.unprotectedPath(from: source.element)) != nil,
+              source.element.bounds(for: source.own(CapturePage.visible(source.part(source.spoken), in: source.text as NSString))) == nil
+        else { return }
+        request(ChromeCapture(pid: pid, need: .positions))
     }
 
     func request() -> AXError {

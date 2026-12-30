@@ -24,6 +24,20 @@ private let element = ChromeCapture(pid: 17, need: .element)
     }
 }
 
+@Test func chromeIsAskedForThePositionsOfASelection() {
+    // An app itself has no text, so it has no position for it either.
+    let app = AXUIElementCreateApplication(getpid())
+    var requests = [ChromeCapture]()
+    for (isSelection, isBrowser) in [(true, false), (false, true), (true, true)] {
+        #expect(requests.isEmpty)
+        var passage = Passage(text: "First", isSelection: isSelection)
+        ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
+        passage.sources = [TextSource(element: app, text: "First", location: 0, start: 0)]
+        ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
+    }
+    #expect(requests == [ChromeCapture(pid: getpid(), need: .positions)])
+}
+
 @Test func chromeCannotFallThroughToOCRWithUnknownFocus() async {
     var requests = [ChromeCapture]()
     let result = await CaptureWorker().accessibility(read: { _ in .pending(focus) }, request: {

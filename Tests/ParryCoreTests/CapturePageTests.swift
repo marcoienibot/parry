@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Testing
+import WebKit
 @testable import ParryCore
 @testable import parry
 
@@ -40,8 +41,12 @@ private final class SelectedPage: NSView {
     var runs = [Run]()
     var start = Place(), end = Place()
     var isBackwards = false, delay = 0.0
-    /// The markers' texts that parry asked for, the ones up to another text past the selection, and whether an answer gets lost
+    /// The markers' texts that parry asked for, the ones up to another text past the selection, whether an answer gets lost,
+    /// whether the page names itself as the first element, how often it's asked for its selection, and what's selected after that
     var asked = [String](), strays = [String](), isLost = { false }
+    var isFirst = false, selections = 0, next: (start: Place, end: Place)?
+    /// Whether it only shares the selection as text markers, and how many letters its range has too many
+    var isSafari = false, extra = 0
     var text: String { parts.joined() }
     /// What each element adds to the selection
     var parts: [String] { parts(from: start, to: end) }
@@ -92,15 +97,17 @@ private final class SelectedPage: NSView {
     }
     private func range(_ from: Place, _ to: Place) -> AXTextMarkerRange { AXTextMarkerRangeCreate(kCFAllocatorDefault, marker(from), marker(to)) }
 
-    override func accessibilitySelectedText() -> String? { text }
+    override func accessibilitySelectedText() -> String? { isSafari ? nil : text }
     override func accessibilitySelectedTextRange() -> NSRange {
-        NSRange(location: parts(from: Place(), to: start).joined().utf16.count, length: text.utf16.count)
+        isSafari ? NSRange() : NSRange(location: parts(from: Place(), to: start).joined().utf16.count, length: text.utf16.count + extra)
     }
     @available(*, deprecated) override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] {
         super.accessibilityAttributeNames() + [.init(rawValue: "AXSelectedTextMarkerRange")]
     }
     @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         guard attribute.rawValue == "AXSelectedTextMarkerRange" else { return super.accessibilityAttributeValue(attribute) }
+        selections += 1
+        defer { if let next { (start, end) = next } }
         return isBackwards ? range(end, start) : range(start, end)
     }
     @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
@@ -118,7 +125,7 @@ private final class SelectedPage: NSView {
             let places = (parameter as! [AXTextMarker]).map(place).sorted { ($0.run, $0.index) < ($1.run, $1.index) }
             return range(places[0], places[1])
         // Never a group, but the first text or control in it
-        case "AXUIElementForTextMarker": return runs[place(parameter).run...].first { !$0.value.isEmpty || !$0.text.isEmpty }?.view
+        case "AXUIElementForTextMarker": return isFirst ? self : runs[place(parameter).run...].first { !$0.value.isEmpty || !$0.text.isEmpty }?.view
         case "AXTextMarkerRangeForUIElement":
             guard let run = runs.firstIndex(where: { $0.view === parameter as? NSView }) else { return nil }
             return range(Place(run: run), Place(run: run, index: runs[run].value.utf16.count))
@@ -146,17 +153,17 @@ private final class SelectedPage: NSView {
     /// Adds a text in its own elements. Without a selected text it's hidden, and an image has a sign for it.
     func add(_ value: String, selected: String, in roles: [String], of block: (view: NSView, id: Int), frame: CGRect) {
         var parent = block.view
-        for role in roles {
+        for role in roles where role != "field" {
             let view = NSView()
             show(view, role.hasSuffix("StyleGroup") || role == "protected" ? kAXGroupRole : role, in: parent, frame: frame)
             if role.hasSuffix("StyleGroup") { view.setAccessibilitySubrole(.init(rawValue: role)) }
             if role == "protected" { view.setAccessibilitySubrole(.secureTextField) }
             parent = view
         }
-        let text = SelectedText()
+        let text = SelectedText(), isField = roles == ["field"]
         text.setAccessibilityValue(value)
         text.setAccessibilityIdentifier("\(runs.count)")
-        show(text, value.isEmpty ? kAXImageRole : value.hasPrefix("•") ? "AXListMarker" : kAXStaticTextRole, in: parent, frame: frame)
+        show(text, isField ? kAXTextFieldRole : value.isEmpty ? kAXImageRole : value.hasPrefix("•") ? "AXListMarker" : kAXStaticTextRole, in: parent, frame: frame)
         runs.append(.init(view: text, value: value, text: selected, block: block.id))
     }
     func addBlock(_ role: String = kAXGroupRole, id: Int, in parent: NSView? = nil, frame: CGRect) -> NSView {
@@ -652,8 +659,8 @@ private final class SelectedText: WebText {
     }
     for (index, row, letter, text) in cases {
         let attempt = try await pointed(index, row: row, letter: letter)
-        // A control is only asked for its text if it's under the pointer.
-        #expect(views.indices.allSatisfy { $0 == index || !views[$0].isField || views[$0].requests == 0 })
+        // A control is only asked for its text if it's under the pointer, and a password field never.
+        #expect(views.indices.allSatisfy { $0 == index && $0 != 6 || !views[$0].isField || views[$0].requests == 0 })
         guard case .complete(.found(let found)) = attempt else {
             #expect(text == nil, "Nothing found instead of “\(text ?? "")”")
             continue
@@ -678,7 +685,6 @@ private final class SelectedText: WebText {
             }
         }
     }
-    #expect(views[6].requests == 0)
     // Finding the row and the word in it share 750 ms.
     var measured = 0
     views[8].isSafari = false
@@ -1114,7 +1120,12 @@ private final class SelectedText: WebText {
         [(nil, "Sent", ""), (group, "+to", ""), ("protected", "PIN", "")],
         [(nil, "Unlock ", ""), (button, "Open", ""), ("toolbar", "Password", ""), (nil, " it", "")],
         [(link, "plumage", ""), (nil, " et un ", "et un "), (group, "+nid", ""), (nil, " vide", "vide")],
-        [("deep", "Down here", "")]
+        [(kAXTextAreaRole, "Dear ", ""), (kAXTextAreaRole, "Anna,", "")],
+        [("field", "Fresh pears", "")],
+        [(nil, "After it", "")],
+        [("deep", "Down here", "")],
+        [(nil, "Pay ", ""), (button, "Now", "")],
+        [("field", "123456", "")]
     ]
     let window = hiddenWindow(), page = SelectedPage(), whole = window.frame
     show(page, "AXWebArea", in: window.contentView)
@@ -1175,6 +1186,9 @@ private final class SelectedText: WebText {
         // Someone who selects a reference mark wants to hear it.
         (("and the next", 8), (" A note.", 8), "next\n\n[1] A note.", ["next", "[1]", " A note."]),
         (("[1]", 1), (" A note.", 8), "1] A note.", ["1]", " A note."]),
+        // From an editor and through a text field
+        (("Dear ", 0), ("After it", 5), "Dear Anna,\n\nFresh pears\n\nAfter", ["Dear ", "Anna,", "Fresh pears", "After"]),
+        (("Fresh pears", 6), ("Fresh pears", 11), "pears", ["pears"]),
         // Select All starts inside a button at the top of a page.
         (("Save", 0), (save, 13), "Save now. \u{FFFC} Save it all,", [" now. ", " Save it all,"])
     ]
@@ -1220,7 +1234,15 @@ private final class SelectedText: WebText {
     // The next text comes after a password that isn't selected.
     guard case .found(let unlock) = try await read(("Unlock ", 0), ("Open", 4)) else { Issue.record("Missing selection"); return }
     #expect(unlock.text == "Unlock Open" && !page.asked.contains { $0.contains("Password") })
+    // A code to pay with is private, even if the last part of the selection has no text of its own.
+    guard case .found(let pay) = try await read(("Pay ", 0), ("Now", 3)) else { Issue.record("Missing selection"); return }
+    #expect(pay.text == "Pay Now" && !SelectedText.requests.contains("123456") && !page.asked.contains { $0.contains("123456") })
     #expect(page.strays.isEmpty)
+    // The page can name itself instead of an element.
+    page.isFirst = true
+    guard case .found(let green) = try await read((parrot, 4), (parrot, 9)) else { Issue.record("Missing selection"); return }
+    #expect(green.text == "green" && green.sources.map(\.text) == ["green"])
+    page.isFirst = false
     // Without an answer, the text is read as before.
     for (from, to) in [(("Secret", 0), ("The end.", 8)), (("docs", 0), ("Secret", 6)), (("Down here", 0), ("Down here", 4))] {
         guard case .found(let passage) = try await read(from, to) else { Issue.record("Missing selection"); return }
@@ -1274,6 +1296,175 @@ private final class SelectedText: WebText {
     try await Task.sleep(for: .milliseconds(100))
     stopped.cancel()
     await #expect(throws: CancellationError.self) { try await stopped.value }
+}
+
+/// The system's answer about the focus
+private final class Focus: NSView {
+    var element: Any?
+    @available(*, deprecated) override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] { [.focusedUIElement] }
+    @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? { element }
+
+    /// Reads the selection of the element.
+    func read(isChrome: Bool = false) throws -> CaptureAccessibility.Attempt {
+        let title = window?.title, windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+        let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+        let system = try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.last)
+        return CaptureAccessibility.read(at: nil, detail: .words, trusted: true, system: system, isBrowser: { _ in isChrome })
+    }
+}
+
+@Test @MainActor func captureAsksAPageForItsSelectionOnce() throws {
+    let window = hiddenWindow(), page = SelectedPage(), focus = Focus()
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView)
+    let block = page.addBlock(id: 0, frame: window.frame)
+    page.add("Nothing selected", selected: "Nothing selected", in: [kAXTextAreaRole], of: (block, 0), frame: window.frame)
+    show(focus, kAXGroupRole, in: window.contentView)
+    window.orderFrontRegardless()
+    for element in [page, page.runs[1].view.superview] {
+        (focus.element, page.selections) = (element, 0)
+        guard case .complete(.unavailable) = try focus.read() else { Issue.record("Found a selection"); continue }
+        #expect(page.selections == 1)
+    }
+}
+
+/// Chrome's page can have the text of a selection without its place. Safari's editors can be a letter off.
+@Test @MainActor func captureAsksAnEditorInChromeIfThePageHasNoPlace() throws {
+    let window = hiddenWindow(), page = SelectedPage(), focus = Focus(), editor = NSTextView()
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView)
+    page.add("Best wishes", selected: "Best wishes", in: [], of: (page.addBlock(id: 0, frame: window.frame), 0), frame: window.frame)
+    show(editor, kAXTextAreaRole, in: page)
+    show(focus, kAXGroupRole, in: window.contentView)
+    window.orderFrontRegardless()
+    (page.start, page.end, page.isLost, page.extra) = (.init(run: 1), .init(run: 1, index: 11), { true }, 1)
+    (editor.string, focus.element) = ("Dear Anna, Best wishes", editor)
+    for (selected, isChrome, location) in [("Best wishes", true, 11), ("Best wishes", false, nil), ("Dear Anna", true, nil)] {
+        editor.setSelectedRange((editor.string as NSString).range(of: selected))
+        guard case .complete(.found(let passage)) = try focus.read(isChrome: isChrome) else { Issue.record("Missing selection"); continue }
+        #expect(passage.text == "Best wishes" && passage.sources.first?.location == location)
+    }
+}
+
+/// Safari selects a sign instead of a text field, here at the start. Then the caret moves while parry reads.
+@Test @MainActor func captureOnlyAsksForWhatSafariSelected() async throws {
+    let window = hiddenWindow(), page = SelectedPage()
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView)
+    let block = page.addBlock(id: 0, frame: window.frame)
+    page.add("123456", selected: "\u{FFFC}", in: ["field"], of: (block, 0), frame: window.frame)
+    for text in ["Read this", "Private"] { page.add(text, selected: text, in: [], of: (block, 0), frame: window.frame) }
+    window.orderFrontRegardless()
+    (page.isSafari, page.start, page.end) = (true, .init(run: 1), .init(run: 2, index: 9))
+    page.next = (.init(run: 3), .init(run: 3, index: 7))
+    guard case .found(let passage) = try await page.reading().value else { Issue.record("Missing selection"); return }
+    #expect(passage.text == "\u{FFFC}Read this" && passage.sources.map(\.text) == ["Read this"])
+    #expect(SelectedText.requests == ["Read this"] && !page.asked.contains { $0.contains("Private") })
+}
+
+/// The words after a lot of white space still have places when the time for finding them is over.
+@Test @MainActor func captureSkipsTheSpaceInASelectionAtOnce() async throws {
+    let window = hiddenWindow(), page = SelectedPage(), long = String(repeating: "wörd ", count: 12_000)
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView)
+    let block = page.addBlock(id: 0, frame: window.frame)
+    for text in [String(repeating: " ", count: 100_000), long, "The end"] { page.add(text, selected: text, in: [], of: (block, 0), frame: window.frame) }
+    window.orderFrontRegardless()
+    (page.start, page.end) = (.init(run: 1), .init(run: 3, index: 7))
+    guard case .found(let passage) = try await page.reading().value else { Issue.record("Missing selection"); return }
+    #expect(passage.sources.map(\.text) == [long, "The end"])
+}
+
+/// Safari only shares a selection as text markers. The old kind of web view has the same tree, but in this process.
+@available(*, deprecated) @Test @MainActor func captureFindsTheElementsOfASafariSelection() async throws {
+    let window = hiddenWindow(), focus = Focus()
+    let web = try #require(WebView(frame: CGRect(x: 0, y: 0, width: 420, height: 600), frameName: nil, groupName: nil))
+    defer { window.close() }
+    window.contentView?.addSubview(web)
+    show(focus, kAXGroupRole, in: window.contentView)
+    window.orderFrontRegardless()
+    web.mainFrame.loadHTMLString("""
+        <style>.arrow li::marker { content: "→" }</style>
+        <p id=a>The green parrot flew over the <a href="#x">quiet harbor</a> before <b>sunrise</b>.</p><ul><li id=b>Fresh bread<li id=c>Two eggs</ul>
+        <div id=mail contenteditable><p>Dear Anna,</p><p id=d>Best wishes</p></div><textarea id=note>One row\n\nAnother row</textarea>
+        <p id=hidden>one <span aria-hidden=true>one </span>one two</p><p id=hebrew dir=rtl>שלום עולם Latin words here ועוד</p>
+        <ul id=list><li>First <b>bold</b> item that is so long that it goes on in a second row<li><a href="#x">Linked</a><li>Last</ul>
+        <ol id=ten start=10><li>Tenth<li>I</ol><ol id=kanji style="list-style: cjk-ideographic"><li>Whole</ol><ul id=arrow class=arrow><li>Pointed</ul>
+        <p id=wrap style="width: 150px">Some green parrots flew <a href="#x">over the quiet harbor</a> before it <b>dawned</b></p>
+        <p id=fields>Name <input value=and> and <textarea>or</textarea> or so</p>
+        <div id=blocks>Code <div><input value=done></div><div>done</div><textarea style="display: block">here</textarea><div>here too</div></div>
+        <table><tr>\n<td id=cell>Rome</td>\n<td><p>Sunny</p></td></tr>\n<tr>\n<td><p>Oslo</p></td>\n<td id=last>Snowy</table>
+        <script>
+        const texts = id => { const all = [], walker = document.createTreeWalker(id ? document.getElementById(id) : document.body, 4)
+            while (walker.nextNode()) all.push(walker.currentNode)
+            return all }
+        const select = (a, i, b, j) => getSelection().setBaseAndExtent(texts(a)[0], i, texts(b)[0], j)
+        const all = (a, b = a) => { const end = texts(b).pop(); getSelection().setBaseAndExtent(texts(a)[0], 0, end, end.data.length)
+            document.getElementById(a).scrollIntoView() }
+        // The place of each selected word
+        const words = () => { const range = getSelection().getRangeAt(0), all = []
+            for (const text of texts()) if (range.intersectsNode(text) && text.parentNode.nodeName != "TEXTAREA")
+                for (const match of text.data.matchAll(/[\\p{L}\\p{N}]+/gu)) { const word = document.createRange()
+                    word.setStart(text, match.index); word.setEnd(text, match.index + match[0].length)
+                    const box = word.getBoundingClientRect(); all.push([match[0], box.x, box.y, box.width, box.height].join()) }
+            return all.join(";") }
+        </script>
+        """, baseURL: nil)
+    for _ in 0..<500 where web.isLoading { try await Task.sleep(for: .milliseconds(10)) }
+    func find(_ id: String, in object: Any?) -> NSObject? {
+        guard let object = object as? NSObject else { return nil }
+        func value(_ name: String) -> Any? { object.accessibilityAttributeValue(.init(rawValue: name)) }
+        if value("AXDOMIdentifier") as? String == id || value(kAXRoleAttribute) as? String == id { return object }
+        return (value(kAXChildrenAttribute) as? [Any])?.lazy.compactMap { find(id, in: $0) }.first
+    }
+    func read(_ script: String, focus name: String = "AXWebArea") throws -> Passage {
+        focus.element = find(name, in: web.mainFrame.frameView.documentView)
+        web.stringByEvaluatingJavaScript(from: (name == "AXWebArea" ? "" : "document.getElementById('\(name)').focus();") + script)
+        guard case .complete(.found(let passage)) = try focus.read() else { throw CaptureAccessibility.UnavailableElement() }
+        for source in passage.sources {
+            #expect((passage.text as NSString).substring(with: NSRange(source.spoken)) == source.text)
+        }
+        return passage
+    }
+    let cases: [(focus: String, script: String, text: String, sources: [String])] = [
+        ("AXWebArea", "select('a', 4, 'a', 9)", "green", ["green"]),
+        ("AXWebArea", "select('c', 3, 'a', 10)", "", ["parrot flew over the ", "quiet harbor", " before sunrise.", "• Fresh bread", "• Two"]),
+        // Safari's own answer for the editor is a letter off.
+        ("mail", "select('d', 0, 'd', 11)", "Best wishes", ["Best wishes"]),
+        ("mail", "select('mail', 5, 'd', 4)", "", ["Anna,", "Best"]),
+        ("note", "document.getElementById('note').setSelectionRange(4, 16)", "row\n\nAnother", ["row\n\nAnother"]),
+        ("AXWebArea", "all('fields')", "Name \u{FFFC} and \u{FFFC} or so", ["Name ", " and ", " or so"]),
+        // An item can be shorter than its number.
+        ("AXWebArea", "all('ten')", "10. Tenth\n\n\n11. I", ["10. Tenth", "11. I"]),
+        ("AXWebArea", "all('cell', 'last')", "", ["Rome", "Sunny", "Oslo", "Snowy"])
+    ]
+    for (name, script, text, sources) in cases {
+        let passage = try read(script, focus: name)
+        #expect(passage.sources.map(\.text) == sources)
+        if !text.isEmpty { #expect(passage.text == text) }
+    }
+    // Each marker is on the right word, or absent: a hidden word, words of the other direction, and what the page puts before an item
+    let top = NSScreen.screens[0].frame.height - window.frame.maxY
+    for (id, absent) in [("a", []), ("hidden", ["one"]), ("hebrew", ["Latin", "here"]), ("list", []), ("ten", ["10", "11"]), ("kanji", ["一"]),
+                         ("arrow", []), ("wrap", []), ("fields", []), ("blocks", [])] {
+        let passage = try read("all('\(id)')"), shown = web.stringByEvaluatingJavaScript(from: "words()") ?? ""
+        var places = shown.split(separator: ";").map { $0.split(separator: ",") }, missing = [String](), shifts = [Int: Int]()
+        (passage.text as NSString).enumerateSubstrings(in: NSRange(location: 0, length: passage.text.utf16.count), options: .byWords) { word, range, _, _ in
+            guard let word else { return }
+            let place = places.first?.first.map(String.init) == word ? places.removeFirst().dropFirst().compactMap { Double($0) } : []
+            let source = passage.sources.first { $0.spoken.contains(range.location) }
+            guard let source, let (box, shift) = try? source.place(of: source.own(source.part(range.lowerBound..<range.upperBound)),
+                                                                   in: source.element.value(kAXValueAttribute) as? NSString,
+                                                                   shift: shifts[source.start] ?? 0) else { return missing.append(word) }
+            shifts[source.start] = shift
+            guard place.count == 4 else { Issue.record("“\(word)” isn't on the page"); return }
+            let center = CGPoint(x: window.frame.minX + place[0] + place[2] / 2, y: top + place[1] + place[3] / 2)
+            // The last letter before a wrap can be missing.
+            #expect(box.contains(center) && (-12..<4).contains(box.width - place[2]), "\(word) in \(id)")
+        }
+        #expect(places.isEmpty)
+        #expect(missing == absent, "\(id)")
+    }
 }
 
 /// Chrome's own words and spaces stay the same whatever a page looks like. parry only adds breaks between

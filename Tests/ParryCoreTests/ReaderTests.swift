@@ -1,4 +1,5 @@
 import AppKit
+import os
 @testable import ParryCore
 import Testing
 @testable import parry
@@ -391,6 +392,33 @@ import Testing
         }
     }
     #expect(loading)
+}
+
+/// Chrome can take a while to answer, and shares more until it quits.
+@Test @MainActor func selectionAsksChromeForPositionsOnlyForTheHighlightAndWhileTheVoiceStarts() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { reader.stop() }
+    let requests = OSAllocatedUnfairLock(initialState: [String]()), answer = DispatchSemaphore(value: 0)
+    reader.requestPositions = { passage in
+        requests.withLock { $0.append(passage.text) }
+        #expect(answer.wait(timeout: .now() + 5) == .success)
+    }
+    for scope in Scope.allCases {
+        reader.preferences.scope = scope
+        reader.lookup(for: .shortcut) { .found(Passage(text: scope.rawValue, isSelection: true)) }
+        #expect(try await eventually { reader.canPause })
+        if scope == .off {
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(requests.withLock { !$0.contains(scope.rawValue) })
+            reader.preferences.scope = .word
+        }
+        #expect(try await eventually { requests.withLock { $0.contains(scope.rawValue) } })
+        reader.stop()
+        answer.signal()
+    }
 }
 
 @Test(arguments: [

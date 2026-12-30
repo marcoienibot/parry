@@ -4,7 +4,7 @@ import Foundation
 /// Browsers often expose a separate static-text element per paragraph or
 /// inline run. Follow subsequent siblings in reading order, up to the nearest
 /// document. Never search an entire window or read values from form controls
-/// that aren't pointed at.
+/// that aren't pointed at or selected.
 enum CapturePage {
     private static let nodeLimit = 16_384
     private static let reach = 12
@@ -22,14 +22,16 @@ enum CapturePage {
         var block: AXUIElement?
         var paragraph = false
         var linked = false
+        /// Whether a selection that starts outside goes through a text field here
+        var isField = false
         /// The nearest element that isn't a link or a style
         var group: AXUIElement?
 
         func inside(_ element: AXUIElement, role: String) -> Flow {
             switch role {
-            case "AXHeading", "AXParagraph": Flow(block: element, paragraph: true, group: group)
-            case "AXListItem", kAXCellRole: Flow(block: element, group: group)
-            case "AXLink": Flow(block: block, paragraph: paragraph, linked: true, group: group)
+            case "AXHeading", "AXParagraph": Flow(block: element, paragraph: true, isField: isField, group: group)
+            case "AXListItem", kAXCellRole: Flow(block: element, isField: isField, group: group)
+            case "AXLink": Flow(block: block, paragraph: paragraph, linked: true, isField: isField, group: group)
             default: self
             }
         }
@@ -74,9 +76,11 @@ enum CapturePage {
     /// Chrome shares the text of a selection, but not where it is, and it joins the paragraphs. Ask it what each element
     /// shows. The rest of the text stays as it is once an answer is missing or doesn't match.
     struct Selection {
-        typealias Part = (start: AXTextMarker, length: Int)
+        typealias Part = (start: AXTextMarker, end: AXTextMarker)
         let page: AXUIElement
         let text: NSString
+        /// Safari only has text markers for the selection. Its ranges inside an element can be wrong.
+        let isSafari: Bool
         /// The element that the selection starts in
         let first: AXUIElement
         /// The end of the text that was found
@@ -89,47 +93,78 @@ enum CapturePage {
             page.value("AXStringForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? String
         }
 
-        private func length(from start: AXTextMarker, to end: AXTextMarker) -> Int? {
-            page.value("AXLengthForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? Int
-        }
-
-        /// The selected part of an element's text, where it starts in there, and what was selected before it.
-        mutating func next(_ value: String, in element: AXUIElement) -> (run: String, location: Int, skipped: String)? {
+        /// The selected part of an element's text, what was selected before it, and the element's own text with the place of the
+        /// part. What follows the selection can be private, so check for its end before asking for any text.
+        mutating func next(in element: AXUIElement, isField: Bool) -> (run: String, skipped: String, value: String, place: NSRange, extra: Int)? {
             isDone = true
             guard let own = page.markers("AXTextMarkerRangeForUIElement", element) else { return nil }
             let start = element == first ? marker : AXTextMarkerRangeCopyStartMarker(own), end = AXTextMarkerRangeCopyEndMarker(own)
-            // What comes before can go past the end of the selection, so first ask how long it is.
-            guard let gap = element == first ? 0 : length(from: marker, to: start), gap < text.length - found,
-                  let skipped = gap == 0 ? "" : string(from: marker, to: start), let shown = string(from: start, to: end) else { return nil }
-            // Chrome leaves out hidden text, and the space at the start of a row.
-            let place = (value as NSString).range(of: shown, options: [.backwards, .literal])
-            let all = skipped + shown as NSString, before = skipped.utf16.count
-            let rest = NSRange(location: found, length: min(all.length, text.length - found))
-            guard place.length == 0 || rest.length > before && text.substring(with: rest) == all.substring(to: rest.length) else { return nil }
+            guard let gap = element == first ? 0 : page.length(from: marker, to: start), gap < text.length - found,
+                  let before = gap == 0 ? "" : string(from: marker, to: start), let index = index(after: before, from: found),
+                  !isBlank(from: index) else { return nil }
             isDone = false
-            guard place.length > 0 else { return nil }
-            (found, marker, last) = (NSMaxRange(rest), end, (start, shown.utf16.count))
-            isDone = CapturePage.visible(NSRange(location: found, length: text.length - found), in: text).length == 0
-            return (all.substring(with: NSRange(location: before, length: rest.length - before)), place.location, skipped)
+            // Safari selects a sign instead of a text field, like the one for an image. A selection can start with it.
+            if isSafari, isField || editable.contains(element.role ?? ""),
+               (before.last { !$0.isWhitespace } ?? text.substring(from: index).first { !$0.isWhitespace }) == "\u{FFFC}" { return nil }
+            guard let shown = string(from: start, to: end), let value = element.value(kAXValueAttribute) as? String,
+                  let length = isSafari ? page.length(from: AXTextMarkerRangeCopyStartMarker(own), to: end) : 0 else {
+                isDone = true
+                return nil
+            }
+            // Chrome leaves out hidden text, and the space at the start of a row. Safari adds the bullet of a list item.
+            let bullet = shown.hasSuffix(value) ? shown.dropLast(value.count) : "", shownPart = String(shown.dropFirst(bullet.count))
+            let place = (value as NSString).range(of: shownPart, options: [.backwards, .literal])
+            guard !shownPart.allSatisfy(\.isWhitespace), place.length > 0,
+                  let part = self.index(after: bullet, from: index).flatMap({ range(of: shownPart, from: $0) }) else { return nil }
+            let skipped = text.substring(with: NSRange(location: found, length: part.location - found))
+            (found, marker, last) = (NSMaxRange(part), end, (start, end))
+            isDone = isBlank(from: found)
+            return (text.substring(with: part), skipped, value, place, length - value.utf16.count)
+        }
+
+        private func isSpace(_ index: Int) -> Bool { Unicode.Scalar(text.character(at: index))?.properties.isWhitespace == true }
+
+        private func isBlank(from index: Int) -> Bool { (index..<text.length).allSatisfy(isSpace) }
+
+        /// The place after the next letters of the selection. Safari can have other spaces between two texts than inside a selection.
+        private func index(after letters: some StringProtocol, from start: Int) -> Int? {
+            var index = start
+            for letter in letters.utf16 where Unicode.Scalar(letter)?.properties.isWhitespace != true {
+                while index < text.length, isSpace(index) { index += 1 }
+                guard index < text.length, text.character(at: index) == letter else { return nil }
+                index += 1
+            }
+            return index
+        }
+
+        /// The place of an element's text, after any other white space.
+        private func range(of part: String, from start: Int) -> NSRange? {
+            let space = part.utf16.prefix { Unicode.Scalar($0)?.properties.isWhitespace == true }.count
+            guard let ink = (start..<text.length).first(where: { !isSpace($0) }), ink - space >= start else { return nil }
+            let range = NSRange(location: ink - space, length: min(part.utf16.count, text.length - ink + space))
+            return text.substring(with: range) == (part as NSString).substring(to: range.length) ? range : nil
         }
 
         /// Puts a separator into what follows a text if a paragraph ends there. For Chrome, a line break inside the text and
         /// an image in a sentence end one too.
         func parting(_ skipped: String, after last: Part, with separator: String) -> String {
+            // In Safari, this leaves out the bullet of a list item.
+            guard !skipped.contains("\u{FFFC}"), let own = page.length(from: last.start, to: last.end) else { return skipped }
             var end = last.start, rest = -1
-            while rest < 0, !skipped.contains("\u{FFFC}") {
+            while rest < 0 {
                 guard let next = page.marker("AXNextParagraphEndTextMarkerForTextMarker", end),
                       // The rest of a paragraph can be protected, so only ask for its length.
-                      let length = length(from: last.start, to: next) else { return skipped }
-                (end, rest) = (next, length - last.length)
+                      let length = page.length(from: last.start, to: next) else { return skipped }
+                (end, rest) = (next, length - own)
             }
             guard (0...skipped.utf16.count).contains(rest) else { return skipped }
             return (skipped as NSString).replacingCharacters(in: NSRange(location: rest, length: 0), with: separator)
         }
     }
 
-    static func read(selection text: String, in page: AXUIElement) throws -> Passage? {
-        guard let range = page.markers("AXSelectedTextMarkerRange"),
+    /// `markers` are where the text came from, if the page has no range for it. By now, something else can be selected.
+    static func read(selection text: String, markers: AXTextMarkerRange?, in page: AXUIElement) throws -> Passage? {
+        guard let range = markers ?? page.markers("AXSelectedTextMarkerRange"),
               // Someone can select backwards.
               let sorted = page.markers("AXTextMarkerRangeForUnorderedTextMarkers", [AXTextMarkerRangeCopyStartMarker(range),
                                                                                      AXTextMarkerRangeCopyEndMarker(range)] as CFArray)
@@ -137,17 +172,19 @@ enum CapturePage {
         let marker = AXTextMarkerRangeCopyStartMarker(sorted)
         guard let first = page.value("AXUIElementForTextMarker", marker), CFGetTypeID(first) == AXUIElementGetTypeID(),
               let path = try CaptureAccessibility.unprotectedPath(from: (first as! AXUIElement), upTo: [page]),
-              // Select All can start inside a button.
-              let outside = path.lastIndex(where: { !containers.contains($0.role ?? "") }) else { return nil }
+              // The page itself has no place for the text.
+              let first = path.first else { return nil }
+        // Select All can start inside a button.
+        let outside = path.lastIndex { !containers.union(editable).contains($0.role ?? "") } ?? 0
         return read(path: path[outside...] + [page],
-                    selection: Selection(page: page, text: text as NSString, first: path[0], marker: marker))
+                    selection: Selection(page: page, text: text as NSString, isSafari: markers != nil, first: first, marker: marker))
     }
 
     /// Whether a path starts at a text field of a page in Chrome. An editor has elements for its text, but a field only has
     /// the text itself. Chrome says that the pointer is at its first letter, and that a wrapped paragraph is a single line.
     static func isField(_ path: [AXUIElement]) -> Bool {
-        guard let field = path.first, editable.contains(field.role ?? ""), path.contains(where: { $0.role == "AXWebArea" }) else { return false }
-        return (field.value(kAXChildrenAttribute) as? [AXUIElement])?.isEmpty != false
+        guard let field = path.first, editable.contains(field.role ?? ""), field.isLeaf else { return false }
+        return path.contains { $0.role == "AXWebArea" }
     }
 
     static func read(path: [AXUIElement], at point: CGPoint = .zero, character: Int? = nil, detail: CaptureDetail = .lines,
@@ -162,9 +199,9 @@ enum CapturePage {
         for ancestor in path.dropFirst() {
             guard let role = ancestor.role, !Task.isCancelled else { return nil }
             ancestors.append((ancestor, role))
-            // A reading that starts in an editor ends there. Any other reading skips it.
-            if documents.contains(role) || editable.contains(role) { break }
-            guard containers.contains(role) else { return nil }
+            // A reading that starts in an editor ends there. A selection can go on, and any other reading skips it.
+            if documents.contains(role) || selection == nil && editable.contains(role) { break }
+            guard containers.contains(role) || editable.contains(role) else { return nil }
         }
         guard let root = ancestors.last, !containers.contains(root.role) else { return nil }
         guard var first = selection.map({ _ in Passage(text: "", isSelection: true) })
@@ -202,15 +239,11 @@ enum CapturePage {
         }
 
         func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
-            guard let value = element.value(kAXValueAttribute) as? String, !value.isEmpty else { return }
-            let isSpace = value.allSatisfy(\.isWhitespace), part = selection?.last
-            var run = value, location = 0, skipped = ""
-            if selection != nil {
-                guard !isSpace, let next = selection?.next(value, in: element) else { return }
-                (run, location, skipped) = next
-            }
+            let part = selection?.last, next = selection?.next(in: element, isField: flow.isField)
+            guard let value = selection != nil ? next?.value : element.value(kAXValueAttribute) as? String, !value.isEmpty else { return }
+            let run = next?.run ?? value, skipped = next?.skipped ?? ""
             defer { (left, apart, last) = (false, false, run.last) }
-            if isSpace {
+            if value.allSatisfy(\.isWhitespace) {
                 add(value)
                 return
             }
@@ -232,7 +265,9 @@ enum CapturePage {
                    value.first?.isWhitespace == true { separator = " " }
             }
             add(separator)
-            sources.append(TextSource(element: element, text: run, location: location, start: length))
+            var source = TextSource(element: element, text: run, location: next?.place.location ?? 0, start: length)
+            if let next, selection?.isSafari == true { (source.rest, source.extra) = (next.value.utf16.count - NSMaxRange(next.place), next.extra) }
+            sources.append(source)
             add(run)
             previous = flow
             lastFrame = place
@@ -248,18 +283,25 @@ enum CapturePage {
             text.append(blank(run))
         }
 
+        func isText(_ element: AXUIElement, role: String) -> Bool {
+            role == kAXStaticTextRole || selection != nil && editable.contains(role) && element.isLeaf
+        }
+
+        func hasText(_ role: String) -> Bool { containers.contains(role) || selection != nil && editable.contains(role) }
+
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
             // Descending uses the worker's stack, so keep this small. The iterative ancestry walk can go deeper.
             guard depth < 96, canContinue, seen.insert(element).inserted,
                   let attributes = try? element.pageAttributes() else { selection?.isDone = true; return }
-            if attributes.role == kAXStaticTextRole {
+            if isText(element, role: attributes.role) {
                 append(element, frame: attributes.frame, flow: flow)
-            } else if containers.contains(attributes.role) {
+            } else if hasText(attributes.role) {
                 let inline = inline(role: attributes.role, subrole: attributes.subrole)
                 let start = selection == nil && attributes.subrole == superscript ? text.utf8.count : nil
                 if left, !inline { apart = true }
                 var inner = flow.inside(element, role: attributes.role)
                 if !inline { inner.group = element }
+                if editable.contains(attributes.role) { inner.isField = true }
                 _ = children(of: element, role: attributes.role, after: nil, depth: depth + 1, flow: inner)
                 if !inline { left = true }
                 if let start { blankMark(element, from: start) }
@@ -507,11 +549,11 @@ enum CapturePage {
     }
 
     /// The row that shows a character, for an element without lines of its own.
-    static func row(at index: Int, of text: NSString?, bounds: (NSRange) -> CGRect?) -> NSRange? {
+    static func row(at index: Int, from start: Int = 0, of text: NSString?, bounds: (NSRange) -> CGRect?) -> NSRange? {
         guard let text, index < text.length,
               let glyph = bounds(text.rangeOfComposedCharacterSequence(at: index)) else { return nil }
         // The letter before a wrap can span both rows in Safari. Look just below its top.
-        var start = 0
+        var start = start
         while let row = line(at: glyph.minY + min(3, glyph.height / 2), from: start, text: text, bounds: bounds) {
             if NSLocationInRange(index, row) { return row }
             start = NSMaxRange(row) // The same height in a later column.
