@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import AppKit
 import AVFoundation
 import Testing
@@ -275,6 +276,66 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     // After a control was used, the pointer can go anywhere.
     try await reading.click(.next)
     #expect(reader.active == .shortcut && reading.spoken == "We")
+}
+
+@Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification])
+@MainActor func nothingSpeaksAfterTheMacWakesUpUntilItIsAskedTo(absence: Notification.Name) async throws {
+    let reading = Reading(), reader = reading.reader, voice = reading.voice
+    defer { reader.stop() }
+    reader.preferences.shortcut = Shortcut(code: UInt32(kVK_ANSI_7), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
+    reader.start()
+    func leave() { NSWorkspace.shared.notificationCenter.post(name: absence, object: NSWorkspace.shared) }
+    for trigger in [Trigger.shortcut, .hover] {
+        // Before the voice starts, and during a word
+        for isHeard in [false, true] {
+            try await reading.start(trigger)
+            if isHeard { await reading.say("rained") }
+            let count = voice.queue.count, pauses = voice.pauses
+            // Hover already looks for another line.
+            let (answers, answer) = AsyncStream.makeStream(of: CaptureResult.self)
+            if trigger == .hover { reader.lookup(for: .hover) { await answers.first { _ in true } ?? .blocked } }
+            leave()
+            // The Mac doesn't wait for anything that comes later.
+            #expect(reader.isPaused && voice.pauses == pauses + 1)
+            leave()
+            #expect(reader.isPaused && voice.continues == 0)
+            answer.yield(.found(Passage(text: "Another text")))
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(reader.isPaused && voice.queue.count == count)
+            #expect(reader.marked?.passage.text.hasPrefix("It rained") == true)
+            reader.stop()
+        }
+        let count = voice.queue.count, (answers, answer) = AsyncStream.makeStream(of: CaptureResult.self)
+        reader.lookup(for: trigger) { await answers.first { _ in true } ?? .blocked }
+        leave()
+        #expect(reader.active == nil && !reader.isPaused)
+        answer.yield(.found(Passage(text: "Another text")))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reader.active == nil && voice.queue.count == count)
+    }
+    // A line that a click silenced stays quiet.
+    let line = TextBox(range: NSRange(location: 0, length: 10), rect: CGRect(x: 100, y: 100, width: 400, height: 20))
+    try await reading.start(.hover, Passage(text: "It rained.", lines: [line]))
+    reader.pointerInteraction(.leftMouseDown)
+    leave()
+    let quiet = voice.queue.count
+    reader.lookup(for: .hover) { .found(Passage(text: "It rained.", lines: [line])) }
+    #expect(try await eventually { reader.active == nil } && voice.queue.count == quiet)
+    // The pointer rests on the sample.
+    let sample = SampleText(frame: CGRect(x: 0, y: 0, width: 200, height: 40)), count = voice.queue.count
+    sample.string = "One two"
+    sample.setSelectedRange(NSRange(location: 0, length: 3))
+    let window = try await hittableWindow(sample.frame.size, sample)
+    defer { window.close() }
+    reader.sampleView = sample
+    reader.preferences.delay = 0.2
+    reader.preferences.hover = true
+    for isAway in [true, false] {
+        reader.sampleMoved(to: CGPoint(x: isAway ? 10 : 20, y: 10))
+        if isAway { leave() }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(voice.queue.count == (isAway ? count : count + 1))
+    }
 }
 
 @Test(arguments: [true, false]) @MainActor func textBehindTheBannerStaysQuietOnceItHides(isStopped: Bool) async throws {

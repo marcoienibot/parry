@@ -165,6 +165,7 @@ struct Dwell {
     private let hotKey = HotKey()
     private let speech: SpeechEngine
     private var voiceChanges: AnyCancellable?
+    private var absences: AnyCancellable?
     private let capture = TextCapture()
     private let highlight = Highlight()
     let notice = Notice()
@@ -260,6 +261,11 @@ struct Dwell {
             if !event.isARepeat { self.toggle(local: true) }
             return nil
         }
+        // A locked screen or a dark display isn't an absence. Some people listen that way.
+        let workspace = NSWorkspace.shared.notificationCenter
+        absences = workspace.publisher(for: NSWorkspace.willSleepNotification)
+            .merge(with: workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
+            .sink { [weak self] _ in self?.pauseForAbsence() }
         configureHover()
         voiceChanges = NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: RunLoop.main)
@@ -456,6 +462,13 @@ struct Dwell {
         // A shortcut starts explicit playback. Keep listening while working
         // in another app, without drawing over the newly active window.
         moveHighlight()
+    }
+
+    /// Nothing may start to speak once the Mac wakes up or its user comes back.
+    private func pauseForAbsence() {
+        pendingHover?.cancel()
+        cancelLookup()
+        if !isPaused { togglePause() }
     }
 
     /// The word may be somewhere else now, or behind another window. Look for it once things settle.
