@@ -7,7 +7,7 @@ struct SpeechRanges {
     /// Where to continue if the voice stops after its last report, or nil before the first one.
     private(set) var next: Int?
     /// Whether the reports don't tell where to continue. Voices report the whole text for each word
-    /// if it contains a sign such as “−”, and Satu loses its place around “%”.
+    /// if it contains a sign such as “≠”, and Satu loses its place around “%”.
     private(set) var isLost = false
     private let isAhead: Bool
     private let isPartial: Bool
@@ -17,11 +17,13 @@ struct SpeechRanges {
     private var count = 0
 
     init(_ text: String = "", voice: String = "", language: String = "") {
+        // With a “−”, voices report the whole text for each word. A hyphen sounds the same and is as long.
+        var text = text.replacingOccurrences(of: "−", with: "-")
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
         // Without spaces at the end, macOS would drop the last words.
         isAhead = voice.hasSuffix(".Satu")
         // It counts bytes, so the spaces of a reference mark have to be normal ones.
-        let text = isAhead ? text.replacingOccurrences(of: "\u{2005}", with: " ") : text
+        if isAhead { text = text.replacingOccurrences(of: "\u{2005}", with: " ") }
         hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
         self.text = SpeechPhrases.hidingCitations(in: text) + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
