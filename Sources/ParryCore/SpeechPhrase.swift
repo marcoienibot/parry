@@ -54,6 +54,11 @@ struct SpeechPhrase {
         } else {
             // Without a space, as in “1...5” or a URL, the dots aren't a pause.
             spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
+            // Many people type “Rome - the city” or “Rome -- the city”. But “x - y”, “12 - x” and “5 - 3” can be sums.
+            if !text.contains(where: { "=<>".contains($0) }) {
+                let hyphen = #"(?<=[^\d\s]{2}) --? (?=[^\p{L}\d\s]?\p{L})|(?<=\S) --? (?=[^\p{L}\d\s]?\p{L}{2})"#
+                spoken = spoken.replacingOccurrences(of: hyphen, with: " – ", options: .regularExpression)
+            }
             spoken = SpeechNumber.spoken(spoken, in: language, isCut: isCut)
             spoken = SpeechNumber.measurements(in: spoken, locale: voice.language, isCut: isCut)
         }
