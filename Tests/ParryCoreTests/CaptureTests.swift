@@ -413,6 +413,15 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
 }
 
+@Test func onlyTheWholeAddressOfAPageIsLeftOut() throws {
+    let page = try #require(URL(string: "https://www.example.com/v%C3%B6gel/")), full = "https://www.example.com/vögel/", short = "example.com/vögel"
+    func isAddress(_ text: String, in field: String?) -> Bool { CaptureAccessibility.isAddress(text, of: page, in: field) }
+    // The field shows all of the address or only its end, and all of that is selected.
+    #expect(isAddress(full, in: full) && isAddress(short, in: short) && isAddress(short, in: nil))
+    // Someone chose a part, or another address.
+    #expect(!isAddress(short, in: full) && !isAddress("example.com", in: short) && !isAddress("example.com/boats", in: "example.com/boats"))
+}
+
 @Test func pointerPermissionDenialIsDistinctFromMissingTextAndTimeouts() throws {
     func hit(_ status: AXError) throws -> CaptureAccessibility.Attempt {
         try CaptureAccessibility.pointed(at: .zero, hit: nil, detail: .lines, status: status)

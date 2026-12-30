@@ -98,7 +98,7 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 
 ### Try it
 
-- In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines.
+- In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines. If only the address of the web page you point to is selected, as after ⌘L, parry reads the page.
 - **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. If parry can only locate the line, it starts there.
 - The play button in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
 - While parry reads, a banner near the bottom of the screen lets you pause, go back or on by a sentence, change the speed and stop. Drag it to another place, or drag an edge or corner to resize it. parry remembers both for each display. The banner changes the speed of the current reading only. If you don’t want the banner, turn off **General → Show controls while reading**.

@@ -80,7 +80,9 @@ enum CaptureAccessibility {
         let page = focusPath.first { $0.role == "AXWebArea" }
         for element in [page].compactMap(\.self) + focusPath.filter({ $0 != page }) {
             guard !Task.isCancelled else { return .complete(.blocked) }
-            guard let result = try selection(in: element, ignoringSelection: ignoringSelection) else { continue }
+            guard let result = try selection(in: element, ignoringSelection: ignoringSelection, isAddress: {
+                page == nil && isAddress($0, in: element, ofPageAt: hit, app: focusPath.last)
+            }) else { continue }
             // If Chrome's page only has the text, a focused editor can still have its place.
             if element == page, let editor = focusPath.first, editor != page, editor.pid.map(isBrowser) == true,
                case .found(let passage) = result, passage.sources.isEmpty,
@@ -90,6 +92,21 @@ enum CaptureAccessibility {
 
         guard let point else { return .complete(.unavailable) }
         return try pointed(at: point, hit: hit, detail: detail, status: status, isBrowser: isBrowser)
+    }
+
+    /// ⌘L or a click selects the whole address of a page. With the pointer on that page, nobody chose the address to be read.
+    private static func isAddress(_ text: String, in field: AXUIElement, ofPageAt hit: AXUIElement?, app: AXUIElement?) -> Bool {
+        guard let path = try? ancestry(of: hit), path.last == app, let page = try? ChromeCapture.page(in: path) else { return false }
+        return isAddress(text, of: page, in: field.value(kAXValueAttribute) as? String)
+    }
+
+    /// Browsers can leave out the start of an address, and show letters that the page has encoded. If the field shows more than
+    /// the selection, such as “https://www.”, someone chose that part.
+    static func isAddress(_ text: String, of page: URL, in field: String?) -> Bool {
+        func shown(_ address: String) -> String {
+            (address.removingPercentEncoding ?? address).replacing(#/^([a-z]+://)?(www\.)?|/$/#, with: "")
+        }
+        return shown(page.absoluteString) == shown(text) && (field ?? text).utf16.count <= text.utf16.count
     }
 
     static func pointed(at point: CGPoint, hit: AXUIElement?, detail: CaptureDetail, status: AXError = .success,
@@ -165,7 +182,8 @@ enum CaptureAccessibility {
         }
     }
 
-    static func selection(in element: AXUIElement, ignoringSelection: Int?) throws -> CaptureResult? {
+    static func selection(in element: AXUIElement, ignoringSelection: Int?,
+                          isAddress: (String) -> Bool = { _ in false }) throws -> CaptureResult? {
         let range = try element.selectedRange()
         var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String, markers: AXTextMarkerRange?
         if let range, range.length > 0, selected?.isEmpty != false {
@@ -186,6 +204,7 @@ enum CaptureAccessibility {
             return (range?.length ?? 0) > 0 ? .blocked : nil
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blocked }
+        guard !isAddress(text) else { return nil }
         // The selection still takes precedence over pointed text and OCR.
         if let ignoringSelection, text.hashValue == ignoringSelection { return .blocked }
         var passage = Passage(text: text, isSelection: true)

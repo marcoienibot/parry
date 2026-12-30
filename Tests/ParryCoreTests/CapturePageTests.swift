@@ -786,17 +786,22 @@ private final class SelectedText: WebText {
         view.setAccessibilityRole(NSAccessibility.Role(rawValue: role))
         parent?.addSubview(view)
     }
-    let focus = Focus(), front = Focus(), editor = NSTextView(), scroll = NSView()
+    let focus = Focus(), front = Focus(), editor = NSTextView(), scroll = NSView(), address = NSTextView(), note = NSTextView()
     add(focus, kAXGroupRole, to: window.contentView)
     add(front, kAXApplicationRole, to: focus)
     add(editor, kAXTextAreaRole, to: window.contentView)
     add(scroll, kAXScrollAreaRole, to: window.contentView)
+    add(address, kAXTextFieldRole, to: window.contentView)
+    add(note, kAXTextFieldRole, to: window.contentView)
+    note.setAccessibilityParent(nil) // It isn't in this app.
+    note.string = "example.com/vögel/birds"
+    note.selectAll(nil)
     editor.string = "Selection"
     editor.selectAll(nil)
     for name in ["birds", "boats"] {
         let area = NSView(), guess = NSView(), early = Text(), text = Text()
         add(area, "AXWebArea", to: scroll)
-        area.setAccessibilityURL(URL(string: "https://example.com/" + name))
+        area.setAccessibilityURL(URL(string: "https://www.example.com/v%C3%B6gel/\(name)/"))
         add(guess, kAXImageRole, to: area)
         for text in [early, text] {
             add(text, kAXStaticTextRole, to: area)
@@ -832,6 +837,17 @@ private final class SelectedText: WebText {
         (["birds guess", "refused", "boats"], "blocked", 3),
         (["birds guess", "birds selected"], "Selection", 2),
         (["birds guess", "boats selected"], "blocked", 2),
+        // ⌘L selects the address of the page, but someone can also choose a part of it, or point at another page.
+        (["birds address"], "The birds", 1),
+        (["birds guess", "birds address"], "The birds", 2),
+        (["birds address with www"], "The birds", 1),
+        (["birds address after www"], "example.com/vögel/birds", 1),
+        (["birds part of address"], "example.com", 1),
+        (["boats address"], "example.com/vögel/birds", 1),
+        (["birds note"], "example.com/vögel/birds", 1),
+        // Hover read the address when it pointed elsewhere.
+        (["birds address, read before"], "The birds", 1),
+        (["boats address, read before"], "blocked", 1),
         // The selection can only be read once the page under the pointer is still the same.
         (["busy, selected"], "Selection", 1),
         (["birds guess", "busy, selected", "boats"], "blocked", 3),
@@ -858,14 +874,18 @@ private final class SelectedText: WebText {
                 answer = answers[min(attempts, answers.count - 1)]
                 attempts += 1
                 DispatchQueue.main.sync {
-                    focus.element = answer.contains("window") || answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor : scroll
+                    focus.element = answer.contains("window") || answer.hasSuffix("no focus") ? nil : answer.hasSuffix("selected") ? editor
+                        : answer.contains("address") ? address : answer.hasSuffix("note") ? note : scroll
+                    address.string = (answer.contains("www") ? "https://www." : "") + note.string
+                    address.setSelectedRange((address.string as NSString).range(of: answer.contains("part") ? "example.com" : answer.contains("after") ? note.string : address.string))
                     // A plain view doesn't know this attribute.
                     (front.focusedWindow, focus.app) = (answer == "no window" ? nil : window, answer == "window unknown" ? scroll : front)
                 }
                 return CaptureAccessibility.read(
-                    at: CGPoint(x: 300, y: 250), detail: .lines, trusted: true, previous: previous, system: system,
+                    at: CGPoint(x: 300, y: 250), detail: .lines, trusted: true, previous: previous,
+                    ignoringSelection: answer.hasSuffix("read before") ? "example.com/vögel/birds".hashValue : nil, system: system,
                     hitTest: { _, _, _, hit in
-                        hit.pointee = elements[answer]
+                        hit.pointee = elements[answer] ?? elements[String(answer.prefix(5))]
                         return hit.pointee != nil ? .success : answer.hasPrefix("busy") ? .cannotComplete : .apiDisabled
                     }, front: getpid(), isBrowser: { $0 == getpid() })
             }, browser: { answer.hasPrefix("refused") ? getpid() : nil }, request: { _ in .success }, wait: { _ in })

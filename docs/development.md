@@ -19,6 +19,8 @@ Chrome shares the text of a selection, but not where it is, and it joins paragra
 
 A selection is read before Chrome has any positions. If the highlight is on, or once it's turned on, parry requests them without holding up the voice. If a selection starts after a text field, Chrome names the group around the field or the text inside it as the first element. Capture skips everything in front of the start.
 
+A selection comes before the text under the pointer. The only exception is the address that a browser selects after ⌘L or a click: if a selection in the same app, but outside the page, is the whole address of the page under the pointer and all that its field shows, capture reads the page. Any other selection keeps its priority, also in a text field.
+
 In a text field, Chrome says that the pointer is always at the first letter and that a wrapped paragraph is a single line. Capture finds the pointed row by the positions of its letters instead.
 
 A pointed reading stops at the end of the main region that contains the hit. When it leaves an article it remembers where the text and its sources end. If it finds another article before leaving the main region or document, it keeps both, including any text between them. Otherwise it ends at the outermost article. A selection can cross both boundaries.
