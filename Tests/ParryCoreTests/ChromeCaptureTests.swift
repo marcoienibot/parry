@@ -36,6 +36,19 @@ private let element = ChromeCapture(pid: 17, need: .element)
         await ChromeCapture.requestPositions(of: passage, isBrowser: { _ in isBrowser }, request: { requests.append($0) })
     }
     #expect(requests == [ChromeCapture(pid: getpid(), need: .positions)])
+    // An editor may only share the selected text.
+    var editor = Passage(text: "First", isSelection: true)
+    editor.sources = [TextSource(element: app, text: "First", location: 0, start: 0, attribute: kAXSelectedTextAttribute)]
+    await ChromeCapture.requestPositions(of: editor, isBrowser: { _ in true }, request: { requests.append($0) })
+    #expect(requests.count == 2)
+    // The question of a collapsible answer never has a position, but the answer does.
+    var passage = Passage(text: "Why?")
+    passage.sources = [TextSource(element: app, text: "Why?", location: 0, start: 0, attribute: kAXTitleAttribute)]
+    await ChromeCapture.requestPositions(of: passage, isBrowser: { _ in true }, request: { requests.append($0) })
+    #expect(requests.count == 2)
+    passage.sources.append(TextSource(element: app, text: "Because.", location: 0, start: 6))
+    await ChromeCapture.requestPositions(of: passage, isBrowser: { _ in true }, request: { requests.append($0) })
+    #expect(requests.count == 3)
 }
 
 /// Stopping and starting again while there's no highlight yet must not make it wait longer.
