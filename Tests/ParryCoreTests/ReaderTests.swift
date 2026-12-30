@@ -335,7 +335,8 @@ import Testing
     changed.scope = .line
     changed.style = .outline
     changed.tint = Tint.palette[2]
-    changed.opacity = 0.9
+    changed.opacity = 0.3
+    changed.lineOpacity = 0.9
     changed.save(to: store)
     let reader = Reader(store: store)
     #expect(reader.preferences == changed)

@@ -24,6 +24,54 @@ import Testing
     }
 }
 
+@Test func fillAndTheLineStylesKeepTheirOwnOpacity() {
+    var preferences = Preferences()
+    func check(_ fill: Double, _ line: Double, _ comment: Comment? = nil) {
+        #expect(Mark.allCases.map { preferences.style = $0; return preferences.effectiveOpacity } == [fill, line, line], comment)
+    }
+    check(0.42, 1)
+    preferences.effectiveOpacity = 0.9
+    preferences.style = .fill
+    // An arrow key at the end of the slider writes the same value again.
+    preferences.effectiveOpacity = 0.5
+    check(0.5, 0.9)
+
+    // Older versions shared one value.
+    let store = TestDefaults()
+    for (style, saved, fill, line) in [("outline", 0.42, 0.42, 1), ("outline", 0.5, 0.5, 0.5), ("underline", 0.3, 0.3, 0.3),
+                                       ("outline", 0.9, 0.5, 0.9), ("fill", 0.3, 0.3, 1), ("fill", 0.9, 0.5, 0.9)] {
+        store.set(Data(#"{"style":"\#(style)","opacity":\#(saved)}"#.utf8), forKey: "reading")
+        preferences = .load(from: store)
+        check(fill, line, "\(style) \(saved)")
+        preferences.save(to: store)
+        preferences = .load(from: store)
+        check(fill, line, "\(style) \(saved) saved again")
+    }
+}
+
+@Test @MainActor func aPausedMarkerFollowsTheOpacityOfItsStyle() async throws {
+    _ = NSApplication.shared
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: engine)
+    defer { reader.stop() }
+    reader.preferences.provider = .system
+    reader.preferences.banner = false
+    reader.preferences.style = .outline
+    // Off the screen
+    let word = TextBox(range: NSRange(location: 0, length: 6), rect: CGRect(x: -9000, y: -9000, width: 60, height: 20))
+    reader.lookup(for: .shortcut) { .found(Passage(text: "Parrot", words: [word])) }
+    try #require(try await eventually { !voice.queue.isEmpty })
+    engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: word.range, utterance: voice.queue[0])
+    var drawn: Double? {
+        NSApp.windows.lazy.filter(\.isVisible).compactMap { ($0.contentView as? NSHostingView<Marker>)?.rootView.preferences.effectiveOpacity }.first
+    }
+    #expect(try await eventually { drawn == 1 })
+    reader.togglePause()
+    reader.preferences.effectiveOpacity = 0.6
+    #expect(reader.isPaused && drawn == 0.6)
+}
+
 @Test func checkmarkHasEnoughContrastOnEverySwatch() {
     func luminance(_ tint: Tint) -> Double {
         func linear(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
