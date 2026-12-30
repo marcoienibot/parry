@@ -15,6 +15,8 @@ package struct TextSource: Equatable, @unchecked Sendable {
     var rest: Int?
     /// How many more letters the element's markers had than its own text. Hidden text adds some, and a bullet can be missing.
     var extra = 0
+    /// PDFKit can keep reporting the old page's positions after a page turn.
+    var pdfPage: AXUIElement?
 
     var range: NSRange { NSRange(location: location, length: text.utf16.count) }
     var spoken: Range<Int> { start..<start + text.utf16.count }
@@ -164,7 +166,13 @@ package actor PositionFinder {
     /// Whether an element still has the same text in the same place.
     private func shows(_ part: NSRange, of source: TextSource) throws -> Bool {
         let element = source.element, own = source.own(part)
-        if let value = try source.rest.flatMap({ _ in try value(of: element) }) {
+        if let page = source.pdfPage {
+            guard let document = try page.element(kAXParentAttribute),
+                  let visible = try document.checkedValue(kAXVisibleChildrenAttribute) as? [AXUIElement],
+                  visible.contains(page) else { return false }
+        }
+        // PDFKit trims a line break at the end of a range.
+        if source.pdfPage != nil || source.rest != nil, let value = try value(of: element) {
             return NSMaxRange(own) <= value.length && value.substring(with: own) == (source.text as NSString).substring(with: part)
         }
         if source.attribute != kAXTitleAttribute, let text = try element.string(in: own, of: { try value(of: element) }) {
@@ -250,6 +258,7 @@ package actor PositionFinder {
         // Chrome answers with an empty line, or with a whole paragraph of a text field.
         func isRow(_ line: NSRange) throws -> Bool {
             guard line.length > 0 else { return false }
+            if source.pdfPage != nil { return true } // A line on a rotated page can be vertical.
             guard let rect = try measure(line), let letter = try measure(NSRange(location: own, length: 1)) else { return true }
             return rect.height < letter.height * 1.5
         }

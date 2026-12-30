@@ -591,7 +591,8 @@ struct Dwell {
 
     private func read(at point: CGPoint?, trigger: Trigger, local: Bool = false) {
         if trigger == .shortcut { stop() }
-        let detail = preferences.captureDetail
+        var detail = preferences.captureDetail
+        detail.isHover = trigger == .hover
         if local || NSApp.isActive {
             if let sampleView, let passage = sampleView.passage(at: point, detail: detail), point != nil || passage.isSelection {
                 guard dwell.remember(passage, trigger: trigger) else { return }
