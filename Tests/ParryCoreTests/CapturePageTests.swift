@@ -1393,7 +1393,7 @@ private final class Focus: NSView {
         <p id=wrap style="width: 150px">Some green parrots flew <a href="#x">over the quiet harbor</a> before it <b>dawned</b></p>
         <p id=fields>Name <input value=and> and <textarea>or</textarea> or so</p>
         <div id=blocks>Code <div><input value=done></div><div>done</div><textarea style="display: block">here</textarea><div>here too</div></div>
-        <table><tr>\n<td id=cell>Rome</td>\n<td><p>Sunny</p></td></tr>\n<tr>\n<td><p>Oslo</p></td>\n<td id=last>Snowy</table>
+        <table><tr>\n<td id=cell>Rome</td>\n<td><p>Sunny</p></td></tr>\n<tr>\n<td><p>Oslo</p></td>\n<td id=last>Snowy</table><div id=top></div>
         <script>
         const texts = id => { const all = [], walker = document.createTreeWalker(id ? document.getElementById(id) : document.body, 4)
             while (walker.nextNode()) all.push(walker.currentNode)
@@ -1442,6 +1442,14 @@ private final class Focus: NSView {
         let passage = try read(script, focus: name)
         #expect(passage.sources.map(\.text) == sources)
         if !text.isEmpty { #expect(passage.text == text) }
+    }
+    // What starts the selection isn't always on the page.
+    for (first, sources) in [("<br>", []), ("<br><br><br>", []), ("<img alt=''>", []), ("<table><tr><td>A<td>First</table>", ["A", "First"]), ("<table role=presentation><tr><td>Cell</table>", ["Cell"]),
+                             ("<div style='height: 9px'></div><br>", []), ("<br><img alt=Photo>", []), ("<br><button>Save</button>", []), ("<br><input value=private>", []), ("<br><textarea>private</textarea>", []),
+                             ("<table><tr><td><input value=private><td>Cell</table>", ["Cell"]), ("<br><div contenteditable><p>One</p><p>Two</p></div>", ["One", "Two"]), ("<br><ul><li>Item</ul>", ["• Item"])] {
+        let passage = try read("document.getElementById('top').innerHTML = `\(first)<p>First</p><p>Last</p>`; getSelection().selectAllChildren(document.getElementById('top'))")
+        #expect(passage.sources.map(\.text) == sources + ["First", "Last"], "\(first)")
+        #expect(!passage.text.contains("private"))
     }
     // Each marker is on the right word, or absent: a hidden word, words of the other direction, and what the page puts before an item
     let top = NSScreen.screens[0].frame.height - window.frame.maxY

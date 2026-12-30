@@ -170,14 +170,33 @@ enum CapturePage {
                                                                                      AXTextMarkerRangeCopyEndMarker(range)] as CFArray)
         else { return nil }
         let marker = AXTextMarkerRangeCopyStartMarker(sorted)
-        guard let first = page.value("AXUIElementForTextMarker", marker), CFGetTypeID(first) == AXUIElementGetTypeID(),
-              let path = try CaptureAccessibility.unprotectedPath(from: (first as! AXUIElement), upTo: [page]),
+        guard let first = try first(from: marker, within: text.utf16.count, in: page),
+              let path = try CaptureAccessibility.unprotectedPath(from: first, upTo: [page]),
               // The page itself has no place for the text.
               let first = path.first else { return nil }
         // Select All can start inside a button.
         let outside = path.lastIndex { !containers.union(editable).contains($0.role ?? "") } ?? 0
         return read(path: path[outside...] + [page],
                     selection: Selection(page: page, text: text as NSString, isSafari: markers != nil, first: first, marker: marker))
+    }
+
+    /// The element that a selection starts in. In Safari, that can be one that the page leaves out, like a line break, an image
+    /// without a name or a table that only lays things out. Then it's the next one, but never a part of a field or a button.
+    private static func first(from marker: AXTextMarker, within length: Int, in page: AXUIElement) throws -> AXUIElement? {
+        var place = marker
+        while let raw = page.value("AXUIElementForTextMarker", place), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+            let element = raw as! AXUIElement
+            if element.role == kAXStaticTextRole {
+                return CFEqual(place, marker) ? element
+                    : try CaptureAccessibility.ancestry(of: element, upTo: [page]).last { !containers.contains($0.role ?? "") }
+            }
+            let siblings = try element.element(kAXParentAttribute)?.value(kAXChildrenAttribute) as? [AXUIElement]
+            if siblings?.contains(element) == true { return element }
+            guard let next = page.marker("AXNextTextMarkerForTextMarker", place),
+                  let gap = page.length(from: marker, to: next), gap < length else { return nil }
+            place = next
+        }
+        return nil
     }
 
     /// Whether a path starts at a text field of a page in Chrome. An editor has elements for its text, but a field only has
