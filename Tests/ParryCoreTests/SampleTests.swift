@@ -225,8 +225,7 @@ import Testing
     try await Task.sleep(for: .milliseconds(360))
     #expect(starts.isEmpty)
     reader.sampleMoved(to: point)
-    try await Task.sleep(for: .milliseconds(410))
-    #expect(starts == [.hover])
+    try #require(try await eventually { starts == [.hover] })
     reader.settingsPageChanged()
     #expect(reader.active == nil)
     reader.toggle(at: point, local: true)
@@ -516,7 +515,7 @@ import Testing
     defer { reader.stop() }
     func hover() async throws {
         reader.lookup(for: .hover) { .found(Passage(text: "From another app.", isSelection: true)) }
-        try await Task.sleep(for: .milliseconds(100))
+        try #require(try await eventually { reader.canPause || reader.active == nil })
     }
     try await hover()
     reader.settingsPageChanged()

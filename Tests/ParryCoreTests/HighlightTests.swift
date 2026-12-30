@@ -11,9 +11,16 @@ struct OnScreen: SuiteTrait, TestTrait, TestScoping {
 
     func provideScope(for test: Test, testCase: Test.Case?, performing run: @Sendable () async throws -> Void) async throws {
         guard testCase != nil else { return try await run() }
-        let file = open("/tmp/parry-on-screen-tests", O_CREAT | O_RDWR, 0o666)
+        let file = open("/tmp/parry-on-screen-tests", O_CREAT | O_RDONLY, 0o666)
+        try #require(file >= 0)
         defer { close(file) }
-        for _ in 0..<600 where flock(file, LOCK_EX | LOCK_NB) != 0 { try await Task.sleep(for: .milliseconds(100)) }
+        let deadline = ContinuousClock.now + .seconds(300)
+        while flock(file, LOCK_EX | LOCK_NB) != 0 {
+            let error = errno
+            try #require(error == EWOULDBLOCK || error == EINTR)
+            try #require(ContinuousClock.now < deadline, "Timed out waiting for the screen")
+            try await Task.sleep(for: .milliseconds(100))
+        }
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
         defer { AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0) } // The default
         try await run()

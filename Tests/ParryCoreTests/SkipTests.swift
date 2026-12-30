@@ -178,21 +178,28 @@ private func storyteller() throws -> FakeHelper {
         helper.remove()
     }
     var spoken = [NSRange](), results = [SpeechResult]()
-    engine.speak(story, provider: .kokoro, voice: "", speed: 1) { spoken.append($0) } completion: { results.append($0) }
-    try #require(try await eventually { words(spoken).last == "river" })
+    var pauseAt: NSRange?
+    engine.speak(story, provider: .kokoro, voice: "", speed: 1) {
+        spoken.append($0)
+        if $0 == pauseAt { engine.pause() }
+    } completion: { results.append($0) }
+    try #require(try await eventually { words(spoken).contains("river") })
+    let before = spoken.count
     // Neither going back nor going past it waits for the third sentence.
     engine.skip(forward: true)
     engine.skip(forward: false)
     engine.skip(forward: false)
-    #expect(words(spoken.suffix(4)) == ["river", "Nobody", "The", "It"])
-    #expect(try await eventually { words(spoken).last == "all" })
-    engine.pause()
+    #expect(words(spoken).dropFirst(before) == ["Nobody", "The", "It"])
+    // Pause in the callback so a slow test can't reach the next sentence.
+    pauseAt = (story as NSString).range(of: "all")
+    try #require(try await eventually { engine.isPaused })
     engine.skip(forward: true)
     try await Task.sleep(for: .milliseconds(500))
     #expect(engine.isPaused && words(spoken).last == "The")
+    spoken.removeAll()
     engine.resume()
     engine.setSpeed(1.6)
-    #expect(try await eventually { words(spoken).last == "river" })
+    try #require(try await eventually { words(spoken).contains("river") })
     engine.skip(forward: true)
     engine.skip(forward: true)
     #expect(try await eventually { !results.isEmpty })
@@ -209,7 +216,7 @@ private func storyteller() throws -> FakeHelper {
     }
     var spoken = [NSRange](), results = [SpeechResult]()
     engine.speak(story, provider: .kokoro, voice: "", speed: 1) { spoken.append($0) } completion: { results.append($0) }
-    try #require(try await eventually { words(spoken).last == "river" })
+    try #require(try await eventually { words(spoken).contains("river") })
     engine.skip(forward: true)
     engine.skip(forward: true)
     try Data().write(to: helper.file("go"))
