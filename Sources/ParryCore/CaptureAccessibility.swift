@@ -353,6 +353,13 @@ extension AXUIElement {
         return (raw as! AXTextMarker)
     }
 
+    /// Whether an element answers what it knows, and that isn't part of it.
+    func lacks(_ parameterizedAttribute: String) -> Bool {
+        var names: CFArray?
+        guard AXUIElementCopyParameterizedAttributeNames(self, &names) == .success, let names = names as? [String] else { return false }
+        return !names.contains(parameterizedAttribute)
+    }
+
     func element(_ key: String) throws -> AXUIElement? {
         guard let raw = try checkedValue(key), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         return (raw as! AXUIElement)
