@@ -11,6 +11,8 @@ Kokoro's phonemizer treats the period in “Dr. Smith” as the end of a sentenc
 
 Kokoro reads “at 8:00” as “at eight o’clock” in English. A time on its own could be a duration, so “8:00” stays as written.
 
+All voices say only the site of a web address, as in “nytimes.com”, and only the text of a Markdown link. They read e-mail addresses, addresses without “https” or “www” and a selection of only one address in full.
+
 Choose the voice that matches the text. The 49 Kokoro choices cover American and British English, Spanish, French, Hindi, Italian, Brazilian Portuguese and Mandarin. This build omits the model’s Japanese voices because the phonemizer reads kanji as Chinese. For other languages or more precise word highlighting, choose an installed macOS voice. Changing the interface language does not change the voice.
 
 Outside Mandarin, Kokoro gets unit names such as “kilograms” for “kg” and “kilometres per hour” for “km/h” from macOS. In English, “35 mm film” keeps its symbol because the unit describes a noun.
