@@ -80,10 +80,25 @@ enum SpeechNumber {
 
     /// `isCut` says whether the sentence goes on before or after `text`.
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
-        let measured = language == "en" ? fractions(in: text, isCut: isCut.start) : text
+        let measured = language == "en" ? fractions(in: phones(in: text, isCut: isCut.end), isCut: isCut.start) : text
         let ranged = ranges(in: measured, language: language, isCut: isCut)
         let text = language == "en" ? romans(in: years(in: ranged, isCut: isCut), isCut: isCut.end) : ranged
         return times(in: amounts(in: text, language: language, isCut: isCut), language: language, isCut: isCut)
+    }
+
+    /// eSpeak reads the digits separately with spaces, and pauses at each comma.
+    private static func phones(in text: String, isCut: Bool) -> String {
+        guard text.contains("+") || text.contains("-"), !text.contains(#/[`{}]|==/#) else { return text }
+        let phone = #/(^|[ (\[])((?:\+?1[ -])?(?:\([2-9][0-9]{2}\) ?|[2-9][0-9]{2}-)[2-9][0-9]{2}-[0-9]{4}|\+[1-9][0-9]{0,2}(?: [0-9]{1,6}){2,6}(?! [0-9]))(?=$|[ !?;)\]]|[.,:](?!\w))/#
+        return text.replacing(phone) { match in
+            let groups = match.2.split { !$0.isNumber }, count = groups.joined().count
+            // “+1 000 000 000” is an amount, and “+44 20 7946” can go on past a cut.
+            guard (10...15).contains(count), count > 10 || groups.dropFirst().contains(where: { $0.count != 3 }),
+                  match.2.contains("-") || !isCut || match.range.upperBound < text.endIndex else { return String(match.0) }
+            let digits = groups.map { $0.map(String.init).joined(separator: " ") }
+            return String(match.1) + (match.2.first == "+" ? "plus " : "") + digits.joined(separator: ", ")
+                + (text[match.range.upperBound...].prefixMatch(of: #/ [(0-9]/#) == nil ? "" : ",")
+        }
     }
 
     private static let signs: [String: (minus: String, less: String, greater: String)] = [

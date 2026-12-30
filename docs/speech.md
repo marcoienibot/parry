@@ -2,6 +2,8 @@
 
 parry bundles [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) in [two precisions](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html). Nothing is downloaded or uploaded while reading.
 
+English Kokoro voices read phone numbers such as “(202) 555-0123”, “202-555-0123” and “+44 20 7946 0999” one digit at a time, pausing between groups.
+
 In English recipes, Kokoro reads “1/2 cup” as “one half cup” and “1 1/2 cups” as “one and one half cups”.
 
 parry sends Kokoro whole sentences when they fit in one request. This avoids pauses in the middle of a sentence, but a longer sentence can take more time to start, especially after a short one. The shortcut starts loading the model while parry is still looking for text. For long passages, parry prefers to split at punctuation, then between words. It leaves a shorter pause at those splits than between sentences, so that a split sentence doesn’t sound finished. Kokoro pauses between bullet points and numbered items on separate lines. Numbering can start anywhere at the beginning of a selection. Later lists start at one after a blank line or a colon. Kokoro joins words wrapped at soft hyphens. In English, it also joins familiar endings across a line break, as in “gov-” followed by “ernment”, and leaves other hard hyphens at line breaks alone. Kokoro highlights estimate word boundaries from the length of each word, leaving out the silence around each phrase. Installed macOS voices supply word ranges through the system speech synthesizer. The ranges that Arabic, Finnish and Hebrew voices report can be wrong, so `SpeechRanges.swift` corrects them.
