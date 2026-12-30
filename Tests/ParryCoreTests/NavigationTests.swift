@@ -18,7 +18,7 @@ import Testing
     #expect(navigation.results.isEmpty)
 }
 
-@Test func settingsSearchPutsThePageWithTheTypedTitleFirst() throws {
+@Test func settingsSearchPutsTheTypedTitleOrSettingBeforeHelp() throws {
     let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
     for language in folders.filter({ $0.pathExtension == "lproj" }).map({ $0.deletingPathExtension().lastPathComponent }) {
         let labels = try translationTable(language)
@@ -26,6 +26,9 @@ import Testing
             let title = try #require(labels[page.rawValue])
             #expect(Page.results(for: " \(title)… ", localize: { labels[$0] ?? $0 }).first == page, "\(language) \(title)")
         }
+        // The help for the banner mentions the speed.
+        let speed = try #require(labels["speed"])
+        #expect(Page.results(for: speed, localize: { labels[$0] ?? $0 }).first == .reading, "\(language) \(speed)")
     }
     #expect(Page.results(for: "", localize: { $0 }) == Page.allCases)
 }

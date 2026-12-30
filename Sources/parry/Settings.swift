@@ -48,9 +48,12 @@ enum Page: String, CaseIterable {
     }
     static func results(for query: String, localize: (String) -> String = L) -> [Page] {
         let title = query.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".…")))
-        // The help on one page can contain the title of another.
-        func isTitled(_ page: Page) -> Bool { localize(page.rawValue).localizedStandardContains(title) }
-        return allCases.filter { $0.matches(query, localize: localize) }.sorted { isTitled($0) && !isTitled($1) }
+        // The help on one page can contain the title of another, or the name of a setting there.
+        func rank(_ page: Page) -> Int {
+            [[page.rawValue], page.terms.filter { !$0.hasSuffix("Help") }]
+                .firstIndex { $0.contains { localize($0).localizedStandardContains(title) } } ?? 2
+        }
+        return allCases.filter { $0.matches(query, localize: localize) }.sorted { rank($0) < rank($1) }
     }
 }
 
