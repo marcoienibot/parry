@@ -470,9 +470,8 @@ import Testing
     sample.isHidden = true
     reader.toggle(at: .zero, local: true)
     #expect(reader.active == nil)
-    #expect(reader.feedback == L("empty"))
+    #expect(reader.notice.text == reader.accessWarning ?? L("empty") && reader.feedback == nil)
     reader.settingsPageChanged()
-    #expect(reader.feedback == nil)
     reader.lookup(for: .shortcut) { .found(Passage(text: "From another app.")) }
     reader.settingsPageChanged()
     #expect(reader.active == .shortcut)

@@ -587,7 +587,7 @@ struct Dwell {
                 if let sample = sampleView?.passage(at: nil, detail: .lines) {
                     play(sample, trigger: .preview, source: .sample)
                 } else {
-                    feedback = L("empty")
+                    feedback = nil
                     notice.show(accessWarning ?? L("empty"))
                     onStatusChange?()
                 }
@@ -641,7 +641,7 @@ struct Dwell {
             // Confirm the window owner is actually denied before naming it.
             if sameApp, case .pointAccessDenied = result, !self.canRead(pointedApp(), trigger: trigger) { return }
             if trigger == .shortcut {
-                self.feedback = L("empty")
+                self.feedback = nil
                 if sameApp { self.notice.show(L("empty")) }
             }
             self.onStatusChange?()
@@ -766,13 +766,15 @@ struct Dwell {
             self.notice.hide()
             self.previewRange = nil
             self.previewVoice = nil
-            switch result {
-            case .completed: break
-            case .empty: self.feedback = L("empty")
-            case .failed: self.feedback = L("failed")
+            let message: String? = switch result {
+            case .completed: nil
+            case .empty: L("empty")
+            case .failed: L("failed")
             }
             // Settings shows its own message below the sample.
-            if trigger == .shortcut, source == .external, let feedback = self.feedback { self.notice.show(feedback) }
+            if trigger == .shortcut, source == .external, let message { self.notice.show(message) }
+            // A voice can fail while nobody looks at the pointer.
+            if source == .sample || result == .failed { self.feedback = message }
             if self.pendingRead == nil { self.active = nil }
             self.onStatusChange?()
         }

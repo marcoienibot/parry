@@ -151,7 +151,7 @@ import Testing
     #expect(try await eventually { progress.worked && reader.active == nil })
     reader.lookup(for: .shortcut) { .unavailable }
     #expect(!progress.worked)
-    #expect(try await eventually { reader.active == nil && reader.feedback != nil })
+    #expect(try await eventually { reader.active == nil && reader.notice.text == L("empty") })
     #expect(!progress.worked)
 
     // A pause keeps a hover reading, so it isn't a new try.

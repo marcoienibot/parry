@@ -83,8 +83,9 @@ import Testing
     }
     reader.stop()
     reader.lookup(for: .shortcut) { .unavailable }
-    #expect(try await eventually { reader.feedback != nil })
-    try shows([L("empty"), "play.fill"], [L("readNow") + " (⌘P)"])
+    #expect(try await eventually { reader.notice.text == L("empty") })
+    // The pointer has it already.
+    try shows([L("ready"), shortcut.description, "play.fill"], [L("readNow") + " (⌘P)"])
 }
 
 @Test(arguments: [true, false]) @MainActor func readingWaitsUntilTheMenuHasClosed(useKeys: Bool) async throws {
