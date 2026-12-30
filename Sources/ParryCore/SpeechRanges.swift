@@ -6,8 +6,8 @@ struct SpeechRanges {
     let text: String
     /// Where to continue if the voice stops after its last report, or nil before the first one.
     private(set) var next: Int?
-    /// Whether the reports don't tell where to continue. Voices report the whole text for each word
-    /// if it contains a sign such as “≠”, and Satu loses its place around “%”.
+    /// Whether the reports don't tell where to continue. Some voices report the whole text
+    /// for each word, and Satu loses its place around “%”.
     private(set) var isLost = false
     private let isAhead: Bool
     private let isPartial: Bool
@@ -16,14 +16,33 @@ struct SpeechRanges {
     /// How many times a voice reported the whole text.
     private var count = 0
 
+    // With any of these signs, Mac voices report the whole text for each word.
+    // These are the spellings the voices already use, even “infinity” outside English.
+    private static let signs: [Unicode.Scalar: String] = ["−": "-", "∕": "/", "∗": "*", "∙": "·", "∣": "|", "≠": "!=", "∞": "infinity"]
+    private var offsets = [Int]()
+
     init(_ text: String = "", voice: String = "", language: String = "") {
-        // With a “−”, voices report the whole text for each word. A hyphen sounds the same and is as long.
-        var text = text.replacingOccurrences(of: "−", with: "-")
+        var text = text
         // On macOS 27.3, the Finnish voice Satu reports each word 17 bytes too far ahead.
         // Without spaces at the end, macOS would drop the last words.
         isAhead = voice.hasSuffix(".Satu")
         // It counts bytes, so the spaces of a reference mark have to be normal ones.
         if isAhead { text = text.replacingOccurrences(of: "\u{2005}", with: " ") }
+        if text.unicodeScalars.contains(where: { Self.signs[$0] != nil }) {
+            var spoken = "", offset = 0
+            for scalar in text.unicodeScalars {
+                if let spelling = Self.signs[scalar] {
+                    spoken += spelling
+                    offsets += repeatElement(offset, count: spelling.utf16.count)
+                } else {
+                    spoken.unicodeScalars.append(scalar)
+                    offsets += offset..<(offset + scalar.utf16.count)
+                }
+                offset += scalar.utf16.count
+            }
+            if isAhead { offsets += offset..<(offset + 24) }
+            text = spoken
+        }
         hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
         self.text = SpeechPhrases.hidingCitations(in: text) + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
@@ -81,14 +100,15 @@ struct SpeechRanges {
             start = back(start)
             end = max(back(end), text.index(after: start))
         }
-        let words = isAhead || isPartial ? wholeWords(in: text[start..<end]) : range
+        let reported = isAhead || isPartial ? wholeWords(in: text[start..<end]) : range
+        let words = reported.map(original)
         if let words, !text[start..<end].allSatisfy(Self.isMark) {
             next = words.location
             wordEnd = NSMaxRange(words)
         } else {
             next = wordEnd
             // After a reference mark, voices report a period on its own. Nothing on the page matches it.
-            if words == NSRange(start..<end, in: text) { return nil }
+            if reported == NSRange(start..<end, in: text) { return nil }
         }
         return words
     }
@@ -102,7 +122,12 @@ struct SpeechRanges {
             left -= 1
             if left == 0 { stop = true }
         }
-        return word
+        return word.map(original)
+    }
+
+    /// Each UTF-16 unit of an expanded sign points back to the same character.
+    private func original(_ range: NSRange) -> NSRange {
+        offsets.isEmpty ? range : NSRange(offsets[range.location]...offsets[NSMaxRange(range) - 1])
     }
 
     private func wholeWords(in part: Substring) -> NSRange? {
