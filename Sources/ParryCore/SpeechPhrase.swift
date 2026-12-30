@@ -53,6 +53,7 @@ struct SpeechPhrase {
             // Without a space, as in “1...5” or a URL, the dots aren't a pause.
             spoken = spoken.replacing(#/\s*(?:…+|\.{3,}+)\s+(?![.,;:!?])/#, with: ", ").replacing(#/\s*—+\s*/#, with: " – ")
             spoken = SpeechNumber.spoken(spoken, in: language, isCut: isCut)
+            spoken = SpeechNumber.measurements(in: spoken, locale: voice.language, isCut: isCut)
         }
         if let number {
             let prefix = voice.language == "zh-CN" ? SpeechMandarin.spoken("第" + number, isCut: (false, false)) + "，" : number + ", "

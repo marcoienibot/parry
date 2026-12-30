@@ -2,6 +2,51 @@ import Foundation
 
 /// Rewrites numbers that eSpeak misreads. Anything unclear stays as written.
 enum SpeechNumber {
+    // “m”, “g”, “l” and “in” can also be words or stand for something else.
+    private static let units: [String: Unit] = [
+        "kg": UnitMass.kilograms, "km": UnitLength.kilometers, "cm": UnitLength.centimeters, "mm": UnitLength.millimeters,
+        "ml": UnitVolume.milliliters, "mL": UnitVolume.milliliters, "ft": UnitLength.feet,
+        "km/h": UnitSpeed.kilometersPerHour, "mph": UnitSpeed.milesPerHour,
+        "°C": UnitTemperature.celsius, "°F": UnitTemperature.fahrenheit,
+    ]
+
+    // English uses the singular before a noun, as in “35 mm film”.
+    private static let afterUnit: Set<String> = [
+        "of", "to", "in", "and", "or", "from", "per", "at", "for", "on", "with", "by", "is", "are", "was",
+        "long", "wide", "high", "tall", "deep", "away", "above", "below", "warmer",
+    ]
+
+    static func measurements(in text: String, locale: String, isCut: (start: Bool, end: Bool)) -> String {
+        guard text.contains(where: \.isNumber) else { return text }
+        lazy var formatter: MeasurementFormatter = {
+            let formatter = MeasurementFormatter()
+            formatter.locale = Locale(identifier: locale)
+            formatter.unitStyle = .long
+            formatter.unitOptions = .providedUnit
+            formatter.numberFormatter.usesGroupingSeparator = false
+            formatter.numberFormatter.maximumFractionDigits = 6
+            return formatter
+        }()
+        let measure = #/(^|[ (\[])([0-9०-९]{1,9}(?:[.,][0-9०-९]{1,6})?) ?([a-zA-Z°]{2,3}(?:\/h)?)(?=$|[ )\]!?;।]|[.,](?!\w))/#
+        return text.replacing(measure) { match in
+            let after = text[match.range.upperBound...]
+            guard let unit = units[String(match.3)], !(match.3 == "ft" && after.first == "."),
+                  !(isCut.start && match.2.startIndex == text.startIndex), !(isCut.end && after.isEmpty),
+                  text[..<match.range.lowerBound].last?.isNumber != true else { return String(match.0) }
+            if locale.hasPrefix("en"), let next = after.prefixMatch(of: #/ (?:\([^)]+\) )?(\p{L}+)/#),
+               !afterUnit.contains(next.1.lowercased()) { return String(match.0) }
+            guard let value = formatter.numberFormatter.number(from: String(match.2)) else { return String(match.0) }
+            let name = formatter.string(from: Measurement(value: value.doubleValue, unit: unit))
+            let words = name.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+            guard words.count == 2 else { return String(match.0) }
+            var number = String(match.2)
+            if number == "1", let link = links[String(locale.prefix(2))] {
+                number = link.one + (match.3 == "mph" && locale != "it" ? "a" : "")
+            }
+            return "\(match.1)\(number) \(words[1])"
+        }
+    }
+
     /// What to say for one unit, and after any other amount, by two-letter language.
     /// French isn't here because it writes the symbol after the number.
     private static let currencies: [String: [String: (one: String, many: String)]] = [

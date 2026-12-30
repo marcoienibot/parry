@@ -541,10 +541,11 @@ private func highlighted(_ source: String) -> [String] {
     for other in ["Choose from 1024 or 4096 bytes.", "Use 1080 by 1920 pixels.", "Return values in 1080 by 1920 pixels.",
                   "Multiply 1536 by 1024 and round down.", "Choose from 1024 and 4096 bytes.", "from 1024 to 4096 bytes",
                   "Use --timeout=1440s to retry.", "Wait 1200–1440s.", "1000", "1009", "from 1000 to 5000", "1024 is a power of two", "1500 to 2000 people came",
-                  "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "in 1500 kg", "1889 miles", "in 1905.25",
+                  "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "1889 miles", "in 1905.25",
                   "at 1905 hours", "in 1250 dollars", "in 1984:30", "in 1984%", "in 1500 2000", "1984-05-01"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
+    #expect(SpeechPhrases("in 1500 kg").map(spoken) == ["in 1500 kilograms"])
     #expect(SpeechPhrases("$1984").map(spoken) == ["1984 dollars"])
     #expect(SpeechNumber.spoken("in 1889", in: "it", isCut: (false, false)) == "in 1889")
     #expect(SpeechNumber.spoken("1889", in: "en", isCut: (true, false)) == "1889")
@@ -744,6 +745,41 @@ private func highlighted(_ source: String) -> [String] {
     #expect(highlighted("[12]") == ["12"])
 }
 
+@Test func speechReadsMeasurementUnitsInTheVoiceLanguage() throws {
+    for (id, input, expected) in [
+        ("3", "1 kg, 5kg and 1.25 km.", "1 kilogram, 5 kilograms and 1.25 kilometers."),
+        ("20", "25 km/h and 50 mph", "25 kilometres per hour and 50 miles per hour"),
+        ("28", "1,5 km y 2 cm", "1,5 kilómetros y 2 centímetros"),
+        ("30", "5 kg et 2 mm", "5 kilogrammes et 2 millimètres"),
+        ("31", "५ kg", "५ किलोग्राम"),
+        ("35", "1 kg e 25 km/h", "un chilogrammo e 25 chilometri orari"),
+        ("42", "1 km e 5 kg", "um quilômetro e 5 quilogramas"),
+        ("3", "1 ft, 2 ft, 5 mL, 10 ml", "1 foot, 2 feet, 5 milliliters, 10 milliliters"),
+        ("3", "1 °C or 34°F", "1 degree Celsius or 34 degrees Fahrenheit"),
+        ("3", "0.000125 kg, 1.50 kg", "0.000125 kilograms, 1.50 kilograms"),
+        ("3", "5 kg of rice and 65 cm long", "5 kilograms of rice and 65 centimeters long"),
+        ("3", "21.5 kg (47.5 lb) of material", "21.5 kilograms (47.5 lb) of material"),
+        ("31", "10 km की दौड़", "10 किलोमीटर की दौड़"),
+        ("28", "1 mph", "una milla por hora"),
+        ("42", "1 mph", "uma milha por hora"),
+    ] {
+        let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+        #expect(SpeechPhrases(input).map { $0.spokenText(for: voice) } == [expected])
+    }
+    #expect(SpeechNumber.measurements(in: "001 kg", locale: "en-US", isCut: (true, false)) == "001 kg")
+    for cut in ["120mm", "120km"] {
+        #expect(SpeechNumber.measurements(in: cut, locale: "en-US", isCut: (false, true)) == cut)
+    }
+    #expect(highlighted("5 kg and 25 km/h") == ["5", "kg", "and", "25", "km", "h"])
+    #expect(SpeechPhrases("Maroon 5 ft. Cardi B").map(spoken).joined(separator: " ") == "Maroon 5 ft. Cardi B")
+    for other in ["her first 10 km race", "35 mm film", "the 9 mm rounds", "40 mph winds", "a 5 kg bag, a 10 km race, a 5 ft wall",
+                  "a 10 cm (4 in) sphere", "the 35 km (22 mi) ring road",
+                  "5 m, 5 g, 5 l, 5 in", "5K", "A5kg", "5 kg/m²", "1.5 km²", "5 mmHg", "5kg.zip", "1,000 kg",
+                  "1 001 kg", "0.0000001 kg", "1.2.3 km", "https://example.com/5kg", "kg and km/h", "5-10 kg"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+}
+
 @Test func speechRewritesEachLineOnItsOwn() {
     let list = "A. Paris\nB. London\nC. Rome", address = "He lives near St.\nBoston is nice."
     for source in [list, address] {
@@ -803,7 +839,9 @@ private func highlighted(_ source: String) -> [String] {
     ("3", "[12:35:00 AM] [10:00 AM] 10:30:05 PM, 10:30 a.m., 10:00, 3:2, 2019, 3.14, 1,234, ¥5", nil),
     ("28", "3,5 y 1.234,50 € el 12.05.2019 a las 10:30:15 o 1:500", nil), ("31", "10:30 बजे 3:2", nil),
     ("28", "Sesiones: 16:00 18:30 21:00", nil), ("28", "A las 10:00 20 personas", nil),
-    ("30", "https://ex.fr/?t=2:00 ou ?t=2h30", nil), ("30", "Courez à 4:30 min/km, 90 km/h, 1,5 h, 10h30min, 10:30h, 1 234,50 €", nil),
+    ("30", "https://ex.fr/?t=2:00 ou ?t=2h30", nil),
+    ("30", "Courez à 4:30 min/km, 90 km/h, 1,5 h, 10h30min, 10:30h, 1 234,50 €",
+          "Courez à 4:30 min/km, 90 kilomètres par heure, 1,5 h, 10h30min, 10:30h, 1 234,50 €"),
     ("35", "valori[1:20], 3:2, 10:30-12:00, delle 10:30 200 persone", nil),
     ("45", "I have 3 cats, $5 and 5% in 2019.", nil),
 ] as [(String, String, String?)])
