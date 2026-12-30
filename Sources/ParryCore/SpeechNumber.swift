@@ -80,7 +80,8 @@ enum SpeechNumber {
 
     /// `isCut` says whether the sentence goes on before or after `text`.
     static func spoken(_ text: String, in language: String, isCut: (start: Bool, end: Bool)) -> String {
-        let ranged = ranges(in: text, language: language, isCut: isCut)
+        let measured = language == "en" ? fractions(in: text, isCut: isCut.start) : text
+        let ranged = ranges(in: measured, language: language, isCut: isCut)
         let text = language == "en" ? romans(in: years(in: ranged, isCut: isCut), isCut: isCut.end) : ranged
         return times(in: amounts(in: text, language: language, isCut: isCut), language: language, isCut: isCut)
     }
@@ -141,6 +142,17 @@ enum SpeechNumber {
                 return "\(match.1) \(words[index])"
             }
             return "\(match.1) \(index + 1)"
+        }
+    }
+
+    /// A unit distinguishes “1/2 cup” from a score or a date.
+    private static func fractions(in text: String, isCut: Bool) -> String {
+        guard text.contains("/") else { return text }
+        let names = ["1/2": "one half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter", "3/4": "three quarters"]
+        let fraction = #/(^|[ (])(?:([1-9][0-9]?) )?([1-3]/[2-4])(?= (?:(?:cup|teaspoon|tablespoon|ounce|pound)s?|inch(?:es)?)\b)/#
+        return text.replacing(fraction) { match in
+            guard let name = names[String(match.3)], !(isCut && match.range.lowerBound == text.startIndex) else { return String(match.0) }
+            return match.1 + (match.2.map { "\($0) and " } ?? "") + name
         }
     }
 
