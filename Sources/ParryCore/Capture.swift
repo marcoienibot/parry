@@ -55,6 +55,14 @@ public final class TextCapture: Sendable {
         return CGWindowID(exactly: number).flatMap { $0 == kCGNullWindowID ? nil : $0 }
     }
 
+    /// The apps to go on asking if another one comes to the front after the shortcut.
+    package struct Target: Sendable {
+        let front: pid_t
+        let pointed: pid_t?
+
+        package init(front: pid_t, pointed: pid_t?) { (self.front, self.pointed) = (front, pointed) }
+    }
+
     /// The process that owns the window at a point and the window's frame, without asking any app.
     /// Accessibility doesn't name the app that denies a hit.
     @MainActor package static func windowOwner(at point: CGPoint) -> (pid: pid_t, frame: CGRect)? {
@@ -68,10 +76,11 @@ public final class TextCapture: Sendable {
 
     /// Without a point, only a selection can be read.
     package func readResult(at point: CGPoint?, allowOCR: Bool, detail: CaptureDetail,
-                            ignoringSelection: Int? = nil) async -> CaptureResult {
+                            ignoringSelection: Int? = nil, target: Target? = nil) async -> CaptureResult {
         if let point, !point.x.isFinite || !point.y.isFinite { return .blocked }
         guard !Task.isCancelled else { return .blocked }
-        let result = await worker.read(at: point, allowOCR: allowOCR, detail: detail, ignoringSelection: ignoringSelection)
+        let result = await worker.read(at: point, allowOCR: allowOCR, detail: detail,
+                                       ignoringSelection: ignoringSelection, target: target)
         guard detail.startAtWord, case .found(let passage) = result else { return result }
         return .found(passage.startingAtPointedWord())
     }
@@ -85,24 +94,28 @@ actor CaptureWorker {
     var positionRequests = [pid_t: ContinuousClock.Instant]()
     var unanswered: (chrome: ChromeCapture, time: ContinuousClock.Instant)?
 
-    func read(at point: CGPoint?, allowOCR: Bool, detail: CaptureDetail, ignoringSelection: Int?) async -> CaptureResult {
+    func read(at point: CGPoint?, allowOCR: Bool, detail: CaptureDetail,
+              ignoringSelection: Int?, target: TextCapture.Target?) async -> CaptureResult {
         guard !Task.isCancelled else { return .blocked }
         let result = await accessibility(read: { previous in
             CaptureAccessibility.read(at: point, detail: detail, trusted: AXIsProcessTrusted(), previous: previous,
-                                      ignoringSelection: ignoringSelection)
+                                      ignoringSelection: ignoringSelection, target: target)
         }, browser: {
             guard let point else { return nil }
-            return await TextCapture.windowOwner(at: point).flatMap {
-                let app = NSRunningApplication(processIdentifier: $0.pid)
-                return ChromeCapture.mayRead(app?.bundleIdentifier, at: app?.bundleURL) ? $0.pid : nil
+            let owner = if let target { target.pointed } else { await TextCapture.windowOwner(at: point)?.pid }
+            return owner.flatMap {
+                let app = NSRunningApplication(processIdentifier: $0)
+                return ChromeCapture.mayRead(app?.bundleIdentifier, at: app?.bundleURL) ? $0 : nil
             }
         })
         guard !Task.isCancelled else { return .blocked }
         guard case .unavailable = result, let point, allowOCR, CGPreflightScreenCaptureAccess(),
               let id = await TextCapture.window(at: point),
               let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
-              let window = content.windows.first(where: { $0.windowID == id }),
-              var passage = await CaptureOCR.read(window, at: point, detail: detail, isControl: CaptureAccessibility.isControl(at: point))
+              let window = content.windows.first(where: { $0.windowID == id }) else { return result }
+        // The window can belong to another app now.
+        if let target, NSWorkspace.shared.frontmostApplication?.processIdentifier != target.front { return .blocked }
+        guard var passage = await CaptureOCR.read(window, at: point, detail: detail, isControl: CaptureAccessibility.isControl(at: point))
         else { return result }
         passage.window = id
         // The part of the screen with a menu can show another window too.
