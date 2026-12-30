@@ -21,6 +21,8 @@ A selection is read before Chrome has any positions. If the highlight is on, or 
 
 In a text field, Chrome says that the pointer is always at the first letter and that a wrapped paragraph is a single line. Capture finds the pointed row by the positions of its letters instead.
 
+A pointed reading stops at the end of the main region that contains the hit. When it leaves an article it remembers where the text and its sources end. If it finds another article before leaving the main region or document, it keeps both, including any text between them. Otherwise it ends at the outermost article. A selection can cross both boundaries.
+
 Pages also have labels that only a screen reader should find, cut off to about one pixel. In Chrome, capture skips them in a reading that starts at the pointer. Other hidden text can't be told apart: Safari gives such a label the frame of its whole text, like text that visibly flows out of a small box. A label inside a sentence has an ordinary frame in Chrome too, and collapsed text looks like text that is scrolled away.
 
 Capture only measures the pointed line. A passage remembers which element each part of its text came from, and `CapturePosition.swift` asks that element where a word is when it's spoken, then again every 250 ms. A lookup goes through these checks:
