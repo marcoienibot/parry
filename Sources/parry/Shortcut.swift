@@ -23,24 +23,30 @@ struct Shortcut: Codable, Equatable {
         self.init(code: UInt32(event.keyCode), modifiers: mask)
     }
 
-    var description: String {
+    var description: String { description(on: TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue()) }
+
+    func description(on layout: TISInputSource?) -> String {
         var label = ""
         for (flag, symbol) in [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")] {
             if modifiers & UInt32(flag) != 0 { label += symbol }
         }
         // Display the physical shortcut using the current keyboard layout.
-        guard let layout = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+        guard let layout,
               let data = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData),
               let bytes = CFDataGetBytePtr(Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue()) else {
             return label + "?"
         }
-        var state: UInt32 = 0
-        var length = 0
-        var chars = [UniChar](repeating: 0, count: 8)
-        let result = UCKeyTranslate(UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self), UInt16(truncatingIfNeeded: code), UInt16(kUCKeyActionDisplay),
-                                    0, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask),
-                                    &state, chars.count, &length, &chars)
-        return label + (result == noErr ? String(utf16CodeUnits: chars, count: length).uppercased() : "?")
+        // As in menus, it's the letter while ⌘ is held: “R” also with a Russian layout. A few keys only have one without.
+        for held in [modifiers & UInt32(cmdKey), 0] {
+            var state: UInt32 = 0
+            var length = 0
+            var chars = [UniChar](repeating: 0, count: 8)
+            let result = UCKeyTranslate(UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self), UInt16(truncatingIfNeeded: code), UInt16(kUCKeyActionDisplay),
+                                        held >> 8, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask),
+                                        &state, chars.count, &length, &chars)
+            if result == noErr, length > 0 { return label + String(utf16CodeUnits: chars, count: length).uppercased() }
+        }
+        return label + "?"
     }
 }
 
