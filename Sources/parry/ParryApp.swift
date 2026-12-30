@@ -31,6 +31,7 @@ struct MenuStatus {
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     let reader: Reader
     let navigation = Navigation()
+    private lazy var mediaKeys = MediaKeys(reader: reader)
     private let store: UserDefaults
     private var item: NSStatusItem!
     private var shownStatus: MenuStatus?
@@ -71,7 +72,10 @@ struct MenuStatus {
         }
         bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = bar
-        reader.onStatusChange = { [weak self] in self?.updateStatus() }
+        reader.onStatusChange = { [weak self] in
+            self?.updateStatus()
+            self?.mediaKeys.update()
+        }
         reader.showPermissions = { [weak self] in self?.showPermissions() }
         reader.start()
         updateStatus()

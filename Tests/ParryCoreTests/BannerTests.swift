@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import AppKit
+import MediaPlayer
 import AVFoundation
 import Testing
 @testable import ParryCore
@@ -159,6 +160,64 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     reader.preview()
     await reading.say(String(reader.sample.prefix(3)))
     #expect(reader.previewRange != nil && reading.panel == nil)
+}
+
+// Never updates the keys while something plays. macOS would send the keys of this Mac to the tests.
+@Test @MainActor func mediaKeysControlAReadingThatSomeoneAskedForAndNothingElse() async throws {
+    let reading = Reading(), reader = reading.reader, voice = reading.voice
+    var states = [MPNowPlayingPlaybackState]()
+    reader.onStatusChange = { if states.last != reader.playback { states.append(reader.playback) } }
+    defer {
+        reader.stop()
+        reader.onStatusChange = nil
+    }
+    func press(_ command: KeyPath<MPRemoteCommandCenter, MPRemoteCommand>) { MediaKeys.actions[command]!(reader) }
+
+    reader.preview()
+    await reading.say(String(reader.sample.prefix(3)))
+    #expect(reader.playback == .stopped)
+    reader.stop()
+    try await reading.start()
+    await reading.say("rained")
+    // Headphones can ask for what is already the case.
+    press(\.playCommand)
+    #expect(voice.pauses == 0)
+    press(\.pauseCommand)
+    press(\.pauseCommand)
+    #expect(reader.isPaused && voice.pauses == 1 && reading.view?.rootView.state.isPaused == true)
+    press(\.playCommand)
+    #expect(!reader.isPaused && voice.continues == 1)
+    press(\.togglePlayPauseCommand)
+    press(\.nextTrackCommand)
+    #expect(reader.isPaused && reading.spoken == "The")
+    press(\.previousTrackCommand)
+    #expect(reader.isPaused && reading.spoken == "It")
+    press(\.togglePlayPauseCommand)
+    #expect(!reader.isPaused)
+    reader.stop()
+    #expect(states == [.stopped, .playing, .paused, .playing, .paused, .playing, .stopped])
+
+    // Hover only takes the keys once its reading is kept and plays. The Mac can also pause it when it goes to sleep.
+    let keys = MediaKeys(reader: reader)
+    for button in [BannerButton.playPause, .next] {
+        states = []
+        try await reading.start(.hover)
+        await reading.say("It")
+        #expect(states == [.stopped])
+        reader.press(button)
+        #expect(states == [.stopped, button == .next ? .playing : .paused])
+        if button == .playPause {
+            keys.update()
+            #expect(keys.targets.isEmpty)
+            reader.press(.playPause)
+            #expect(states.last == .playing)
+        }
+        reader.stop()
+        #expect(states.last == .stopped)
+    }
+    let count = voice.queue.count
+    for command in MediaKeys.actions.keys { press(command) }
+    #expect(reader.active == nil && !reader.isPaused && voice.queue.count == count)
 }
 
 @Test @MainActor func bannerChangesTheSpeedOfThisReadingOnly() async throws {
