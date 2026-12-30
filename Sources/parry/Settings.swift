@@ -424,24 +424,38 @@ private struct Explanation: View {
     }
 }
 
-private struct Level: View {
+struct Level: View {
     let key: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
     let suffix: String
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.layoutDirection) private var layoutDirection
     init(_ key: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, suffix: String) {
         self.key = key; _value = value; self.range = range; self.step = step; self.suffix = suffix
     }
     var body: some View {
         let display = Text(suffix == "%" ? value.formatted(.percent.precision(.fractionLength(0)))
                            : value.formatted(.number.precision(.fractionLength(1))) + suffix)
+        // With a step, SwiftUI draws a dot for each one. Dividing keeps 1.2 from becoming 1.2000000000000002.
+        let stepped = Binding(get: { value }, set: {
+            value = min(max(($0 / step).rounded() / (1 / step), range.lowerBound), range.upperBound)
+        })
         HStack {
             Text(L(key)).accessibilityHidden(true)
             Spacer()
-            Slider(value: $value, in: range, step: step).frame(maxWidth: 220)
-                .accessibilityLabel(L(key)).accessibilityValue(display)
+            Slider(value: stepped, in: range).frame(maxWidth: 220)
+                // Without a step, SwiftUI moves by 5% of the range.
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .downArrow, .upArrow]) { press in
+                    guard isEnabled else { return .ignored } // It keeps the focus when it's turned off.
+                    let isUp = press.key == .upArrow || press.key == (layoutDirection == .leftToRight ? .rightArrow : .leftArrow)
+                    stepped.wrappedValue += isUp ? step : -step
+                    return .handled
+                }
+                .accessibilityRepresentation {
+                    Slider(value: stepped, in: range, step: step).accessibilityLabel(L(key)).accessibilityValue(display)
+                }
             display.monospacedDigit().foregroundStyle(isEnabled ? .primary : .tertiary)
                 .frame(minWidth: 51, alignment: .trailing).accessibilityHidden(true)
         }.accessibilityElement(children: .contain)

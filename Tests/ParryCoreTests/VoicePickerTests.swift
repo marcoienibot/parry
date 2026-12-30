@@ -269,6 +269,16 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     reopened.stop()
 }
 
+/// SwiftUI has no elements for VoiceOver until something asks the app for them.
+func elements(in element: AXUIElement = AXUIElementCreateApplication(getpid())) -> [AXUIElement] {
+    [element] + (element.value(kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { elements(in: $0) }
+}
+
+/// The same elements inside the test. Performing an action through AXUIElement would stop the test's run loop.
+func nodes(in parent: NSObject) -> [NSObject] {
+    [parent] + (parent.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(nodes)
+}
+
 @Test @MainActor func theWholeRowExpandsTheDownloadInstructions() async throws {
     if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true })
@@ -284,12 +294,8 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
     window.orderFrontRegardless()
     defer { window.close() }
 
-    // SwiftUI has no elements for VoiceOver until something asks the app for them.
-    func elements(in element: AXUIElement) -> [AXUIElement] {
-        [element] + (element.value(kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap(elements)
-    }
     func row() -> AXUIElement? {
-        let rows = elements(in: AXUIElementCreateApplication(getpid())).filter { $0.value(kAXDescriptionAttribute) as? String == L("downloadVoices") }
+        let rows = elements().filter { $0.value(kAXDescriptionAttribute) as? String == L("downloadVoices") }
         return rows.count == 1 && rows[0].role == kAXDisclosureTriangleRole ? rows[0] : nil
     }
     // What VoiceOver announces. Asking all the time would keep SwiftUI from updating it.
@@ -315,10 +321,6 @@ private func macVoice(_ id: String, _ quality: AVSpeechSynthesisVoiceQuality, na
             }
             #expect(try await isExpanded(expected), "\(x) \(y)")
         }
-    }
-    // Asking through AXUIElement would stop the test's run loop.
-    func nodes(in parent: NSObject) -> [NSObject] {
-        [parent] + (parent.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(nodes)
     }
     let node = try #require(window.contentView.flatMap { nodes(in: $0).first { $0.value(forKey: "accessibilityLabel") as? String == L("downloadVoices") } })
     node.perform(NSSelectorFromString("accessibilityPerformPress"))
