@@ -42,6 +42,16 @@ enum SpeechAbbreviation {
         "pt": ["sr.": "senhor", "sra.": "senhora", "srta.": "senhorita", "no.": "número"],
     ]
 
+    private static let italian = [
+        "sig.ra": "signora", "sig.na": "signorina", "dott.ssa": "dottoressa", "dr.ssa": "dottoressa",
+        "prof.ssa": "professoressa", "ecc": "eccetera",
+    ]
+    /// What “1°” can count without an article, as in “venerdì 1° maggio”.
+    private static let italianNouns: Set<String> = [
+        "posto", "classificato", "piano", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+        "settembre", "ottobre", "novembre", "dicembre",
+    ]
+
     static func isInitials(_ word: String) -> Bool { word.wholeMatch(of: #/(?:\p{L}\.)+/#) != nil }
 
     /// Whether the sentence goes on after the period ending `word`.
@@ -64,6 +74,7 @@ enum SpeechAbbreviation {
     /// eSpeak pauses at the period as if the sentence had ended.
     static func spoken(_ word: String, after previous: String, before next: String, in language: String) -> String? {
         if let number = number(word, in: language) { return number }
+        if language == "it", let word = italian(word, after: previous, before: next) { return word }
         let stem = String(stem(word)), key = stem.lowercased()
         guard word.last == ".", stem.filter({ $0 == "." }).count == 1, next.first?.isLowercase == false,
               continues(word, after: previous, before: next, in: language) else { return nil }
@@ -77,6 +88,26 @@ enum SpeechAbbreviation {
         // Outside English a lone vowel can be a word, such as “e” in Italian.
         if language != "en", stem.count == 2, "aeiouyé".contains(key.prefix(1)) { return nil }
         return String(word.dropLast())
+    }
+
+    private static func italian(_ word: String, after previous: String, before next: String) -> String? {
+        // “ECC” is a kind of memory. eSpeak ends the sentence at “ecc.)”.
+        if word.contains("."), let short = word.firstMatch(of: #/(?i:\p{L}+\.(?:ra|na|ssa))\b|\b[Ee]cc(?=\.(?!\p{L}))/#),
+           let whole = italian[short.0.lowercased()] {
+            return word.replacing(short.0, with: whole, maxReplacements: 1).replacing(#/\.(?=[),;:\]])/#, with: "")
+        }
+        guard word.contains(where: { "°º".contains($0) }) else { return nil }
+        if let number = word.prefixMatch(of: #/(\P{L}*)[Nn]\.?[°º]/#) {
+            let rest = word[number.range.upperBound...]
+            return number.1 + "numero" + (rest.first?.isNumber == true ? " " : "") + rest
+        }
+        // Italian keyboards have “°” but not “º”, so “il 1° maggio” would be one degree. Degrees don't follow “il”.
+        let noun = next.prefix { $0.isLetter }
+        guard let sign = word.firstMatch(of: #/^["'“‘«(\[]*((?i:(?:a|da|de|ne|su)l)?[Ll]['’])?[1-9][0-9]{0,2}°[^\p{L}\p{N}]*$/#),
+              sign.1 != nil || ["il", "al", "dal", "del", "nel", "sul"].contains(previous.lowercased())
+                || italianNouns.contains(noun.lowercased()),
+              next.first?.isNumber != true, noun != "di", noun.count != 1 || noun.first!.isLowercase else { return nil }
+        return word.replacing("°", with: "º")
     }
 
     /// The word past an opening quote or an elided article, as in “l’avv.”.
