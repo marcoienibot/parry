@@ -164,7 +164,9 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     let reading = Reading(), reader = reading.reader
     defer { reader.stop() }
     reader.preferences.speed = 1.4
-    func rate() -> Double { Double(reading.voice.queue.last!.rate / AVSpeechUtteranceDefaultSpeechRate * 10).rounded() / 10 }
+    func rate() -> Double? {
+        (6...20).map { Double($0) / 10 }.first { SpeechEngine.utteranceRate(at: $0) == reading.voice.queue.last!.rate }
+    }
     func shown() -> Double? { reading.view?.rootView.state.speed }
     try await reading.start()
     await reading.say("It")

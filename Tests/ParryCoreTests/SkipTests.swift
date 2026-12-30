@@ -122,7 +122,7 @@ private func words(_ ranges: [NSRange]) -> [String] { ranges.map { (story as NSS
     engine.skip(forward: false)
     engine.setSpeed(1.5)
     try #require(try await eventually { voice.queue.count == 2 })
-    #expect(voice.queue[1].speechString == "Nobody saw the boat. We slept." && voice.queue[1].rate == first.rate * 1.5)
+    #expect(voice.queue[1].speechString == "Nobody saw the boat. We slept." && voice.queue[1].rate == SpeechEngine.utteranceRate(at: 1.5))
     #expect(voice.stops == [.immediate])
 
     // The start of the same sentence, and the one before from there
@@ -143,7 +143,7 @@ private func words(_ ranges: [NSRange]) -> [String] { ranges.map { (story as NSS
     #expect(engine.isPaused && voice.queue.count == 3 && words(spoken.suffix(1)) == ["The"])
     engine.resume()
     try #require(try await eventually { voice.queue.count == 4 })
-    #expect(voice.queue[3].speechString == String(story.dropFirst(19)) && voice.queue[3].rate == first.rate * 0.8)
+    #expect(voice.queue[3].speechString == String(story.dropFirst(19)) && voice.queue[3].rate == SpeechEngine.utteranceRate(at: 0.8))
     #expect(voice.continues == 0)
     await say("river")
     engine.setSpeed(1)

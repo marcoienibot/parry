@@ -1267,7 +1267,7 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
     #expect(voice.queue.count == 1 && voice.continues == 1)
     engine.speechSynthesizer(voice, didCancel: voice.queue[0])
     try #require(try await eventually { voice.queue.count == 2 })
-    #expect(voice.queue[1].speechString == "flew home." && voice.queue[1].rate == voice.queue[0].rate * 1.5)
+    #expect(voice.queue[1].speechString == "flew home." && voice.queue[1].rate == SpeechEngine.utteranceRate(at: 1.5))
     await start()
     #expect(voice.pauses == 4)
 
@@ -1316,6 +1316,13 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
     #expect(spoken.count > words && zip(spoken, spoken.dropFirst()).allSatisfy(<), "After \(words) words")
 }
 
+/// Rates at which Samantha and Ava spoke at this speed on macOS 27.3, within 0.05. The length of their audio tells.
+@Test(arguments: [(0.6, 0.04...0.06), (0.7, 0.15...0.18), (0.8, 0.26...0.3), (0.9, 0.36...0.4), (1, 0.5...0.5),
+                  (1.2, 0.53...0.535), (1.4, 0.56...0.57), (1.5, 0.584...0.5875), (1.6, 0.595...0.605)])
+@MainActor func macVoicesSpeakAsFastAsTheSliderSays(speed: Double, measured: ClosedRange<Float>) {
+    #expect(measured.contains(SpeechEngine.utteranceRate(at: speed)))
+}
+
 @Test @MainActor func macVoicesReadEveryPartOfALongTextAtTheChosenSpeed() async throws {
     let engine = SpeechEngine(), voice = SilentSynthesizer()
     engine.synthesizer = voice
@@ -1353,7 +1360,7 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
         await finish(part)
     }
     try #require(voice.queue.count == 5)
-    #expect(voice.queue[3...].allSatisfy { $0.rate == first.rate * 1.5 })
+    #expect(voice.queue[3...].allSatisfy { $0.rate == SpeechEngine.utteranceRate(at: 1.5) })
     await say("river", in: voice.queue[3])
     #expect(try (bridge..<bridge + paragraph.utf16.count).contains(#require(spoken.last).location))
 
@@ -1397,7 +1404,7 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     engine.speechSynthesizer(voice, didFinish: voice.queue[0])
     try #require(try await eventually { voice.queue.count == 4 })
     #expect(voice.queue[2].speechString == voice.queue[1].speechString)
-    #expect(voice.queue[2...].allSatisfy { $0.rate == rate * 1.5 })
+    #expect(voice.queue[2...].allSatisfy { $0.rate == SpeechEngine.utteranceRate(at: 1.5) })
     // The part that waits keeps the last speed until the one before it ends.
     engine.setSpeed(1)
     engine.speechSynthesizer(voice, didFinish: voice.queue[2])
