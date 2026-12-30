@@ -52,6 +52,66 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     }
 }
 
+/// The smallest, usual and double size, then very wide, very tall and large
+@Test(arguments: [(0.75, 0.75), (1, 1), (2, 2), (3, 0.75), (0.75, 5), (3, 5)] as [(CGFloat, CGFloat)])
+@MainActor func wholeButtonsClickAndEveryEdgeResizes(width: CGFloat, height: CGFloat) async throws {
+    _ = NSApplication.shared
+    var clicks = [BannerButton]()
+    let state = BannerState(), view = BannerView(rootView: BannerCard(state: state) { clicks.append($0) })
+    let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: (usual.width * width).rounded(), height: usual.height * height),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = view
+    window.orderFrontRegardless()
+    defer { window.close() }
+    view.layout = BannerLayout(screen: CGRect(x: 0, y: 0, width: 3000, height: 2000))
+    try #require(try await eventually { state.frames.count == 6 })
+    let frame = window.frame, frames = state.frames
+
+    func send(_ type: NSEvent.EventType, _ point: CGPoint) throws {
+        let place = window.convertPoint(fromScreen: CGPoint(x: frame.minX + point.x, y: frame.minY + point.y))
+        let event = try #require(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        if type == .mouseMoved { view.mouseMoved(with: event) } else { window.sendEvent(event) }
+    }
+    func press(_ start: CGPoint, _ end: CGPoint) throws {
+        try send(.leftMouseDown, start)
+        try send(.leftMouseDragged, end)
+        try send(.leftMouseUp, end)
+    }
+    for (button, area) in frames {
+        let inside = CGRect(x: area.minX, y: frame.height - area.maxY, width: area.width, height: area.height).insetBy(dx: 1, dy: 1)
+        for (x, y) in [(inside.minX, inside.minY), (inside.maxX, inside.minY), (inside.minX, inside.maxY), (inside.maxX, inside.maxY)] {
+            try send(.mouseMoved, CGPoint(x: x, y: y))
+            #expect(state.hovered == button, "\(button) \(x) \(y)")
+            // An unsteady hand can slip to the other side of the button.
+            try press(CGPoint(x: x, y: y), CGPoint(x: inside.midX * 2 - x, y: inside.midY * 2 - y))
+            #expect(clicks == [button] && window.frame == frame, "\(button) \(x) \(y)")
+            clicks = []
+            window.setFrame(frame, display: true)
+        }
+    }
+    // The edge of a button that is turned off doesn't resize the banner either.
+    state.speed = 0.6
+    let slower = try #require(frames[.slower]), top = CGPoint(x: slower.midX, y: frame.height - slower.minY - 1)
+    try press(top, CGPoint(x: top.x + 20, y: top.y + 20))
+    #expect(clicks.isEmpty && window.frame == frame.offsetBy(dx: 20, dy: 20))
+    window.setFrame(frame, display: true)
+
+    for x in [-1, 0, 1] as [CGFloat] {
+        for y in [-1, 0, 1] as [CGFloat] where x != 0 || y != 0 {
+            let start = CGPoint(x: frame.width / 2 + x * (frame.width / 2 - 1), y: frame.height / 2 + y * (frame.height / 2 - 1))
+            try press(start, CGPoint(x: start.x + 20 * x, y: start.y + 20 * y))
+            #expect(window.frame == CGRect(x: frame.minX - (x < 0 ? 20 : 0), y: frame.minY - (y < 0 ? 20 : 0),
+                                           width: frame.width + 20 * abs(x), height: frame.height + 20 * abs(y)), "\(x) \(y)")
+            #expect(clicks.isEmpty)
+            window.setFrame(frame, display: true)
+            #expect(try await eventually { state.frames == frames })
+        }
+    }
+}
+
 /// A reader with a Mac voice that only speaks when it's told to.
 @MainActor private final class Reading {
     let store: TestDefaults, voice = SilentSynthesizer(), engine = SpeechEngine(), reader: Reader

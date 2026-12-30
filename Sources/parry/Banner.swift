@@ -173,11 +173,12 @@ final class BannerView: NSHostingView<BannerCard> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
 
-    /// The point is measured from the lower left, like the ones of events.
-    private func button(at point: CGPoint) -> BannerButton? {
-        guard BannerLayout.edge(at: point, in: bounds.size) == nil else { return nil }
-        let point = CGPoint(x: point.x, y: bounds.height - point.y)
-        return state.frames.first { $0.value.contains(point) && state.isEnabled($0.key) }?.key
+    /// The button to press or the edge to resize from. The point is measured from the lower left, like the ones of events.
+    private func target(at point: CGPoint) -> (button: BannerButton?, edge: BannerLayout.Edge?) {
+        // On a small banner, the edges reach over the buttons. The buttons win, also while they're turned off.
+        guard let button = state.frames.first(where: { $0.value.contains(CGPoint(x: point.x, y: bounds.height - point.y)) })?.key
+        else { return (nil, BannerLayout.edge(at: point, in: bounds.size)) }
+        return (state.isEnabled(button) ? button : nil, nil)
     }
 
     private func hover(_ button: BannerButton?) {
@@ -189,7 +190,7 @@ final class BannerView: NSHostingView<BannerCard> {
         mouseMoved(with: event)
     }
     override func mouseMoved(with event: NSEvent) {
-        hover(button(at: event.locationInWindow))
+        hover(target(at: event.locationInWindow).button)
         updateCursor()
     }
     override func mouseExited(with event: NSEvent) {
@@ -199,16 +200,18 @@ final class BannerView: NSHostingView<BannerCard> {
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
-        let point = event.locationInWindow
-        grab = (window.convertPoint(toScreen: point), window.frame, BannerLayout.edge(at: point, in: bounds.size))
-        state.pressed = button(at: point)
+        let point = event.locationInWindow, target = target(at: point)
+        grab = (window.convertPoint(toScreen: point), window.frame, target.edge)
+        state.pressed = target.button
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let window, let grab, let layout else { return }
         let pointer = window.convertPoint(toScreen: event.locationInWindow)
         let delta = CGVector(dx: pointer.x - grab.pointer.x, dy: pointer.y - grab.pointer.y)
-        guard isDragging || hypot(delta.dx, delta.dy) >= 4 else { return }
+        // An unsteady hand can slip during a click, so a press only becomes a drag once it leaves its button.
+        guard isDragging || hypot(delta.dx, delta.dy) >= 4 && (state.pressed == nil || state.pressed != target(at: event.locationInWindow).button)
+        else { return }
         isDragging = true
         state.pressed = nil
         hover(nil)
@@ -218,7 +221,7 @@ final class BannerView: NSHostingView<BannerCard> {
 
     override func mouseUp(with event: NSEvent) {
         mouseDragged(with: event)
-        let pressed = state.pressed == button(at: event.locationInWindow) ? state.pressed : nil
+        let pressed = state.pressed == target(at: event.locationInWindow).button ? state.pressed : nil
         release()
         updateCursor()
         if let pressed { rootView.press(pressed) }
@@ -267,7 +270,7 @@ final class BannerView: NSHostingView<BannerCard> {
             else { return self.releaseCursor() }
             if !self.setsCursor { Self.setsCursorInBackground?(true) }
             self.setsCursor = true
-            if let edge = self.isDragging ? self.grab?.edge : BannerLayout.edge(at: point, in: self.bounds.size) {
+            if let edge = self.isDragging ? self.grab?.edge : self.target(at: point).edge {
                 NSCursor.frameResize(position: edge, directions: .all).set()
             } else if self.isDragging {
                 NSCursor.closedHand.set()
