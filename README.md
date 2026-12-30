@@ -69,15 +69,21 @@ The guide below covers [builds from the current source](docs/development.md). If
 
 ## First reading
 
-Click the parrot in the menu bar and choose **Settings…**. In **Reading**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
+The first time you open parry, a short introduction takes you through three steps:
+
+1. **Choose a voice.** Select a voice that speaks the language of your text and click **Listen**. If you don't find your language, try the other provider. For Mac voices, parry suggests a [Premium voice](#find-a-more-natural-mac-voice).
+2. **Allow reading in other apps.** Give parry access to the apps you want it to read from, as described below. Screen recording is optional.
+3. **Try it.** Select a few words in the sample or point to one, then press **⌥⌘R**. This works without any permission. You can change the shortcut and turn on **Read on hover** here too.
+
+You can skip a step or close the window at any time. If you quit parry before the end, for example because macOS asks you to reopen it, it continues at the same step. To see the introduction again, click the parrot in the menu bar and choose **Settings… → General → Show Introduction**.
 
 To start parry when you sign in, turn on **General → Launch at login** in the installed app. It starts off. If macOS asks for approval, follow the link to Login Items in System Settings.
 
 ### Allow reading in other apps
 
-1. In parry’s **Permissions**, click **Open System Settings** under **Accessibility**. This requests access and opens the privacy pane even if macOS skips the prompt.
+1. In the introduction or in **Settings → Permissions**, click **Open System Settings** under **Accessibility**. This requests access and opens the privacy pane even if macOS skips the prompt.
 2. On [macOS 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes), this opens **Privacy & Security → System & App Protection Override**. Click **+** and pick **parry** under **Recently Requested**. If it’s missing, use **Choose App…** and select the installed copy.
-3. Click **Choose Apps** to limit access. Use **+** to select the app you want to read, such as TextEdit. Click **Add** and authenticate if prompted. The separate **Override System Protections** option grants control over your entire Mac.
+3. Click **Choose Apps** to limit access. Use **+** to select the app you want to read, such as TextEdit. Click **Add** and authenticate if prompted. The separate **Override System Protections** option grants control over your entire Mac. The introduction shows **Allowed** as soon as parry can read from an app.
 4. For text in images, optionally click **Open System Settings** under **Screen recording**, then enable parry. Recognition runs on your Mac. Relaunch parry if prompted.
 
 After replacing the app, macOS may require you to remove and re-add it in Privacy & Security.

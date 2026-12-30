@@ -116,6 +116,7 @@ func translationTable(_ language: String) throws -> [String: String] {
             #expect(format.components(separatedBy: "%@").count == 2)
             #expect(!format.replacingOccurrences(of: "%@", with: "").contains("%"))
         }
+        #expect(try ["%1$@", "%2$@"].allSatisfy(#require(translation["step"]).contains), "\(folder.lastPathComponent)")
         if folder.lastPathComponent != "en.lproj" {
             #expect(translation["sample"] != base["sample"])
         }
