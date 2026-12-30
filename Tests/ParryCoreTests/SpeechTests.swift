@@ -459,6 +459,25 @@ func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [Str
     #expect(SpeechPhrases(sentences.joined(separator: " "), language: language).map(\.text) == sentences)
 }
 
+@Test func speechPausesBetweenTheCellsOfATable() throws {
+    let table = "Name\tAge\r\nAnna (Rome)\t34\r\nParis\t\t8 €\t-5"
+    #expect(SpeechPhrases(table).map(spoken) == ["Name, Age", "Anna (Rome), 34", "Paris, 8 €, minus 5"])
+    #expect(SpeechPhrases(table).map(\.end) == [.clause, .clause, .word])
+    #expect(SpeechPhrases("100\t200\t1\t000").map(spoken) == ["100, 200, 1, 000"])
+    #expect(SpeechPhrases("Dark mode\t✓\t✗\nOffline\t✓\tyes\n▪\tItem").map(spoken) == ["Dark mode, ✓, ✗", "Offline, ✓, yes", "▪ Item"])
+    let mandarin = try #require(SpeechVoice.kokoro.first { $0.id == "45" })
+    #expect(SpeechPhrases("姓名\t年龄\t100\t200").map { $0.spokenText(for: mandarin) } == ["姓名，年龄，100, 200"])
+    let onsets = ["rain\triver\tbridge", "rain, river, bridge"].map { SpeechPhrases($0).flatMap(\.onsets).map(\.fraction) }
+    #expect(onsets[0] == onsets[1])
+    // Other tabs indent a line or follow the mark of an item.
+    #expect(SpeechPhrases("\tParrots can\n\tcopy people.").map(spoken) == ["Parrots can copy people."])
+    #expect(SpeechPhrases("1)\tMilk\n2)\tEggs\n•\tTea").map(\.text) == ["1)\tMilk", "2)\tEggs", "•\tTea"])
+    #expect(SpeechPhrases("x)\tThe rent is due\non Monday.").map(spoken) == ["x) The rent is due on Monday."])
+    // A row can have only its last cell. Text with a tab goes on in lowercase.
+    #expect(SpeechPhrases("Rome\t1\n\t2\nParis\t3").map(spoken) == ["Rome, 1", "2", "Paris, 3"])
+    #expect(SpeechPhrases("(a)\tThe rent is due\non Monday.").map(spoken) == ["(a), The rent is due on Monday."])
+}
+
 @Test func speechLooksAheadOnlyBriefly() {
     // Comparing all these marks takes minutes.
     let marks = String(repeating: "\u{0345}\u{0316}", count: 100_000)
@@ -1375,7 +1394,7 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
     #expect((voice.queue[3...3] + voice.queue[5...]).map(\.speechString).joined() == text.substring(from: bridge))
 }
 
-@Test(arguments: [(" • .5 mg", ".5 mg"), (", ,5 mg", ",5 mg"), (". 5 mg", "5 mg"), ("... So", "So"), (" −.5", "−.5"), (" …”", "")])
+@Test(arguments: [(" • .5 mg", ".5 mg"), (", ,5 mg", ",5 mg"), (". 5 mg", "5 mg"), ("... So", "So"), (" −.5", "−.5"), (" …”", ""), ("\t—5%", "—5%"), ("—€5", "—€5"), ("($45)", "($45)"), ("\t• Tea", "Tea"), ("\t–\n", "")])
 func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     #expect(SpeechRanges.withoutMarks(text[...]) == spoken)
 }
@@ -1404,6 +1423,18 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     try #require(try await eventually { voice.queue.count == 6 })
     #expect(voice.queue[4].speechString == voice.queue[3].speechString)
     #expect(voice.queue[4...].allSatisfy { $0.rate == rate })
+}
+
+@Test @MainActor func macVoicesPauseBetweenTheCellsOfATable() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    engine.speak("\tTwo cities\n\tas a table:\n—5%\tParis\n($25)\t-\n\t($45)\nRome\t8 € a night\nor less.\n1)\tMilk", provider: .system, voice: "", speed: 1) { _ in } completion: { _ in }
+    for part in 0..<5 {
+        engine.speechSynthesizer(voice, didFinish: voice.queue[part])
+        try #require(try await eventually { voice.queue.count == part + 3 })
+    }
+    #expect(voice.queue.map(\.speechString)
+        == ["\tTwo cities\n\tas a table:\n", "—5%", "Paris\n", "($25)", "($45)\n", "Rome", "8 € a night\nor less.\n1)\tMilk"])
 }
 
 @Test func speechRecordsWhereEachPhraseEnds() {

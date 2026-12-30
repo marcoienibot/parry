@@ -30,6 +30,7 @@ struct SpeechPhrase {
             let suffix = #/(\p{Ll})[-\u{2010}]\R\h*(?=(?:(?:[ct]?a)?tions?|tional|(?:ern)?ments?|ings?|ers?|ly|ness|ity|able|ible|ence|ance|ish|al|sions?|tures?)\b)/#
             joined = joined.replacing(suffix) { String($0.1) }
         }
+        joined = joined.replacingOccurrences(of: SpeechPhrases.cell, with: ", ", options: .regularExpression)
         // Go line by line, like the splitter: “B. London” may be a new item, not the end of a name.
         let lines = joined.split(whereSeparator: \.isNewline).map { line in
             let words = line.split { $0.isWhitespace }.map(String.init)
@@ -48,6 +49,7 @@ struct SpeechPhrase {
         if voice.language == "zh-CN" {
             // Mandarin needs its own comma. A mark beside a curly quote is read as an English word, like “colon”.
             // It would also read “100，200” as one number, so keep quoted numbers and ranges apart.
+            spoken = spoken.replacing(#/(\p{Han}), /#) { $0.1 + "，" }
             spoken = spoken.replacing(#/”([，,]?)(?=“?[0-9])|”(?=“)/#) { ($0.1 ?? "") + " " }.filter { !"“”".contains($0) }
             spoken = spoken.replacing(#/([0-9]\s?[…—]++(?=\s?(?:US\$|[$€£¥￥])?\s?[0-9]))|[…—]++(?=[^。！？])/#) { $0.1 ?? "，" }
             spoken = SpeechMandarin.spoken(spoken, isCut: isCut)
@@ -82,7 +84,7 @@ struct SpeechPhrase {
                 weight = total
             }
             let gap = text[word.upperBound..<enclosed.upperBound]
-            if gap.contains(where: { $0.isPunctuation && !"-\u{2010}\u{2011}".contains($0) }) { // Not hyphens.
+            if gap.contains(where: { $0 == "\t" || $0.isPunctuation && !"-\u{2010}\u{2011}".contains($0) }) { // Not hyphens.
                 weight += 4
             }
         }
@@ -95,6 +97,8 @@ struct SpeechPhrase {
 /// allocate an array of every phrase. Indices always advance by a whole character.
 struct SpeechPhrases: Sequence, IteratorProtocol {
     static let delimiters = CharacterSet(charactersIn: "\"'“”‘’«»()[]")
+    /// A tab between two cells, as in a table from a spreadsheet. Others indent a line or follow a bullet or “1)”.
+    static let cell = #"(?m)(?<=[\w\p{Sc}%)\]"”] {0,9}|\t[[\p{So}]--[◦▪●]])(?<!^[^(]{0,9}\) {0,9})\t\h*+(?=\S)"#
     private static let citations = #/(?:\[[1-9][0-9]{0,2}\]){1,8}(?=\s|$)/#
     private static let labels = #/(?:ref|réf|eq|fig|sec|vol|no|ch)s?|pp?|cf|vs|g/#
     private var remaining: Substring
@@ -220,6 +224,13 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return previous == nil || n == nextItem || n == 1 && (previous == ":" || previous?.isNewline == true) ? n : nil
     }
 
+    /// Whether a row of a table is above or below the line break at `end`. Other text with a tab can go on in lowercase.
+    private func endsRow(at end: String.Index) -> Bool {
+        let text = remaining.base
+        func isRow(_ i: String.Index) -> Bool { text[text.lineRange(for: i..<i)].range(of: Self.cell, options: .regularExpression) != nil }
+        return isRow(end) || remaining[end...].first?.isLowercase != true && isRow(remaining.index(before: end))
+    }
+
     private mutating func startsItem(_ rest: Substring) -> Bool {
         let line = rest.drop { $0 == " " || $0 == "\t" }
         guard let first = line.first else { return false }
@@ -243,7 +254,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             let (weight, isIdeographic) = measure(current)
             length += weight
             if isSpace(current) {
-                if current.isNewline, lineBreak || startsItem(remaining[end...]) { return end }
+                if current.isNewline, lineBreak || endsRow(at: end) || startsItem(remaining[end...]) { return end }
                 if current.isNewline, let last = remaining[..<end].dropLast().last, "-\u{2010}\u{AD}".contains(last) {
                     keepTogether = true
                 }
