@@ -286,8 +286,12 @@ package enum CaptureLayout {
                     return
                 }
                 attempts += 1
-                if let rect = bounds(NSRange(location: start + word.location, length: word.length)) {
-                    words.append(TextBox(range: word, rect: rect))
+                // Pointing at the “$” of “$100” is pointing at the number. In a Hebrew line, a quotation mark can be far from its word.
+                let signs = NSRange(Passage.start(ofWordAt: word.location, in: text)..<word.location)
+                for part in [word, signs] where part.length > 0 {
+                    if let rect = bounds(NSRange(location: start + part.location, length: part.length)) {
+                        words.append(TextBox(range: part, rect: rect))
+                    }
                 }
             }
         }
