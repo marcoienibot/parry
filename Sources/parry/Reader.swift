@@ -178,7 +178,6 @@ struct Dwell {
         moved: { [weak self] in
             self?.preferences.bannerPlaces[$0] = $1
             // The banner may have covered the word.
-            self?.steady = .now
             self?.mark()
         })
     /// The speed of this reading. The banner doesn't change the one in Settings.
@@ -194,7 +193,7 @@ struct Dwell {
     private var pendingMark: Task<Void, Never>?
     /// Ends when there's another word to look for.
     private var pause: Task<Void, Never>?
-    /// When the text should have stopped moving after a scroll.
+    /// When the last look for a word began, or when the text should have stopped moving after a scroll.
     private var steady = ContinuousClock.now
     private var dwell = Dwell()
     var requestPositions: @Sendable (Passage) -> Void = { ChromeCapture.requestPositions(of: $0) }
@@ -476,6 +475,8 @@ struct Dwell {
             return highlight.hide()
         }
         guard !marked.passage.sources.isEmpty else { return show(marked.passage.bounds(for: range, scope: preferences.scope)) }
+        // Also late in a pause, the first answer can be missing.
+        steady = max(steady, .now)
         // Look for one word at a time, and then for the latest one. A slow app can't answer for every word.
         guard pendingMark == nil else { return }
         pendingMark = Task { [weak self, steady] in
@@ -681,7 +682,6 @@ struct Dwell {
         keepReading()
         updateBanner()
         // The menu can cover the word until it has closed, and the text may have moved during the pause.
-        steady = .now
         mark()
         onStatusChange?()
     }
