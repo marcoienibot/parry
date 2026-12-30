@@ -56,7 +56,8 @@ import Testing
     reader.finishRecording(shortcut)
     func shows(_ contents: [String], _ labels: [String]) throws {
         menu.open()
-        #expect(menu.contents == contents + [L("hover"), "", L("settings"), L("quit")])
+        let controls = reader.canPause ? ["previousSentence", "nextSentence", "slower", "faster"].map(L) + [""] : []
+        #expect(menu.contents == contents + controls + [L("hover"), "", L("settings"), L("quit")])
         #expect(menu.spoken == contents.filter { !$0.hasSuffix(".fill") })
         #expect(menu.buttons.map(\.toolTip) == labels)
         for (button, label) in zip(menu.buttons, labels) { #expect(label.hasPrefix(try #require(button.accessibilityLabel()) + " (⌘")) }
@@ -86,6 +87,48 @@ import Testing
     #expect(try await eventually { reader.notice.text == L("empty") })
     // The pointer has it already.
     try shows([L("ready"), shortcut.description, "play.fill"], [L("readNow") + " (⌘P)"])
+}
+
+@Test @MainActor func menuHasTheControlsOfTheBannerAlsoWithoutIt() async throws {
+    let menu = try Menu(), reader = menu.reader, text = "It rained. The river rose. We slept."
+    defer { menu.close() }
+    let titles = ["previousSentence", "nextSentence", "slower", "faster"].map(L)
+    var enabled: [Bool] { titles.map { title in menu.menu.items.first { $0.title == title }?.action != nil } }
+    var word: String? { reader.marked?.range.map((text as NSString).substring) }
+    reader.preferences.banner = false
+    reader.preferences.speed = 1.4
+    // The banner never shows for a sample.
+    reader.preview()
+    menu.open()
+    #expect(reader.canPause && !menu.menu.items.contains { titles.contains($0.title) })
+    reader.stop()
+    reader.lookup(for: .hover) { .found(Passage(text: text)) }
+    try #require(try await eventually { reader.canPause })
+    for (key, expected) in [("]", "The"), ("]", "We"), ("[", "The")] {
+        menu.open()
+        #expect(enabled == [true, true, true, true])
+        try menu.press(key)
+        #expect(word == expected && reader.active == .shortcut)
+    }
+    for (key, speed) in [("+", 1.5), ("=", 1.6), ("-", 1.5)] {
+        menu.open()
+        try menu.press(key)
+        #expect(reader.speed == speed && reader.preferences.speed == 1.4)
+    }
+    func pressUntilTheEnd(_ key: String) throws {
+        for _ in 0..<20 {
+            menu.open()
+            try menu.press(key)
+        }
+    }
+    try pressUntilTheEnd("+")
+    menu.open()
+    #expect(enabled == [true, true, true, false])
+    // A paused reading stays paused.
+    reader.togglePause()
+    try pressUntilTheEnd("-")
+    menu.open()
+    #expect(reader.speed == 0.6 && reader.isPaused && enabled == [true, true, false, true])
 }
 
 @Test(arguments: [true, false]) @MainActor func readingWaitsUntilTheMenuHasClosed(useKeys: Bool) async throws {

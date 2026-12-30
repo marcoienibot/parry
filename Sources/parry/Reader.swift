@@ -182,7 +182,7 @@ struct Dwell {
             self?.mark()
         })
     /// The speed of this reading. The banner doesn't change the one in Settings.
-    private var speed = 1.0
+    private(set) var speed = 1.0
     /// Whether another app's text is read aloud, also while paused.
     private var isAloud = false { didSet { updateBanner() } }
     private var keyMonitor: Any?
@@ -378,8 +378,8 @@ struct Dwell {
             let items = NSApp.mainMenu?.items.flatMap { $0.submenu?.items ?? [] } ?? []
             let typed = event.characters(byApplyingModifiers: event.modifierFlags.subtracting(.capsLock))
             let key = event.modifierFlags.contains(.shift) ? typed?.uppercased() : typed?.lowercased()
-            // The parrot's menu only has ⌘P and ⌘S while it's open.
-            if flags == .command && ["p", "s"].contains(key) ||
+            // The parrot's menu only has these while it's open. Many layouts have letters on the keys of the last four.
+            if flags == .command && ["p", "s", "[", "]", "-", "="].contains(key) ||
                 items.contains(where: { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == flags }) {
                 self.finishRecording()
                 self.shortcutError = L("taken")
@@ -688,6 +688,8 @@ struct Dwell {
         play(Passage(text: sample(for: option.language)), trigger: .preview, source: .sample, previewVoice: option.id)
     }
 
+    /// Not for a sample, as in the banner
+    var canSkip: Bool { playing == .external }
     var canPause: Bool { playing != nil }
     var isPaused: Bool { speech.isPaused }
 
