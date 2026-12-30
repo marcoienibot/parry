@@ -142,7 +142,7 @@ struct Dwell {
             if oldValue.banner != preferences.banner { updateBanner() }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
                 oldValue.effectiveOpacity != preferences.effectiveOpacity || oldValue.tint != preferences.tint { mark() }
-            if oldValue.scope == .off, preferences.scope != .off, let marked { Task.detached { [requestPositions] in requestPositions(marked.passage) } }
+            if oldValue.scope == .off, preferences.scope != .off, let marked { Task.detached { [requestPositions] in await requestPositions(marked.passage) } }
         }
     }
     @Published private(set) var hasAnyAccess: Bool
@@ -198,7 +198,7 @@ struct Dwell {
     /// When the text should have stopped moving after a scroll.
     private var steady = ContinuousClock.now
     private var dwell = Dwell()
-    var requestPositions: @Sendable (Passage) -> Void = { ChromeCapture.requestPositions(of: $0) }
+    lazy var requestPositions: @Sendable (Passage) async -> Void = { [capture] in await capture.requestPositions(of: $0) }
     private var pendingHover: Task<Void, Never>?
     private var pendingRead: Task<Void, Never>?
     private var generation = 0
@@ -747,7 +747,7 @@ struct Dwell {
         // The sample has its own marker.
         marked = source == .sample ? nil : (passage, PositionFinder(passage), nil)
         // The voice doesn't wait for the highlight.
-        if source == .external, preferences.scope != .off { Task.detached { [requestPositions] in requestPositions(passage) } }
+        if source == .external, preferences.scope != .off { Task.detached { [requestPositions] in await requestPositions(passage) } }
         // After the shortcut, it can stay until the voice starts.
         if trigger != .shortcut { notice.hide() }
         active = trigger

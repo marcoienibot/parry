@@ -71,6 +71,10 @@ public final class TextCapture: Sendable {
         guard detail.startAtWord, case .found(let passage) = result else { return result }
         return .found(passage.startingAtPointedWord())
     }
+
+    package func requestPositions(of passage: Passage) async {
+        await ChromeCapture.requestPositions(of: passage) { await worker.requestPositions($0) }
+    }
 }
 
 actor CaptureWorker {

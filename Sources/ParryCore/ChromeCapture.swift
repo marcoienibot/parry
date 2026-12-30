@@ -58,13 +58,12 @@ package struct ChromeCapture: Equatable {
     }
 
     /// A selection can be read without positions, but not highlighted. Chrome needs about two seconds for them.
-    package static func requestPositions(of passage: Passage, isBrowser: (pid_t) -> Bool = isBrowser,
-                                         request: (ChromeCapture) -> Void = { _ = $0.request() }) {
+    static func requestPositions(of passage: Passage, isBrowser: (pid_t) -> Bool = isBrowser, request: (ChromeCapture) async -> Void) async {
         guard passage.isSelection, let source = passage.sources.first, let pid = source.element.pid, isBrowser(pid),
               (try? CaptureAccessibility.unprotectedPath(from: source.element)) != nil,
               source.element.bounds(for: source.own(CapturePage.visible(source.part(source.spoken), in: source.text as NSString))) == nil
         else { return }
-        request(ChromeCapture(pid: pid, need: .positions))
+        await request(ChromeCapture(pid: pid, need: .positions))
     }
 
     func request() -> AXError {
@@ -81,6 +80,12 @@ package struct ChromeCapture: Equatable {
 }
 
 extension CaptureWorker {
+    /// Chrome starts its two seconds again with each request, so don't ask for a second reading of the selection meanwhile.
+    func requestPositions(_ chrome: ChromeCapture, request: (ChromeCapture) -> AXError = { $0.request() }, now: ContinuousClock.Instant = .now) {
+        if let last = positionRequests[chrome.pid], now - last < .seconds(3) { return }
+        if [.success, .notImplemented, .attributeUnsupported].contains(request(chrome)) { positionRequests[chrome.pid] = now }
+    }
+
     /// Each attempt starts from scratch, including trust, selection and protection.
     /// No AX element survives a suspension.
     func accessibility(read: (ChromeCapture?) -> CaptureAccessibility.Attempt,

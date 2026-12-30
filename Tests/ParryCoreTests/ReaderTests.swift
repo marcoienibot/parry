@@ -403,9 +403,10 @@ import Testing
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
     defer { reader.stop() }
     let requests = OSAllocatedUnfairLock(initialState: [String]()), answer = DispatchSemaphore(value: 0)
+    let isAnswered = { @Sendable in answer.wait(timeout: .now() + 5) == .success }
     reader.requestPositions = { passage in
         requests.withLock { $0.append(passage.text) }
-        #expect(answer.wait(timeout: .now() + 5) == .success)
+        #expect(isAnswered())
     }
     for scope in Scope.allCases {
         reader.preferences.scope = scope
