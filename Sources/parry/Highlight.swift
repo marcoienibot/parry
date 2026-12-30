@@ -17,15 +17,29 @@ extension Passage {
 
 struct Marker: View {
     let preferences: Preferences
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var scale
+    private let box = RoundedRectangle(cornerRadius: 4)
+
     var body: some View {
         let color = preferences.tint.color.opacity(preferences.effectiveOpacity)
         switch preferences.style {
         case .fill:
-            RoundedRectangle(cornerRadius: 4).fill(color)
+            box.fill(color).overlay { edge(1) }
         case .outline:
-            RoundedRectangle(cornerRadius: 4).strokeBorder(color, lineWidth: 2)
+            box.strokeBorder(color, lineWidth: 2).overlay { edge(1 / scale) }
         case .underline:
-            Capsule().fill(color).frame(height: 3).frame(maxHeight: .infinity, alignment: .bottom)
+            // Only at the bottom. At the top the edge would cut the tails of small letters.
+            color.overlay(alignment: .bottom) {
+                if contrast == .increased { VStack(spacing: 0) { Color.white; Color.black }.frame(height: 2 / scale) }
+            }.clipShape(Capsule()).frame(height: 3).frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+
+    /// Black beside white stands out on light and dark pages.
+    @ViewBuilder private func edge(_ width: CGFloat) -> some View {
+        if contrast == .increased {
+            box.strokeBorder(.white, lineWidth: width + 1 / scale).overlay { box.strokeBorder(.black, lineWidth: width) }
         }
     }
 }
