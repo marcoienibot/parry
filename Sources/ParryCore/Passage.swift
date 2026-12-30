@@ -60,7 +60,8 @@ public struct Passage: Equatable, Sendable {
         }
         guard let first = boxes.first, let last = boxes.last else { return result }
         // Allow the same vertical rounding as the row hit, without extending words into the gaps.
-        let hits = boxes.filter { $0.rect.insetBy(dx: 0, dy: -3).contains(point) }
+        // The signs of “"$45-65"” can be on both sides of it in a Hebrew line, so prefer the narrowest box.
+        let hits = boxes.filter { $0.rect.insetBy(dx: 0, dy: -3).contains(point) }.sorted { $0.rect.width < $1.rect.width }
         // Chrome always answers with the element's first character.
         if hits.count != 1, let index = result.pointedCharacter, index > line.range.location { return result }
         // In a gap, take the word before it.
@@ -79,20 +80,11 @@ public struct Passage: Equatable, Sendable {
         }
     }
 
-    /// Resolve the word after joining web runs. A style change can split one
-    /// word into several boxes, and a preceding link can shift all the offsets.
-    package func startingAtPointedWord() -> Passage {
-        guard !isSelection, let line = lines.first, let index = pointedCharacter,
-              NSLocationInRange(index, line.range) else { return self }
-        let source = text as NSString
-        var start = 0
-        source.enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, range, _, stop in
-            if range.location <= index { start = range.location } else { stop.pointee = true }
-        }
-        if source.character(at: index) == 0x2005 { start = index } // On a reference mark
-        var prefix = String.Index(utf16Offset: start, in: text)
+    /// Where a word starts, with the signs in front of it.
+    static func start(ofWordAt location: Int, in text: String) -> Int {
+        var start = location, prefix = String.Index(utf16Offset: start, in: text)
         // “1 000” with a no-break space is one number.
-        if text[prefix...].first?.isNumber == true, let groups = text[..<prefix].firstRange(of: #/([0-9]+[\u{A0}\u{202F}])+$/#) {
+        if text[prefix...].first?.isNumber == true, let groups = text[..<prefix].suffix(40).firstRange(of: #/([0-9]+[\u{A0}\u{202F}])+$/#) {
             prefix = groups.lowerBound
             start = prefix.utf16Offset(in: text)
         }
@@ -107,6 +99,23 @@ public struct Passage: Equatable, Sendable {
             text.formIndex(before: &prefix)
         }
         if text[..<prefix].last?.isWhitespace != false { start = prefix.utf16Offset(in: text) }
+        return start
+    }
+
+    /// Resolve the word after joining web runs. A style change can split one
+    /// word into several boxes, and a preceding link can shift all the offsets.
+    package func startingAtPointedWord() -> Passage {
+        guard !isSelection, let line = lines.first, let index = pointedCharacter,
+              NSLocationInRange(index, line.range) else { return self }
+        let source = text as NSString
+        var start = 0
+        source.enumerateSubstrings(in: line.range, options: [.byWords, .substringNotRequired]) { _, range, _, stop in
+            stop.pointee = ObjCBool(range.location > index)
+            // The index can be on the “$” of “$100”.
+            if range.location <= index || Self.start(ofWordAt: range.location, in: text) <= index { start = range.location }
+        }
+        if source.character(at: index) == 0x2005 { start = index } // On a reference mark
+        start = Self.start(ofWordAt: start, in: text)
         guard start > 0 else { return self }
         // Keep the entire first row's rectangle for line highlighting and dwell
         // suppression. Only the text and its UTF-16 offsets change.

@@ -234,6 +234,49 @@ func aGapInAMixedLineStartsAtTheNearestWord(x: Double, character: Int, expected:
     }
 }
 
+/// Some apps share the places of words, some the letter under the pointer, and Chrome says 0 for each one.
+@Test func pointingAtASignStartsAtIt() throws {
+    for (text, sign, expected) in [
+        ("Costs $45 today", "$", "$45 today"), ("Low of −5 °C", "−", "−5 °C"), ("Lost -€42", "-", "-€42"), ("Lost -€42", "€", "-€42"),
+        ("Only £9", "£", "£9"), ("About ¥900", "¥", "¥900"), ("Costs US$100 today", "$", "US$100 today"), ("🦜 $11–$24 left", "$2", "$24 left"),
+        ("Call +39 now", "+", "+39 now"), ("See #swift", "#", "#swift"), ("Ask @parry", "@", "@parry"),
+        ("He said “hello there”", "“", "“hello there”"), ("Some (small) birds", "(", "(small) birds"),
+        // These aren't part of the next word.
+        ("one – two", "–", "one – two"), ("one—two", "—", "one—two"), ("A well-known fact", "-", "well-known fact"), ("one • two", "•", "one • two"),
+        ("$10–$20", "–", "$10–$20"), ("5% off", "%", "5% off"), ("Costs $45", " ", "Costs $45")
+    ] {
+        let index = (text as NSString).range(of: sign).location, frame = CGRect(x: 0, y: 0, width: text.utf16.count, height: 20)
+        for (sharesWords, character) in [(true, nil), (true, 0), (true, index), (false, index)] {
+            let passage = CaptureLayout.singleLine(text: text, start: 0, frame: frame, detail: startingAtWord) { range in
+                sharesWords ? CGRect(x: range.location, y: 0, width: range.length, height: 20) : nil
+            }
+            let result = passage.locatingWord(under: CGPoint(x: Double(index) + 0.5, y: 10), fallback: character).startingAtPointedWord()
+            #expect(result.text == expected, "\(sign) in \(text), \(sharesWords) \(character ?? -1)")
+        }
+    }
+}
+
+/// The first line appears as “נפוץ "machine learning" המונח”, with the first quotation mark on the right.
+/// In the second one, the signs of the price are on both sides of it.
+@Test(arguments: [
+    ("המונח \"machine learning\" נפוץ", "machine learning", "learning", "learning\" נפוץ"),
+    ("המונח \"machine learning\" נפוץ", "machine learning", "machine", "\"machine learning\" נפוץ"),
+    ("המונח \"machine learning\" נפוץ", "machine learning", "\"", "\"machine learning\" נפוץ"),
+    ("מחיר \"$45-65\" כאן", "$45-65", "65", "65\" כאן"), ("מחיר \"$45-65\" כאן", "$45-65", "45", "\"$45-65\" כאן"),
+    ("מחיר \"$45-65\" כאן", "$45-65", "$", "\"$45-65\" כאן")
+])
+func pointingAtAQuoteInAHebrewLineStartsAtItsWord(text: String, quoted: String, word: String, expected: String) {
+    let index = (text as NSString).range(of: word).location, run = (text as NSString).range(of: quoted), length = text.utf16.count
+    func x(_ index: Int) -> Int { length - 1 - (NSLocationInRange(index, run) ? run.lowerBound + run.upperBound - 1 - index : index) }
+    let passage = CaptureLayout.singleLine(text: text, start: 0, frame: CGRect(x: 0, y: 0, width: length, height: 20), detail: startingAtWord) { range in
+        (range.lowerBound..<range.upperBound).reduce(.null) { $0.union(CGRect(x: x($1), y: 0, width: 1, height: 20)) }
+    }
+    for fallback in [nil, 0] {
+        let point = CGPoint(x: Double(x(index)) + 0.5, y: 10)
+        #expect(passage.locatingWord(under: point, fallback: fallback).startingAtPointedWord().text == expected)
+    }
+}
+
 @Test func findingTheWordInAVeryLongLineIsLimitedWithoutTruncatingSpeech() throws {
     let text = String(repeating: "bird ", count: 10_000)
     var attempts = 0

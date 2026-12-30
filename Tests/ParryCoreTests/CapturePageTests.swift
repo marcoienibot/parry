@@ -1646,6 +1646,9 @@ private final class Focus: NSView {
         ([(link, "Go ", 200), (nil, many, 230)], nil, "Go " + many),
         ([(link, "Go", 200), (nil, long, 220)], nil, "Go" + long),
         ([(nil, String(repeating: "a", count: 40), 200), (bold, "slow", 600)], nil, "slow"),
+        ([(nil, "Ask ", 200), (link, "@parry", 240), (nil, " here", 300)], nil, "Ask @parry here"),
+        ([(nil, "A well", 200), (bold, "-known bird", 260)], nil, "A well-known bird"),
+        ([(nil, "Find x", 200), (bold, "-5 here", 260)], nil, "Find x-5 here"),
         // A reference mark leaves spaces of the same length, here as dots. Its line goes on.
         ([(nil, "Space ", 200), (high, "[1]", 255), (nil, " here", 283)], nil, "Space ··· here"),
         ([(nil, "Space ", 200), (high, "[1]", 255), (nil, " here", 283)], 1, "Space ··· here"),
@@ -1797,7 +1800,8 @@ private final class Focus: NSView {
             for (page, run, x, expected) in [(0, 3, 320, "parrot"), (2, 1, 235, "red and blue bird flew."),
                                               (8, 1, 215, "The end"), (marked + 1, 1, 275, "here"),
                                               (marked + 3, 1, 245, ", blue"), (marked + 5, 1, 295, "Next row."), (marked + 7, 1, 285, "are green."),
-                                              (marked, 2, 291, "here")] {
+                                              (marked, 2, 291, "here"), (marked - 3, 1, 265, "@parry here"), (marked - 3, 1, 245, "@parry here"),
+                                              (marked - 2, 1, 265, "well-known bird"), (marked - 1, 1, 265, "x-5 here")] {
                 let point = CGPoint(x: x, y: 190)
                 let line = try #require(try read(run, of: page, at: point, detail)), passage = line.startingAtPointedWord()
                 #expect(passage.text.trimmingCharacters(in: .whitespaces) == expected)
