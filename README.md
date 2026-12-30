@@ -134,7 +134,7 @@ Your voice reads the languages that it speaks. If a text is clearly in another o
 
 To change the voice for another language, select it in **Reading**, also while such a text is being read. parry remembers a voice for each language, so texts in your usual language keep the one you had before. Short texts are read by the voice you selected last, so select your usual one again at the end.
 
-parry looks at the first 1,000 characters, so a text in two languages is read in the one it starts with. Short texts, lists of names, code and texts that mix languages from the start usually keep your voice, and so does another accent or script, such as British English or traditional Chinese. macOS doesn’t recognize every language. It takes Galician for Portuguese, Occitan for Catalan and Filipino for Indonesian, but parry notices that in most texts and keeps your voice. If your voice speaks a language that macOS doesn’t recognize, such as Slovenian, parry always keeps it.
+parry looks at the first 1,000 characters, so a text in two languages is read in the one it starts with. Short texts, lists of names, code and texts that mix languages from the start usually keep your voice, and so does another accent or script, such as British English or traditional Chinese. If you select a text, one word is enough when its letters tell the language, such as こんにちは or 안녕하세요. Chinese characters alone don’t, because Chinese and Japanese share them. macOS doesn’t recognize every language. It takes Galician for Portuguese, Occitan for Catalan and Filipino for Indonesian, but parry notices that in most texts and keeps your voice. If your voice speaks a language that macOS doesn’t recognize, such as Slovenian, parry always keeps it.
 
 ### Find a more natural Mac voice
 

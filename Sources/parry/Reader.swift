@@ -308,7 +308,7 @@ struct Dwell {
     private func otherLanguage(in result: CaptureResult) async -> String? {
         let voice = voice
         guard case .found(let passage) = result, let spoken = voices.first(where: { $0.id == voice })?.language else { return nil }
-        return await Task.detached { SpeechLanguage.other(than: spoken, in: passage.text) }.value
+        return await Task.detached { SpeechLanguage.other(than: spoken, in: passage.text, isSelection: passage.isSelection) }.value
     }
 
     /// The installed ones while Kokoro reads, kept until they change
