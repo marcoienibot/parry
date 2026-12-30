@@ -457,6 +457,14 @@ struct Dwell {
         if !local || NSApp.isActive { moveHighlight() }
     }
 
+    /// Another Space or another arrangement of the displays. What was under the pointer or the marker is somewhere else now.
+    /// Someone asked for the shortcut's reading, so let it start.
+    func changedScreen() {
+        resetHover(keepingSelection: true)
+        if active == .hover { cancelLookup() }
+        moveHighlight()
+    }
+
     func changedApp() {
         resetHover()
         if active == .hover || pendingRead != nil { stop() }

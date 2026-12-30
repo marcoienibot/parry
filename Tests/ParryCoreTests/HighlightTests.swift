@@ -958,6 +958,8 @@ private static func phrase(seconds: Int) -> Data {
     defer { window.close() }
     let reading = try Reading(try await read("word31", in: view), of: view, seconds: 5, scope: scope), reader = reading.reader
     defer { reading.end() }
+    let app = AppDelegate(reader: reader), change = Notification(name: NSApplication.didChangeScreenParametersNotification)
+    func moveDisplays() { app.displays = []; app.applicationDidChangeScreenParameters(change) }
     func marksTheNextWord() async throws -> Bool {
         let last = reader.marked?.range
         return try await eventually { reader.marked?.range != last && reading.isRight() }
@@ -965,7 +967,8 @@ private static func phrase(seconds: Int) -> Data {
     for _ in 0..<3 { #expect(try await marksTheNextWord()) }
     for (name, act) in [("scroll", { view.scroll(NSPoint(x: 0, y: 25)); reader.pointerInteraction(.scrollWheel) }),
                         ("click", { reader.pointerInteraction(.leftMouseDown) }),
-                        ("another app", { reader.changedApp() })] as [(String, () -> Void)] {
+                        ("another app", { reader.changedApp() }), ("another Space", app.changedSpace),
+                        ("another display", moveDisplays)] as [(String, () -> Void)] {
         act()
         #expect(Self.markerFrame() == nil, "\(name)")
         #expect(try await marksTheNextWord(), "\(name)")
@@ -983,6 +986,16 @@ private static func phrase(seconds: Int) -> Data {
 
     // Nothing can tell where text in an image went.
     let area = TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: box(NSRange(location: 0, length: 5), in: view))
+    for act in [app.changedSpace, moveDisplays] as [() -> Void] {
+        reader.lookup(for: .shortcut) { .found(Passage(text: text, lines: [area])) }
+        #expect(try await eventually { Self.markerFrame() != nil })
+        // Only the brightness of a display changed.
+        app.applicationDidChangeScreenParameters(change)
+        #expect(Self.markerFrame() != nil)
+        act()
+        #expect(Self.markerFrame() == nil && reader.marked == nil && reader.active == .shortcut)
+        reader.stop()
+    }
     reader.lookup(for: .shortcut) { .found(Passage(text: text, lines: [area])) }
     #expect(try await eventually { Self.markerFrame() != nil })
     reader.pointerInteraction(.scrollWheel)
@@ -1108,6 +1121,13 @@ private static func phrase(seconds: Int) -> Data {
         // The app doesn't have the answer at once.
         try await Task.sleep(for: .milliseconds(500))
         view.scrolled = 0
+        #expect(try await eventually { Self.markerFrame() == marker })
+    }
+    // Another Space or display hides it until it's found again.
+    let app = AppDelegate(reader: reader), change = Notification(name: NSApplication.didChangeScreenParametersNotification)
+    for act in [app.changedSpace, { app.displays = []; app.applicationDidChangeScreenParameters(change) }] as [() -> Void] {
+        act()
+        #expect(Self.markerFrame() == nil && reader.isPaused)
         #expect(try await eventually { Self.markerFrame() == marker })
     }
     // Nothing tells that the text moved, so it looks for the word when the reading goes on.
