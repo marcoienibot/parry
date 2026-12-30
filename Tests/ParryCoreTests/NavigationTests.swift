@@ -1,5 +1,6 @@
-import Foundation
+import SwiftUI
 import Testing
+@testable import ParryCore
 @testable import parry
 
 @Test @MainActor func settingsSearchMatchesAllWordsOnOnePageInAnyOrder() {
@@ -132,4 +133,55 @@ import Testing
     #expect(navigation.findTarget == .findVoice)
     navigation.choosingVoice = false
     #expect(navigation.findTarget == .findSettings)
+}
+
+@Test(arguments: [(.general, .permissions, .leftToRight), (.permissions, .general, .rightToLeft)] as [(Page, Page, LayoutDirection)])
+@MainActor func theWholeRowOpensTheLinkedPage(page: Page, destination: Page, direction: LayoutDirection) async throws {
+    if !NSApplication.shared.isRunning { NSApp.finishLaunching() }
+    let navigation = Navigation(), reader = Reader(store: TestDefaults(), checkAccess: { _ in false })
+    let window = NSWindow(contentRect: CGRect(x: 150, y: 100, width: 735, height: 700), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    let view = NSHostingView(rootView: Settings(reader: reader, navigation: navigation).environment(\.layoutDirection, direction))
+    window.contentView = view
+    window.orderFrontRegardless()
+    defer { window.close() }
+    let label = page == .general ? L("missing") : L("guide"), top = try #require(NSScreen.screens.first).frame.height
+
+    /// The row's button, from the top left of the window
+    func button() async throws -> CGRect {
+        navigation.page = page
+        var frame: CGRect?
+        for _ in 0..<10 where frame == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            let row = elements().first { $0.role == kAXButtonRole && ($0.value(kAXDescriptionAttribute) as? String)?.contains(label) == true }
+            frame = row?.frame?.offsetBy(dx: -window.frame.minX, dy: window.frame.maxY - top)
+        }
+        return try #require(frame)
+    }
+    let row = try await button()
+    let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds)), scale = CGFloat(image.pixelsWide) / view.bounds.width
+    view.cacheDisplay(in: view.bounds, to: image)
+    func brightness(_ point: CGPoint) throws -> CGFloat {
+        try #require(image.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.deviceRGB)).brightnessComponent
+    }
+    func edges(_ distance: CGFloat) -> [CGPoint] {
+        let area = row.insetBy(dx: distance, dy: distance)
+        return [CGPoint(x: area.minX, y: area.midY), CGPoint(x: area.maxX, y: area.midY),
+                CGPoint(x: area.midX, y: area.minY), CGPoint(x: area.midX, y: area.maxY)]
+    }
+    // The button ends where the row's background does.
+    let (inside, outside) = try (Set(edges(2).map(brightness)), Set(edges(-2).map(brightness)))
+    #expect(inside.count == 1 && outside.count == 1 && inside != outside, "\(inside) \(outside)")
+    for point in edges(2) {
+        _ = try await button()
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: point.x, y: window.frame.height - point.y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1)))
+        }
+        #expect(try await eventually { navigation.page == destination }, "\(point)")
+    }
 }

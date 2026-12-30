@@ -190,14 +190,11 @@ struct Settings: View {
         }
         if let warning = reader.accessWarning {
             Section {
-                Button { navigation.show(.permissions) } label: {
-                    HStack {
-                        Image(systemName: "hand.raised.fill").foregroundStyle(.blue)
-                        Text(warning).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Image(systemName: "chevron.forward").foregroundStyle(.secondary)
-                    }.contentShape(.rect)
-                }.buttonStyle(.plain)
+                link(to: .permissions) {
+                    Image(systemName: "hand.raised.fill").foregroundStyle(.blue)
+                    Text(warning).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                }
             }
         }
         Section {
@@ -274,15 +271,22 @@ struct Settings: View {
             PermissionRow(reader: reader, permission: .screen)
         }
         Section {
-            Button { navigation.show(.general) } label: {
-                HStack {
-                    Text(L("guide")).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Text(reader.preferences.shortcut.description).fontWeight(.semibold)
-                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
-                }.contentShape(.rect)
-            }.buttonStyle(.plain)
+            link(to: .general) {
+                Text(L("guide")).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Text(reader.preferences.shortcut.description).fontWeight(.semibold)
+            }
         }
+    }
+
+    private func link(to page: Page, @ViewBuilder content: () -> some View) -> some View {
+        Button { navigation.show(page) } label: {
+            HStack {
+                content()
+                Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+            }.padding(10).contentShape(.rect)
+        }.buttonStyle(.plain)
+        .padding(-10) // Clicks also count in the space around the row's content.
     }
 }
 
