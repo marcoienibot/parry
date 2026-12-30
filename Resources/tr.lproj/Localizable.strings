@@ -33,7 +33,7 @@
 "startReadingFrom" = "Okumanın başlayacağı yer";
 "record" = "Kestirmeyi kaydet";
 "press" = "Kestirmeye basın…";
-"invalid" = "⌘, ⌥ veya ⌃ ile birlikte bir harf veya rakam kullanın.";
+"invalid" = "F1–F20 tuşlarını ya da ⌘, ⌥ veya ⌃ ile birlikte bir harf veya rakam kullanın.";
 "taken" = "Kestirme kullanılamıyor. Başka bir tane deneyin.";
 "reset" = "Sıfırla";
 "resetAll" = "Saptanmışları Geri Yükle…";

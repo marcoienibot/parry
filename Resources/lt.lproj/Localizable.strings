@@ -33,7 +33,7 @@
 "startReadingFrom" = "Skaitymo pradžia";
 "record" = "Įrašyti derinį";
 "press" = "Paspauskite klavišų derinį…";
-"invalid" = "Naudokite raidę arba skaitmenį kartu su ⌘, ⌥ arba ⌃.";
+"invalid" = "Naudokite F1–F20 arba raidę ar skaitmenį kartu su ⌘, ⌥ arba ⌃.";
 "taken" = "Šis derinys negalimas. Išbandykite kitą.";
 "reset" = "Nustatyti iš naujo";
 "resetAll" = "Atkurti numatytuosius nustatymus…";

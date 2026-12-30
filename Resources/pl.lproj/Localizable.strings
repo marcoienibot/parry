@@ -33,7 +33,7 @@
 "startReadingFrom" = "Początek czytania";
 "record" = "Nagraj skrót";
 "press" = "Naciśnij skrót…";
-"invalid" = "Użyj litery lub cyfry z klawiszem ⌘, ⌥ lub ⌃.";
+"invalid" = "Użyj F1–F20 albo litery lub cyfry z klawiszem ⌘, ⌥ lub ⌃.";
 "taken" = "Skrót niedostępny. Wypróbuj inny.";
 "reset" = "Wyzeruj";
 "resetAll" = "Przywróć ustawienia domyślne…";

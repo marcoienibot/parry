@@ -33,7 +33,7 @@
 "startReadingFrom" = "Irakurketaren hasiera";
 "record" = "Grabatu laster-tekla";
 "press" = "Sakatu laster-tekla bat…";
-"invalid" = "Erabili letra edo zenbaki bat ⌘, ⌥ edo ⌃ teklarekin.";
+"invalid" = "Erabili F1–F20, edo letra edo zenbaki bat ⌘, ⌥ edo ⌃ teklarekin.";
 "taken" = "Laster-tekla hau ez dago erabilgarri. Probatu beste bat.";
 "reset" = "Berrezarri";
 "resetAll" = "Berrezarri balio lehenetsiak…";

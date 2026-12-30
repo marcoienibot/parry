@@ -33,7 +33,7 @@
 "startReadingFrom" = "Početak čitanja";
 "record" = "Snimi prečac";
 "press" = "Pritisnite prečac…";
-"invalid" = "Upotrijebite slovo ili znamenku uz ⌘, ⌥ ili ⌃.";
+"invalid" = "Upotrijebite F1–F20 ili slovo ili znamenku uz ⌘, ⌥ ili ⌃.";
 "taken" = "Prečac nije dostupan. Pokušajte s drugim.";
 "reset" = "Resetiraj";
 "resetAll" = "Vrati zadane postavke…";

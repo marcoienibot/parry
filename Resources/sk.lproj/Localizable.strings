@@ -33,7 +33,7 @@
 "startReadingFrom" = "Začiatok čítania";
 "record" = "Zaznamenať skratku";
 "press" = "Stlačte klávesovú skratku…";
-"invalid" = "Použite písmeno alebo číslicu spolu s ⌘, ⌥ alebo ⌃.";
+"invalid" = "Použite F1–F20 alebo písmeno či číslicu spolu s ⌘, ⌥ alebo ⌃.";
 "taken" = "Skratka nie je dostupná. Skúste inú.";
 "reset" = "Resetovať";
 "resetAll" = "Obnoviť predvolené nastavenia…";

@@ -33,7 +33,7 @@
 "startReadingFrom" = "Simulang magbasa mula sa";
 "record" = "Irekord ang shortcut";
 "press" = "Pumindot ng shortcut…";
-"invalid" = "Gumamit ng titik o numero kasama ng ⌘, ⌥ o ⌃.";
+"invalid" = "Gumamit ng F1–F20, o ng titik o numero kasama ng ⌘, ⌥ o ⌃.";
 "taken" = "Hindi puwedeng gamitin ang shortcut. Sumubok ng iba.";
 "reset" = "I-reset";
 "resetAll" = "Ibalik sa default…";

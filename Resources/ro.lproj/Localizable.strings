@@ -33,7 +33,7 @@
 "startReadingFrom" = "Începeți citirea de la";
 "record" = "Înregistrați scurtătura";
 "press" = "Apăsați o combinație de taste…";
-"invalid" = "Utilizați o literă sau o cifră împreună cu ⌘, ⌥ sau ⌃.";
+"invalid" = "Utilizați F1–F20 sau o literă ori o cifră împreună cu ⌘, ⌥ sau ⌃.";
 "taken" = "Scurtătura nu este disponibilă. Încercați alta.";
 "reset" = "Resetați";
 "resetAll" = "Restabiliți configurările implicite…";

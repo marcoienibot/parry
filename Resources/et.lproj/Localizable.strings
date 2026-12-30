@@ -33,7 +33,7 @@
 "startReadingFrom" = "Lugemise algus";
 "record" = "Salvesta kiirklahv";
 "press" = "Vajuta kiirklahvi…";
-"invalid" = "Kasuta tähte või numbrit koos klahviga ⌘, ⌥ või ⌃.";
+"invalid" = "Kasuta klahvi F1–F20 või tähte või numbrit koos klahviga ⌘, ⌥ või ⌃.";
 "taken" = "Kiirklahv pole saadaval. Proovi mõnda muud.";
 "reset" = "Lähtesta";
 "resetAll" = "Taasta vaikeseaded…";

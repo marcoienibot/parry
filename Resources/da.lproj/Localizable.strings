@@ -33,7 +33,7 @@
 "startReadingFrom" = "Start oplæsning fra";
 "record" = "Optag genvej";
 "press" = "Tryk på en genvej…";
-"invalid" = "Brug et bogstav eller et tal sammen med ⌘, ⌥ eller ⌃.";
+"invalid" = "Brug F1–F20 eller et bogstav eller et tal sammen med ⌘, ⌥ eller ⌃.";
 "taken" = "Genvejen er ikke tilgængelig. Prøv en anden.";
 "reset" = "Nulstil";
 "resetAll" = "Gendan standardindstillinger…";
