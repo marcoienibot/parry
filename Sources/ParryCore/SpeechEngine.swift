@@ -140,6 +140,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     public func speak(_ text: String, provider: SpeechProvider, voice: String, speed: Double,
                       quality: KokoroQuality = .full,
                       onRange: @escaping (NSRange) -> Void, completion: @escaping (SpeechResult) -> Void) {
+        let text = SpeechPhrases.hidingMarkdown(in: text)
         stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             completion(.empty)
@@ -279,7 +280,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         while parts.count < 2, position < text.length {
             let end = SpeechRanges.partEnd(in: text, from: position)
             var part = text.substring(with: NSRange(position..<end))[...]
-            if position > 0 { part = SpeechRanges.withoutMarks(part) }
+            if position > 0 || part.first(where: { !$0.isWhitespace }) == "•" { part = SpeechRanges.withoutMarks(part) }
             position = end
             guard !part.isEmpty else { continue }
             let ranges = SpeechRanges(String(part), voice: voice?.identifier ?? "", language: voice?.language ?? "")

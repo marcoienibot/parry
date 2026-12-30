@@ -23,7 +23,8 @@ struct SpeechRanges {
         // It counts bytes, so the spaces of a reference mark have to be normal ones.
         let text = isAhead ? text.replacingOccurrences(of: "\u{2005}", with: " ") : text
         hasPercent = isAhead && text.utf8.contains(UInt8(ascii: "%"))
-        self.text = SpeechPhrases.hidingCitations(in: text) + (isAhead ? String(repeating: " ", count: 24) : "")
+        // A bullet is three bytes long.
+        self.text = SpeechPhrases.hidingCitations(in: isAhead ? text.replacing("•", with: " ") : text) + (isAhead ? String(repeating: " ", count: 24) : "")
         // Arabic and Hebrew voices often report part of a word, such as “הב” in “הביתה”, or the space after it.
         isPartial = ["ar", "he"].contains(language.prefix(2))
     }
