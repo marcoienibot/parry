@@ -38,6 +38,16 @@ import Testing
     #expect(Preferences.load(from: store) == Preferences())
 }
 
+@Test(arguments: [("US", kVK_ANSI_R, cmdKey, "⌘R"), ("Russian", kVK_ANSI_R, cmdKey, "⌘R"), ("Hebrew", kVK_ANSI_R, cmdKey, "⌘R"),
+                  ("Dvorak", kVK_ANSI_R, cmdKey, "⌘P"), ("Russian", kVK_ANSI_R, optionKey, "⌥К"),
+                  // This key has no letter while ⌘ is held.
+                  ("RussianWin", kVK_ISO_Section, cmdKey, "⌘Ё")])
+@MainActor func aShortcutHasTheLetterOfAMenuInEveryLayout(name: String, code: Int, modifiers: Int, label: String) throws {
+    let filter = [kTISPropertyInputSourceID: "com.apple.keylayout.\(name)"] as CFDictionary
+    let layout = try #require((TISCreateInputSourceList(filter, true).takeRetainedValue() as? [TISInputSource])?.first)
+    #expect(Shortcut(code: UInt32(code), modifiers: UInt32(modifiers)).description(on: layout) == label)
+}
+
 @Test @MainActor func recordingRespectsMenuKeysWithoutRejectingSavedShortcuts() throws {
     let previous = NSApplication.shared.mainMenu
     defer { NSApp.mainMenu = previous }
