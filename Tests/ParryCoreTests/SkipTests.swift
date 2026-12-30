@@ -81,7 +81,7 @@ func sentencesEndWithTheirParagraphButNotWithALine(text: String, expected: [Stri
 }
 
 @Test func aVoiceThatReportsTheWholeTextStillTellsItsWord() {
-    let text = "It is −5 degrees. The boat left."
+    let text = "It is ≠5 degrees. The boat left."
     var ranges = SpeechRanges(text)
     #expect(ranges.countedWord == nil)
     for word in ["It", "is", "5", "degrees", "The", "boat", "left", "left"] {

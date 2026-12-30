@@ -1353,15 +1353,35 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     #expect(SpeechRanges.withoutMarks(text[...]) == spoken)
 }
 
+@Test(arguments: ["en-US.Samantha", "fi-FI.Satu"]) func macVoicesGetAHyphenForAMinusSign(voice: String) {
+    #expect(SpeechRanges("🦜 It is −5 – or 10 − 5.", voice: voice).text.hasPrefix("🦜 It is -5 – or 10 - 5."))
+}
+
+@Test @MainActor func macVoicesChangeTheirSpeedAfterAMinusSign() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let text = "Snow 🦜 −5 degrees now. 10 − 5 is five." as NSString
+    var spoken = [String]()
+    engine.speak(text as String, provider: .system, voice: "", speed: 1) { spoken.append(text.substring(with: $0)) } completion: { _ in }
+    let part = voice.queue[0]
+    // The words are where they were, so the highlight finds them.
+    for word in ["-5", "degrees", "- "] {
+        engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: (part.speechString as NSString).range(of: word), utterance: part)
+    }
+    #expect(try await eventually { spoken == ["−5", "degrees", "− "] })
+    engine.setSpeed(1.5)
+    #expect(try await eventually { voice.stops == [.word] })
+}
+
 @Test @MainActor func macVoicesStartThePartThatFollowsAtTheLatestSpeed() async throws {
     let engine = SpeechEngine(), voice = SilentSynthesizer()
     engine.synthesizer = voice
-    let line = "• · — .5 parrots flew home at −5 degrees.\n"
+    let line = "• · — .5 parrots flew home at ≠5 degrees.\n"
     engine.speak(String(repeating: line, count: 6000), provider: .system, voice: "", speed: 1) { _ in } completion: { _ in }
     try #require(voice.queue.count == 2)
     #expect(voice.queue[1].speechString.hasPrefix(".5 parrots"))
     let rate = voice.queue[0].rate
-    // Because of the “−”, the voice can't tell where to continue at a new speed.
+    // Because of the “≠”, the voice can't tell where to continue at a new speed.
     engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: NSRange(location: 0, length: voice.queue[0].speechString.utf16.count),
                              utterance: voice.queue[0])
     engine.setSpeed(1.5)
