@@ -103,12 +103,18 @@ enum SpeechNumber {
         }
         // Check what follows the whole pair, as in “from 1024 to 2048 bytes”.
         let pair = #/\b((?:1[0-9]|20)[0-9]{2})(?:( to | and | or | ?[-–] ?)((?:1[0-9]|20)[0-9]{2}))?\b/#
-        let lead = #/\b(?:in|by|since|from|until|during|before|after|around|January|February|March|April|May|June|July|August|September|October|November|December) $/#.ignoresCase()
+        let lead = #/\b(?:in|by|since|from|until|during|before|after|around) $/#.ignoresCase()
+        let date = #/\b(?:early |late |mid-|(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:[0-9]{1,2}, )?)$/#.ignoresCase()
         return text.replacing(pair) { match in
             let before = text[..<match.range.lowerBound], after = text[match.range.upperBound...]
             if before.isEmpty && after.isEmpty && !isCut.start && !isCut.end && match.2 == nil { return say(match.1) }
-            guard before.contains(lead), !before.contains(#/\d by $/#.ignoresCase()), !(isCut.end && after.isEmpty),
-                  after.isEmpty || after.prefixMatch(of: #/[.,!?;](?!\d)| (?:(?:by|and|or)(?! \d)|was|is|when|the|we|he|she|they|it)\b/#) != nil
+            if before.last == "(", after.first == ")", let end = match.3, match.1 < end, match.2?.contains(#/[-–]/#) == true {
+                return "\(say(match.1)) to \(say(end))"
+            }
+            let dated = before.contains(date)
+            guard dated || before.contains(lead), !before.contains(#/\d by $/#.ignoresCase()), !(isCut.end && after.isEmpty),
+                  after.isEmpty || dated && after.prefixMatch(of: #/:(?!\d)| [–—(]| (?:at|in|to|with|while|that)\b/#) != nil
+                    || after.prefixMatch(of: #/[.,!?;)\]](?!\d)| (?:(?:by|and|or)(?! \d)|was|is|when|the|we|he|she|they|it)\b/#) != nil
             else { return String(match.0) }
             return say(match.1) + (match.3.map { String(match.2!) + say($0) } ?? "")
         }
