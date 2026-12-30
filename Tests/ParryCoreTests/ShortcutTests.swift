@@ -62,7 +62,9 @@ import Testing
         (kVK_ANSI_F, "f", "а", .command), (kVK_ANSI_F, "f", "u", .command),
         // Russian – PC ignores Command while Caps Lock is on.
         (kVK_ANSI_F, "А", "а", [.command, .capsLock]),
-        (kVK_ANSI_Z, "Z", "Z", [.command, .shift]), (kVK_ANSI_Z, "z", "Z", [.command, .shift, .capsLock])
+        (kVK_ANSI_Z, "Z", "Z", [.command, .shift]), (kVK_ANSI_Z, "z", "Z", [.command, .shift, .capsLock]),
+        // The buttons in the parrot's menu
+        (kVK_ANSI_P, "p", "p", .command), (kVK_ANSI_S, "s", "ы", .command), (kVK_ANSI_S, "Ы", "ы", [.command, .capsLock])
     ] {
         try record(code, key, plain, flags)
         #expect(reader.shortcutError == L("taken"))
@@ -73,6 +75,8 @@ import Testing
     try record(kVK_ANSI_Y, "y", "f")
     #expect(reader.shortcutError == nil)
     #expect(reader.registeredShortcut?.code == UInt32(kVK_ANSI_Y))
+    try record(kVK_ANSI_S, "S", "S", [.command, .shift])
+    #expect(reader.registeredShortcut == Shortcut(code: UInt32(kVK_ANSI_S), modifiers: UInt32(cmdKey | shiftKey)))
     reader.preferences.shortcut = Shortcut(code: UInt32(kVK_ANSI_F), modifiers: UInt32(cmdKey))
     let saved = Reader(store: store)
     saved.beginRecording()
