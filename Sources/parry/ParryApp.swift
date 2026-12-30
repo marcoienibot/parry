@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct MenuStatus {
@@ -39,6 +40,8 @@ struct MenuStatus {
     private(set) var onboarding: OnboardingWindow?
     private var previousApp: NSRunningApplication?
     var displays = NSScreen.screens.map(\.frame)
+    private var copies: AnyCancellable?
+    private var request: Task<Void, Never>?
     static let parrot: NSImage? = {
         let image = Bundle.main.url(forResource: "MenuParrot", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: nil)
@@ -84,11 +87,18 @@ struct MenuStatus {
         }
         reader.showPermissions = { [weak self] in self?.showPermissions() }
         reader.start()
+        // Only one copy can have the port, and one that asks too early never gets it. After an update, the older copy still runs.
+        copies = NSWorkspace.shared.publisher(for: \.runningApplications)
+            .first { $0.allSatisfy { $0 == .current || $0.bundleIdentifier != Bundle.main.bundleIdentifier } }
+            .sink { [weak self] _ in NSApp.servicesProvider = self }
         updateStatus()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedApp),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedSpace),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        // A window would come between the text and its reading.
+        let reason = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)
+        if reason?.enumCodeValue == OSType(keyAELaunchedAsServiceItem) { return }
         openFirstWindow()
     }
 
@@ -101,6 +111,20 @@ struct MenuStatus {
             openSettings(.reading)
         } else if !reader.hasAnyAccess || reader.shortcutError != nil {
             openSettings(reader.hasAnyAccess ? .general : .permissions)
+        }
+    }
+
+    /// Services → Read with parry
+    @objc func readText(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        guard let text = pasteboard.string(forType: .string) else { return }
+        request?.cancel()
+        request = Task {
+            // An app that macOS starts for this comes to the front. Give the focus back before looking for the text.
+            for _ in 0..<50 where !Task.isCancelled && NSWorkspace.shared.frontmostApplication == .current && NSApp.keyWindow == nil {
+                NSWorkspace.shared.menuBarOwningApplication?.activate()
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            if !Task.isCancelled { reader.read(text) }
         }
     }
 
@@ -205,7 +229,8 @@ struct MenuStatus {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let onboarding { openOnboarding(at: onboarding.progress.step) } else { openSettings(navigation.page) }
+        if let step = onboarding?.progress.step ?? Onboarding.pending(in: store) { openOnboarding(at: step) }
+        else { openSettings(navigation.page) }
         return false
     }
 

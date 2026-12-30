@@ -121,8 +121,8 @@ import Testing
 let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().appendingPathComponent("Resources")
 
-func translationTable(_ language: String) throws -> [String: String] {
-    let data = try Data(contentsOf: resources.appendingPathComponent("\(language).lproj/Localizable.strings"))
+func translationTable(_ language: String, _ name: String = "Localizable") throws -> [String: String] {
+    let data = try Data(contentsOf: resources.appendingPathComponent("\(language).lproj/\(name).strings"))
     return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
 }
 
@@ -131,7 +131,7 @@ func translationTable(_ language: String) throws -> [String: String] {
     func line(_ text: String) -> CTLine { CTLineCreateWithAttributedString(NSAttributedString(string: text)) }
     for language in ["ar", "fa", "he", "ur"] {
         let table = try translationTable(language)
-        for (key, text) in table {
+        for (key, text) in try table.merging(translationTable(language, "ServicesMenu"), uniquingKeysWith: { $1 }) {
             let start = CTLineGetOffsetForStringIndex(line(text.replacingOccurrences(of: "%@", with: "Safari")), 0, nil)
             #expect(start > 0, "\(language) \(key)")
         }
@@ -162,5 +162,20 @@ func translationTable(_ language: String) throws -> [String: String] {
         if folder.lastPathComponent != "en.lproj" {
             #expect(translation["sample"] != base["sample"])
         }
+    }
+}
+
+/// Without a translation or a method of that name, macOS says nothing.
+@Test @MainActor func theServiceHasANameInEveryLanguageAndAMethod() throws {
+    let data = try Data(contentsOf: resources.appendingPathComponent("Info.plist"))
+    let info = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+    let service = try #require((info["NSServices"] as? [[String: Any]])?.first)
+    #expect(AppDelegate.instancesRespond(to: Selector(try #require(service["NSMessage"] as? String) + ":userData:error:")))
+    let name = try #require((service["NSMenuItem"] as? [String: String])?["default"])
+    let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "lproj" }
+    for language in folders.map({ $0.deletingPathExtension().lastPathComponent }) {
+        let table = try translationTable(language, "ServicesMenu"), title = try #require(table[name], "\(language)")
+        #expect(table.count == 1 && title.contains("parry") && (title == name) == (language == "en"), "\(language)")
     }
 }

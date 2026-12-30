@@ -13,4 +13,13 @@
   <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>LSUIElement</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSServices</key><array><dict>
+    <key>NSMenuItem</key><dict><key>default</key><string>Read with parry</string></dict>
+    <key>NSMessage</key><string>readText</string>
+    <key>NSPortName</key><string>parry</string>
+    <key>NSRequiredContext</key><dict/>
+    <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
+    <!-- Undocumented. Otherwise, macOS takes the focus from the text. -->
+    <key>NSShouldActivateForServiceRequest</key><false/>
+  </dict></array>
 </dict></plist>
