@@ -38,7 +38,7 @@ PARRY_TEST_CONTENTS="$PWD/.build/parry.app/Contents" swift test --no-parallel
 python3 scripts/check-voices.py
 ```
 
-Some tests check timing, such as the hover delay or the 300 ms that capture allows for measuring text, and can fail when all tests run at once. Use `--no-parallel` to run them one at a time. GitHub Actions runs the first command on pull requests and pushes to `main`. That command needs no model downloads.
+Some tests check timing, such as the hover delay or the 300 ms that capture allows for measuring text, and can fail when all tests run at once. Use `--no-parallel` to run them one at a time. GitHub Actions runs the first command on pull requests and pushes to `main`. That command needs no model downloads. If GitHub cannot assign a Mac, a second workflow retries CI up to three times while the commit is still the latest on its branch. It skips cancelled runs and test failures.
 
 Setting `PARRY_TEST_CONTENTS` adds helper cancellation and real inference in eight speech locales. The Python check uses only the standard library and exercises all 49 bundled voices with both full-precision and 8-bit weights. It checks WAV format, length and signal without playing or saving the speech.
 
