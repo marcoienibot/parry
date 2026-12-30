@@ -4,6 +4,7 @@
 "highlight" = "Zvýraznenie";
 "permissions" = "Povolenia";
 "search" = "Hľadať";
+"clearSearch" = "Vymazať hľadanie";
 "noResults" = "Žiadne výsledky";
 "readNow" = "Prečítať teraz";
 "stop" = "Zastaviť čítanie";

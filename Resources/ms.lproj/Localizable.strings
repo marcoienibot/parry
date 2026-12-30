@@ -4,6 +4,7 @@
 "highlight" = "Sorotan";
 "permissions" = "Keizinan";
 "search" = "Cari";
+"clearSearch" = "Kosongkan carian";
 "noResults" = "Tiada hasil";
 "readNow" = "Baca sekarang";
 "stop" = "Hentikan bacaan";

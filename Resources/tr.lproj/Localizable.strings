@@ -4,6 +4,7 @@
 "highlight" = "Vurgulama";
 "permissions" = "İzinler";
 "search" = "Ara";
+"clearSearch" = "Aramayı Temizle";
 "noResults" = "Sonuç yok";
 "readNow" = "Şimdi oku";
 "stop" = "Okumayı durdur";

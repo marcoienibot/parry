@@ -4,6 +4,7 @@
 "highlight" = "הדגשה";
 "permissions" = "הרשאות";
 "search" = "חיפוש";
+"clearSearch" = "ניקוי החיפוש";
 "noResults" = "אין תוצאות";
 "readNow" = "הקראה כעת";
 "stop" = "הפסקת ההקראה";

@@ -4,6 +4,7 @@
 "highlight" = "강조 표시";
 "permissions" = "권한";
 "search" = "검색";
+"clearSearch" = "검색어 지우기";
 "noResults" = "결과 없음";
 "readNow" = "지금 읽기";
 "stop" = "읽기 중단";

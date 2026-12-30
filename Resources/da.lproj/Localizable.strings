@@ -4,6 +4,7 @@
 "highlight" = "Fremhævning";
 "permissions" = "Tilladelser";
 "search" = "Søg";
+"clearSearch" = "Ryd søgning";
 "noResults" = "Ingen resultater";
 "readNow" = "Læs op nu";
 "stop" = "Stop oplæsning";

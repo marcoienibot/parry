@@ -4,6 +4,7 @@
 "highlight" = "Kiemelés";
 "permissions" = "Engedélyek";
 "search" = "Keresés";
+"clearSearch" = "Keresés törlése";
 "noResults" = "Nincs találat";
 "readNow" = "Felolvasás most";
 "stop" = "Felolvasás leállítása";

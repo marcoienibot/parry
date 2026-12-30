@@ -4,6 +4,7 @@
 "highlight" = "Tô sáng";
 "permissions" = "Quyền truy cập";
 "search" = "Tìm kiếm";
+"clearSearch" = "Xóa tìm kiếm";
 "noResults" = "Không có kết quả";
 "readNow" = "Đọc ngay";
 "stop" = "Dừng đọc";

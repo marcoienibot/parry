@@ -4,6 +4,7 @@
 "highlight" = "Korostus";
 "permissions" = "Käyttöoikeudet";
 "search" = "Hae";
+"clearSearch" = "Tyhjennä haku";
 "noResults" = "Ei tuloksia";
 "readNow" = "Lue nyt";
 "stop" = "Lopeta lukeminen";

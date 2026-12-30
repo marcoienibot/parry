@@ -4,6 +4,7 @@
 "highlight" = "Auðkenning";
 "permissions" = "Heimildir";
 "search" = "Leita";
+"clearSearch" = "Hreinsa leit";
 "noResults" = "Engar niðurstöður";
 "readNow" = "Lesa núna";
 "stop" = "Hætta að lesa";

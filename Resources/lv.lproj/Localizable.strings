@@ -4,6 +4,7 @@
 "highlight" = "Izcēlums";
 "permissions" = "Atļaujas";
 "search" = "Meklēt";
+"clearSearch" = "Notīrīt meklēšanu";
 "noResults" = "Nav rezultātu";
 "readNow" = "Lasīt tagad";
 "stop" = "Pārtraukt lasīšanu";

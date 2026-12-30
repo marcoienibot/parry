@@ -4,6 +4,7 @@
 "highlight" = "Pag-highlight";
 "permissions" = "Mga pahintulot";
 "search" = "Maghanap";
+"clearSearch" = "I-clear ang paghahanap";
 "noResults" = "Walang resulta";
 "readNow" = "Basahin ngayon";
 "stop" = "Ihinto ang pagbabasa";

@@ -4,6 +4,7 @@
 "highlight" = "Surlignage";
 "permissions" = "Autorisations";
 "search" = "Rechercher";
+"clearSearch" = "Effacer la recherche";
 "noResults" = "Aucun résultat";
 "readNow" = "Lire maintenant";
 "stop" = "Arrêter la lecture";

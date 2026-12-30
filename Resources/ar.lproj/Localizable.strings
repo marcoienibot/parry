@@ -4,6 +4,7 @@
 "highlight" = "التمييز";
 "permissions" = "الأذونات";
 "search" = "بحث";
+"clearSearch" = "مسح البحث";
 "noResults" = "لا توجد نتائج";
 "readNow" = "القراءة الآن";
 "stop" = "إيقاف القراءة";
