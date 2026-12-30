@@ -638,6 +638,22 @@ import Testing
     #expect(slow.active == .shortcut)
 }
 
+@Test(arguments: [Trigger.shortcut, .hover]) @MainActor func aVoiceThatFailsDuringAPauseSaysSoWhenItShouldGoOn(trigger: Trigger) async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("read request; exit 1")
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { reader.stop(); helper.remove() }
+    reader.lookup(for: trigger) { .found(Passage(text: "Parrot")) }
+    try #require(try await eventually { reader.canPause })
+    reader.togglePause()
+    // It gets a second try.
+    try #require(try await eventually { helper.launches.count == 2 })
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(reader.isPaused && reader.notice.text == nil)
+    reader.togglePause()
+    #expect(try await eventually { reader.notice.text == L("failed") && reader.active == nil })
+}
+
 @Test @MainActor func noticeStaysOnTheScreenAndOffThePointer() {
     let screen = CGRect(x: -500, y: 100, width: 500, height: 400), size = CGSize(width: 160, height: 50)
     for x in [-500.0, -250, 0] { for y in [60.0, 100, 300, 500, 540] {
