@@ -1394,6 +1394,19 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     #expect(SpeechRanges("🦜 It is −5 – or 10 − 5.", voice: voice).text.hasPrefix("🦜 It is -5 – or 10 - 5."))
 }
 
+@Test func macVoicesFollowWordsThroughMathSigns() {
+    let source = "🦜 5≠∞. Next ∕ ∗ ∙ ∣ − ≤ ≥ ±." as NSString
+    var ranges = SpeechRanges(source as String)
+    #expect(ranges.text == "🦜 5!=infinity. Next / * · | - ≤ ≥ ±.")
+    for (spoken, original) in [("!=", "≠"), ("fin", "∞"), ("5!=infinity", "5≠∞"), ("Next", "Next"), ("±", "±")] {
+        let report = (ranges.text as NSString).range(of: spoken)
+        #expect(ranges.words(at: report) == source.range(of: original))
+        #expect(ranges.next == source.range(of: original).location)
+    }
+    var satu = SpeechRanges("∞ on suuri", voice: "fi-FI.Satu")
+    #expect(satu.words(at: NSRange(26...27)) == NSRange(2...3))
+}
+
 @Test @MainActor func macVoicesChangeTheirSpeedAfterAMinusSign() async throws {
     let engine = SpeechEngine(), voice = SilentSynthesizer()
     engine.synthesizer = voice
@@ -1418,7 +1431,7 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     try #require(voice.queue.count == 2)
     #expect(voice.queue[1].speechString.hasPrefix(".5 parrots"))
     let rate = voice.queue[0].rate
-    // Because of the “≠”, the voice can't tell where to continue at a new speed.
+    // Simulate a voice that can't tell where to continue at a new speed.
     engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: NSRange(location: 0, length: voice.queue[0].speechString.utf16.count),
                              utterance: voice.queue[0])
     engine.setSpeed(1.5)

@@ -85,7 +85,7 @@ func sentencesEndWithTheirParagraphButNotWithALine(text: String, expected: [Stri
     var ranges = SpeechRanges(text)
     #expect(ranges.countedWord == nil)
     for word in ["It", "is", "5", "degrees", "The", "boat", "left", "left"] {
-        _ = ranges.words(at: NSRange(location: 0, length: text.utf16.count))
+        _ = ranges.words(at: NSRange(location: 0, length: ranges.text.utf16.count))
         #expect(ranges.countedWord.map((text as NSString).substring) == word)
     }
 }
