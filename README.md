@@ -69,7 +69,7 @@ The guide below covers [builds from the current source](docs/development.md). If
 
 ## First reading
 
-Click the parrot in the menu bar and choose **Settings…**. In **Voice**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
+Click the parrot in the menu bar and choose **Settings…**. In **Reading**, select a voice that matches your text and click **Listen**. You can try reading a few selected words in the sample before granting any permissions.
 
 To start parry when you sign in, turn on **General → Launch at login** in the installed app. It starts off. If macOS asks for approval, follow the link to Login Items in System Settings.
 
@@ -111,7 +111,7 @@ If parry can’t replace the running copy, choose **Open Releases Page** to [ins
 
 To undo your changes, choose **General → Restore Defaults** and confirm. This resets reading, voice, shortcut and highlight preferences and turns off Launch at login. Your macOS permissions stay unchanged. If macOS rejects the default shortcut, parry keeps your previous setting and shows a warning.
 
-**Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry.
+**Reading → Voice** offers 49 Kokoro voices covering American and British English, French, Spanish, Italian, Brazilian Portuguese, Hindi and Mandarin. Choose **Mac voices** for installed voices that macOS makes available to parry.
 
 Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside Heart. Search for `Default` in US English to find it. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
 
@@ -121,7 +121,7 @@ Click the play button next to a voice to hear a sample at your reading speed wit
 
 If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest quality tier](https://developer.apple.com/documentation/avfaudio/avspeechsynthesisvoicequality). Try **Enhanced** if Premium isn’t offered for your language or accent. You can compare voices with **Listen** at your usual reading speed.
 
-1. In **Voice → Mac voices**, choose **Open System Settings**. If the instructions are collapsed, click the row below the current voice first.
+1. In **Reading → Mac voices**, choose **Open System Settings**. If the instructions are collapsed, click the row below the current voice first.
 2. In **Accessibility → Read & Speak**, click ⓘ beside **System voice**. Choose your language and use the play button to preview a voice. Click its name to download it. Downloads can take hundreds of megabytes.
 3. When the [download finishes](https://support.apple.com/guide/mac-help/mchlp2290/27/mac/27), return to parry. If you never chose a Mac voice and the new one is better, parry already uses it. Otherwise, select it in the picker or use the suggested voice button. You can leave your system voice unchanged.
 
@@ -129,9 +129,9 @@ If your voice says **Basic**, try **Premium** first. It’s [Apple’s highest q
 
 ### Other settings
 
-For Kokoro, **Voice → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
+For Kokoro, **Reading → Quality** defaults to **Full precision**. If you prefer the previous 8-bit model, choose **Less memory**. Use **Listen** to compare the same voice at the same speed. Both modes work offline. See [speech quality and memory use](docs/speech.md#comparing-speech-quality).
 
-**Highlight** follows one word or the current line. Choose a fill, outline or underline and adjust its color and opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
+**Reading → Highlight** follows one word or the current line. The sample above the settings shows each change. Choose a fill, outline or underline and adjust its color and opacity. The marker lets clicks through. Set **Follow** to **Off** to listen without highlighting.
 
 **Language** follows your Mac. To use a different interface language, go to **System Settings → General → Language & Region → Applications** and add parry. The 53 interface localizations cover 51 languages. Voice support depends on the provider.
 

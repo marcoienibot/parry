@@ -195,7 +195,7 @@ struct MenuStatus {
     func windowDidBecomeKey(_ notification: Notification) {
         reader.retryShortcut()
         reader.refreshPermissions()
-        if navigation.page == .voice, reader.preferences.provider == .system { reader.refreshVoices() }
+        if navigation.page == .reading, reader.preferences.provider == .system { reader.refreshVoices() }
     }
     func windowDidResignKey(_ notification: Notification) { reader.finishRecording() }
     func windowWillClose(_ notification: Notification) {

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import parry
 
@@ -6,13 +7,27 @@ import Testing
     navigation.query = "  \t\n "
     #expect(navigation.results == Page.allCases)
     navigation.query = L("voice") + "  " + L("speed")
-    #expect(navigation.results == [.voice])
+    #expect(navigation.results == [.reading])
     navigation.query = "Siri " + L("voice")
-    #expect(navigation.results == [.voice])
+    #expect(navigation.results == [.reading])
     navigation.query = L("opacity") + "\t" + L("highlight")
-    #expect(navigation.results == [.highlight])
+    #expect(navigation.results == [.reading])
     navigation.query = L("opacity") + " " + L("speed")
+    #expect(navigation.results == [.reading])
+    navigation.query = L("opacity") + " " + L("delay")
     #expect(navigation.results.isEmpty)
+}
+
+@Test func settingsSearchPutsThePageWithTheTypedTitleFirst() throws {
+    let folders = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
+    for language in folders.filter({ $0.pathExtension == "lproj" }).map({ $0.deletingPathExtension().lastPathComponent }) {
+        let labels = try translationTable(language)
+        for page in Page.allCases {
+            let title = try #require(labels[page.rawValue])
+            #expect(Page.results(for: " \(title)… ", localize: { labels[$0] ?? $0 }).first == page, "\(language) \(title)")
+        }
+    }
+    #expect(Page.results(for: "", localize: { $0 }) == Page.allCases)
 }
 
 @Test func settingsSearchMatchesTranslatedLabelsAndTypedEllipses() {
@@ -27,8 +42,8 @@ import Testing
 @Test func settingsSearchMatchesLocalizedSiriVoiceNames() {
     for name in ["Siri-Stimmen", "Siriの声"] {
         let labels = ["siriHelp": "macOS … \(name)"]
-        #expect(Page.voice.matches(name, localize: { labels[$0] ?? $0 }))
-        #expect(!Page.voice.matches("macOS", localize: { labels[$0] ?? $0 }))
+        #expect(Page.reading.matches(name, localize: { labels[$0] ?? $0 }))
+        #expect(!Page.reading.matches("macOS", localize: { labels[$0] ?? $0 }))
     }
 }
 
@@ -36,21 +51,19 @@ import Testing
     let labels = try translationTable("de")
     for key in ["voiceLanguage", "basic", "enhanced", "premium", "novelty", "downloadVoices"] {
         let query = try #require(labels[key])
-        #expect(Page.voice.matches(query, localize: { labels[$0] ?? "" }))
+        #expect(Page.reading.matches(query, localize: { labels[$0] ?? "" }))
     }
 }
 
 @Test func settingsSearchKeepsVoiceGuidanceFromShadowingOtherPages() throws {
     let cases: [(String, String, Page)] = [
-        ("en", "access", .permissions), ("en", "openSettings", .permissions),
-        ("et", "style", .highlight), ("ur", "style", .highlight),
-        ("fil", "word", .highlight), ("vi", "word", .highlight)
+        ("en", "access", .permissions), ("en", "openSettings", .permissions)
     ]
     for (language, key, page) in cases {
         let labels = try translationTable(language)
         let query = try #require(labels[key])
         #expect(page.matches(query, localize: { labels[$0] ?? "" }))
-        #expect(!Page.voice.matches(query, localize: { labels[$0] ?? "" }), "\(language) \(query)")
+        #expect(!Page.reading.matches(query, localize: { labels[$0] ?? "" }), "\(language) \(query)")
     }
 }
 
@@ -68,7 +81,7 @@ import Testing
 @Test func settingsSearchIncludesResetHighlightOffAndSystemSettings() {
     #expect(Page.general.matches(L("resetAll")))
     #expect(Page.general.matches(L("reset")))
-    #expect(Page.highlight.matches(L("off")))
+    #expect(Page.reading.matches(L("off")))
     #expect(Page.permissions.matches(L("openSettings")))
 }
 
@@ -99,15 +112,15 @@ import Testing
     let navigation = Navigation()
     let query = "  " + L("voice") + "  "
     navigation.query = query
-    navigation.show(.voice)
-    #expect(navigation.page == .voice)
+    navigation.show(.reading)
+    #expect(navigation.page == .reading)
     #expect(navigation.query == query)
-    #expect(navigation.results.contains(.voice))
+    #expect(navigation.results.contains(.reading))
 }
 
 @Test @MainActor func findTargetsTheVoiceSearchOnlyWhileChoosing() {
     let navigation = Navigation()
-    navigation.page = .voice
+    navigation.page = .reading
     #expect(navigation.findTarget == .findSettings)
     navigation.choosingVoice = true
     #expect(navigation.findTarget == .findVoice)
