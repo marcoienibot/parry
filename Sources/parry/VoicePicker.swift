@@ -235,7 +235,9 @@ struct VoicePopover: View {
 
     var body: some View {
         let group = groups.first { $0.id == language } ?? current
-        let sections = group.sections(matching: query, defaultVoice: defaultVoice)
+        // Nobody has to know the region of a voice to find it.
+        let found = group.sections(matching: query, defaultVoice: defaultVoice).isEmpty ? groups : [group]
+        let sections = found.flatMap { $0.sections(matching: query, defaultVoice: defaultVoice) }
         let options = sections.flatMap(\.voices)
         // Another language replaces the rows while the list has focus. Start over at the current or first voice.
         let chosen = reader.availableVoice(highlightedID)
@@ -263,13 +265,17 @@ struct VoicePopover: View {
             Divider()
             ScrollViewReader { list in
                 List(selection: Binding(get: { highlighted?.id }, set: { highlightedID = $0 })) {
-                    ForEach(sections) { section in
-                        Section {
-                            ForEach(section.voices) { option in
-                                row(option, group: group).tag(option.id)
+                    ForEach(found) { match in
+                        let isElsewhere = match.id != group.id
+                        ForEach(match.sections(matching: query, defaultVoice: defaultVoice)) { section in
+                            Section {
+                                ForEach(section.voices) { option in
+                                    row(option, group: match, includeRegion: isElsewhere).tag(option.id)
+                                }
+                            } header: {
+                                let title = [isElsewhere ? match.title : nil, section.id.map { L($0) }].compactMap(\.self)
+                                if !title.isEmpty { Text(title.joined(separator: " · ")) }
                             }
-                        } header: {
-                            if let key = section.id { Text(L(key)) }
                         }
                     }
                 }
@@ -306,11 +312,11 @@ struct VoicePopover: View {
         .onDisappear { stopPreview() }
     }
 
-    private func row(_ voice: SpeechVoice, group: VoiceGroup) -> some View {
+    private func row(_ voice: SpeechVoice, group: VoiceGroup, includeRegion: Bool) -> some View {
         let selected = voice.id == reader.voice
         let playing = voice.id == reader.previewVoice
         let isDefault = voice.id == defaultVoice
-        let name = group.name(for: voice) + (isDefault ? " · " + L("defaultVoice") : "")
+        let name = group.name(for: voice, includeRegion: includeRegion) + (isDefault ? " · " + L("defaultVoice") : "")
         return HStack {
             Button { select(voice) } label: {
                 HStack {
