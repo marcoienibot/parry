@@ -239,8 +239,37 @@ private let element = ChromeCapture(pid: 17, need: .element)
     #expect(!ChromeCapture.supports(nil))
     // A refusal only passes for a browser that parry may read.
     for (bundle, allowed) in [("com.google.Chrome", true), ("com.google.Chrome", false), ("com.apple.Safari", true)] {
-        #expect(ChromeCapture.mayRead(bundle, checkAccess: { $0 != bundle || allowed }) == (allowed && bundle != "com.apple.Safari"))
+        #expect(ChromeCapture.mayRead(bundle, at: nil, checkAccess: { $0 != bundle || allowed }) == (allowed && bundle != "com.apple.Safari"))
     }
+}
+
+@Test func appsLikeChromeAreKnownByTheirClass() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let apps: [(id: String, principal: String?, file: String, attribute: String?)] = [
+        ("com.brave.Browser", "BrowserCrApplication", "app/other.json", "AXEnhancedUserInterface"),
+        ("com.brave.Browser.helper", nil, "app/other.json", nil),
+        ("com.apple.Safari", "BrowserApplication", "app/other.json", nil),
+        ("com.example.chat", "AtomApplication", "app/package.json", "AXManualAccessibility"),
+        ("com.example.editor", "AtomApplication", "app/product.json", nil)
+    ]
+    for (id, principal, file, attribute) in apps {
+        let app = folder.appendingPathComponent("\(id).app"), resource = app.appendingPathComponent("Contents/Resources/\(file)")
+        try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: resource)
+        let info = ["CFBundleIdentifier": id, "NSPrincipalClass": principal].compactMapValues(\.self)
+        try PropertyListEncoder().encode(info).write(to: app.appendingPathComponent("Contents/Info.plist"))
+        #expect(ChromeCapture.positionsAttribute(of: id, at: app, folders: [folder.path + "/"]) == attribute, "\(id)")
+        // Hover doesn't tell an Electron app about a screen reader.
+        ChromeCapture.$isHover.withValue(true) {
+            let hovered = ChromeCapture.positionsAttribute(of: id, at: app, folders: [folder.path + "/"])
+            #expect(hovered == (id == "com.example.chat" ? nil : attribute), "\(id)")
+        }
+        // This isn't an Applications folder.
+        #expect(ChromeCapture.positionsAttribute(of: id, at: app) == nil, "\(id)")
+    }
+    // Chrome can be anywhere.
+    #expect(ChromeCapture.positionsAttribute(of: "com.google.Chrome", at: folder) == "AXEnhancedUserInterface")
 }
 
 @Test func chromeStopsWaitingForAnEmptyDocument() async {

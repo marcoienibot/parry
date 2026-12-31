@@ -142,7 +142,7 @@ struct Dwell {
             if oldValue.banner != preferences.banner { updateBanner() }
             if oldValue.scope != preferences.scope || oldValue.style != preferences.style ||
                 oldValue.effectiveOpacity != preferences.effectiveOpacity || oldValue.tint != preferences.tint { mark() }
-            if oldValue.scope == .off, preferences.scope != .off, let marked { Task.detached { [requestPositions] in await requestPositions(marked.passage) } }
+            if oldValue.scope == .off, preferences.scope != .off, let marked { askForPositions(of: marked.passage, isHover: active == .hover) }
         }
     }
     @Published private(set) var hasAnyAccess: Bool
@@ -663,7 +663,7 @@ struct Dwell {
         }
         pendingRead = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            let result = await fetch()
+            let result = await ChromeCapture.$isHover.withValue(trigger == .hover) { await fetch() }
             guard !Task.isCancelled, let self else { return }
             self.pendingRead = nil
             let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == front
@@ -767,14 +767,18 @@ struct Dwell {
     private enum PlaybackSource { case sample, external }
     private var playing: PlaybackSource?
 
+    /// The voice doesn't wait for the highlight.
+    private func askForPositions(of passage: Passage, isHover: Bool) {
+        Task.detached { [requestPositions] in await ChromeCapture.$isHover.withValue(isHover) { await requestPositions(passage) } }
+    }
+
     private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource,
                       previewSelection: NSRange? = nil, previewVoice: String? = nil) {
         generation &+= 1
         pendingHover?.cancel()
         // The sample has its own marker.
         marked = source == .sample ? nil : (passage, PositionFinder(passage), nil)
-        // The voice doesn't wait for the highlight.
-        if source == .external, preferences.scope != .off { Task.detached { [requestPositions] in await requestPositions(passage) } }
+        if source == .external, preferences.scope != .off { askForPositions(of: passage, isHover: trigger == .hover) }
         // After the shortcut, it can stay until the voice starts.
         if trigger != .shortcut { notice.hide() }
         active = trigger

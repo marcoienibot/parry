@@ -3,6 +3,7 @@ import ApplicationServices
 
 /// Chrome can expose just the scroll area, then the text without its glyph
 /// positions. Each stage needs a different request to the browser process.
+/// Brave, Edge, Vivaldi and apps made with Electron should do the same, but only Chrome has been tried.
 package struct ChromeCapture: Equatable {
     enum Need: Equatable {
         case focus
@@ -20,6 +21,9 @@ package struct ChromeCapture: Equatable {
     /// Another app under the pointer can deny access while Chrome's selection is still unknown.
     var refused = false
 
+    /// Whether the pointer only rests on something. Nobody asked for a reading then.
+    @TaskLocal package static var isHover = false
+
     static func supports(_ bundle: String?) -> Bool {
         switch bundle {
         case "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev",
@@ -28,13 +32,32 @@ package struct ChromeCapture: Equatable {
         }
     }
 
-    static func isBrowser(_ pid: pid_t) -> Bool {
-        supports(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
+    /// The attribute that makes an app share where its text is, if it's like Chrome. Most of them keep the class of Chromium or Electron.
+    static func positionsAttribute(of bundle: String?, at url: URL?,
+                                   folders: [String] = ["/Applications/", NSHomeDirectory() + "/Applications/"]) -> String? {
+        if supports(bundle) { return "AXEnhancedUserInterface" }
+        // In Downloads or on another disk, a look into the app can make macOS ask for permission.
+        guard let url, folders.contains(where: url.path.hasPrefix), let app = Bundle(url: url) else { return nil }
+        switch app.infoDictionary?["NSPrincipalClass"] as? String {
+        case "BrowserCrApplication": return "AXEnhancedUserInterface"
+        // Electron has its own, because AppKit reacts to the other one too. The app then hears of a screen reader until it quits,
+        // so hovering leaves it alone. VS Code and the editors made from it share this file, and work differently after that.
+        case "AtomApplication" where !isHover && app.url(forResource: "product", withExtension: "json", subdirectory: "app") == nil:
+            return "AXManualAccessibility"
+        default: return nil
+        }
     }
 
+    private static func positionsAttribute(of pid: pid_t) -> String? {
+        let app = NSRunningApplication(processIdentifier: pid)
+        return positionsAttribute(of: app?.bundleIdentifier, at: app?.bundleURL)
+    }
+
+    static func isBrowser(_ pid: pid_t) -> Bool { positionsAttribute(of: pid) != nil }
+
     /// Without access to the browser, a refusal doesn't pass.
-    static func mayRead(_ bundle: String?, checkAccess: (String?) -> Bool = { TextCapture.checkAccess(to: $0) }) -> Bool {
-        supports(bundle) && checkAccess(bundle)
+    static func mayRead(_ bundle: String?, at url: URL?, checkAccess: (String?) -> Bool = { TextCapture.checkAccess(to: $0) }) -> Bool {
+        positionsAttribute(of: bundle, at: url) != nil && checkAccess(bundle)
     }
 
     /// The address of the outermost document. Chrome can replace its elements during a wait.
@@ -74,7 +97,8 @@ package struct ChromeCapture: Equatable {
             var role: CFTypeRef?
             return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
         case .positions:
-            return AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            guard let attribute = Self.positionsAttribute(of: pid) else { return .invalidUIElement }
+            return AXUIElementSetAttributeValue(app, attribute as CFString, kCFBooleanTrue)
         }
     }
 }

@@ -423,6 +423,30 @@ import Testing
     }
 }
 
+/// Only a reading that someone asked for may change an Electron app.
+@Test @MainActor func onlyHoverReadsAsHover() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    defer { reader.stop() }
+    let hovers = OSAllocatedUnfairLock(initialState: [Bool]())
+    reader.requestPositions = { _ in hovers.withLock { $0.append(ChromeCapture.isHover) } }
+    for trigger in [Trigger.hover, .shortcut] {
+        hovers.withLock { $0 = [] }
+        reader.lookup(for: trigger) {
+            hovers.withLock { $0.append(ChromeCapture.isHover) }
+            return .found(Passage(text: "\(trigger)", isSelection: true))
+        }
+        #expect(try await eventually { hovers.withLock { $0.count } == 2 })
+        // The highlight can also be turned on during the reading.
+        for scope in [Scope.off, .word] { reader.preferences.scope = scope }
+        #expect(try await eventually { hovers.withLock { $0.count } == 3 })
+        #expect(hovers.withLock { $0 } == Array(repeating: trigger == .hover, count: 3))
+        reader.stop()
+    }
+}
+
 @Test(arguments: [
     { $0.preferences.quality = .compact },
     { $0.preferences.provider = .system },
