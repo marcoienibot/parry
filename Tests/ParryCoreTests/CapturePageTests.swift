@@ -375,6 +375,57 @@ private final class SelectedText: WebText {
     }.value
 }
 
+@Test @MainActor func pointedReadingEndsWithTheArticleOrTheFeedButSelectionCanGoOn() async throws {
+    let window = hiddenWindow(), page = SelectedPage(), frame = window.frame
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView, frame: frame)
+    func group(in parent: NSView) -> NSView {
+        let view = NSView()
+        show(view, kAXGroupRole, in: parent, frame: frame)
+        return view
+    }
+    func line(_ value: String, in parent: NSView) {
+        let row = page.runs.count
+        let box = CGRect(x: frame.minX, y: frame.maxY - CGFloat(row * 30 + 20), width: 120, height: 20)
+        page.add(value, selected: value, in: [], of: (parent, row), frame: box)
+    }
+    let main = group(in: page), story = group(in: main), inset = group(in: story)
+    let article = NSAccessibility.Subrole(rawValue: "AXDocumentArticle")
+    main.setAccessibilitySubrole(.init(rawValue: "AXLandmarkMain"))
+    story.setAccessibilitySubrole(article)
+    inset.setAccessibilitySubrole(article)
+    line("First", in: inset)
+    line("Last", in: story)
+    let next = group(in: group(in: main))
+    line("More", in: next)
+    line("Footer", in: page)
+    window.orderFrontRegardless()
+    let title = window.title, point = CGPoint(x: frame.minX + 5, y: NSScreen.screens[0].frame.height - frame.maxY + 10)
+    func pointed() async throws -> [String] {
+        try await Task.detached {
+            let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+            var hit = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+            while hit.role != kAXStaticTextRole { hit = try #require((hit.value(kAXChildrenAttribute) as? [AXUIElement])?.first) }
+            guard case .complete(.found(let passage)) = try CaptureAccessibility.pointed(at: point, hit: hit, detail: .lines)
+            else { Issue.record("Missing text"); return [] }
+            let words = passage.text.split(whereSeparator: \.isWhitespace).map(String.init)
+            #expect(passage.sources.map(\.text) == words)
+            return words
+        }.value
+    }
+    #expect(try await pointed() == ["First", "Last"])
+    page.end = .init(run: 3, index: 6)
+    guard case .found(let selected) = try await page.reading().value else { Issue.record("Lost selection"); return }
+    #expect(selected.sources.map(\.text) == ["First", "Last", "More", "Footer"])
+    next.setAccessibilitySubrole(article)
+    #expect(try await pointed() == ["First", "Last", "More"])
+    main.setAccessibilitySubrole(nil)
+    #expect(try await pointed() == ["First", "Last", "More", "Footer"])
+    for group in [story, inset, next] { group.setAccessibilitySubrole(nil) }
+    main.setAccessibilitySubrole(.init(rawValue: "AXLandmarkMain"))
+    #expect(try await pointed() == ["First", "Last", "More"])
+}
+
 @Test func captureIdentifiesWrappedWebLinesFromUTF16GlyphBounds() {
     let source = "First 🦜second last" as NSString
     let rows = ["First ", "🦜second ", "last"].map { source.range(of: $0) }

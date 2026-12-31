@@ -270,6 +270,13 @@ enum CapturePage {
             return whole.width > box.width * 2 && min(abs(whole.minX - box.minX), abs(whole.maxX - box.maxX)) < 3
         }
 
+        // A feed can wrap each post in its own group. Keep the end of the outer article
+        // unless the rest of the same page section contains another article.
+        var article: (String, [TextSource])?
+        func isArticle(_ role: String, _ subrole: String?) -> Bool {
+            role == "AXArticle" || subrole == "AXDocumentArticle"
+        }
+
         func add(_ part: String) {
             text.append(part)
             length += part.utf16.count
@@ -336,6 +343,7 @@ enum CapturePage {
             } else if hasText(attributes.role) {
                 let inline = inline(role: attributes.role, subrole: attributes.subrole)
                 let start = selection == nil && attributes.subrole == superscript ? text.utf8.count : nil
+                if isArticle(attributes.role, attributes.subrole) { article = nil }
                 if left, !inline { apart = true }
                 var inner = flow.inside(element, role: attributes.role)
                 if !inline { inner.group = element }
@@ -389,12 +397,17 @@ enum CapturePage {
                     || selection?.isSafari == false && editable.contains(parent.role) else { break }
             current = parent.element
             let subrole = parent.role == kAXGroupRole ? parent.element.value(kAXSubroleAttribute) as? String : nil
+            if selection == nil, root.role == "AXWebArea" {
+                if subrole == "AXLandmarkMain" { break }
+                if isArticle(parent.role, subrole) { article = (text, sources) }
+            }
             if !inline(role: parent.role, subrole: subrole) { left = true }
             if selection == nil, isMark(parent.element, subrole: subrole, on: root.element, while: canContinue) {
                 (text, inMark, first.pointedCharacter) = (blank(text), levels.count, 0)
             }
         }
 
+        if let article { (text, sources) = article }
         if let selection {
             guard !sources.isEmpty else { return nil }
             add(selection.text.substring(from: selection.found))
