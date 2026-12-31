@@ -79,6 +79,16 @@ Quit parry and run `defaults delete com.marcoienibot.parry introduced; defaults 
 6. Close the introduction at each step and open parry again. Without access, **Permissions** should open instead. With access, no window should open. Check the same with `introduced` set and no other settings, as after an update from an older version.
 7. With the introduction open, press the shortcut over text in an app without access. Check that the second step comes forward and names the app. Choose **Settings…** in the parrot menu and check that Settings replaces the introduction, also with the list of voices open. Click **Show Introduction** in General and check that it replaces Settings. Close it and check that typing returns to the previous app.
 
+### Scrolling along
+
+If a spoken word is below the window, parry looks again for the last one that could be seen. It only scrolls if that word is still in the same place, with the same focus and selection, in the main window of the front app. Right before, it checks that the reading is still at the word and that no key was pressed in the last second. Then it waits until a spoken word can be seen again, also if the app did nothing.
+
+- In a text view, parry sets `AXVisibleCharacterRange` to the text from the line above the word on, so that line gets to the top.
+- Elsewhere, parry performs `AXScrollToVisible`. [Chrome centers the whole text](https://github.com/chromium/chromium/blob/159.0.8154.113/ui/accessibility/platform/ax_platform_node_base.cc#L1676-L1716), and Safari does if none of it can be seen. So parry only asks if the word is within a third of the window's height from the middle of its text.
+- Chrome also scrolls inside of a box that cuts off its text, which nobody could undo by hand. So parry asks for the paragraph of a text that is alone in it, and waits once a word inside the window is cut off. That's also why it can stop following in a pane that ends above the window.
+
+To check it, read a long article in each browser and a long text in TextEdit with the shortcut. The page should scroll every few paragraphs, and the marker should come back right away. Scroll up, type in a text field or select something while the last line is read: the page should stay where it is until you scroll back to the spoken word. It should also stay there while hover reads, during a pause, with **Follow** set to **Off** and with another window of the same app in front.
+
 ### Reading in Chrome
 
 Use a fresh Chrome process with normal accessibility settings. Give parry Accessibility access to Chrome and leave Screen Recording off. Inspecting the page with another accessibility tool can change the result by enabling detailed text positions before the first read.

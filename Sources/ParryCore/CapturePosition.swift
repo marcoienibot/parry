@@ -67,6 +67,14 @@ package struct TextSource: Equatable, @unchecked Sendable {
     }
 }
 
+extension AXUIElement {
+    /// Whether it's in the window that someone uses now.
+    package var isInFront: Bool {
+        guard let window = try? element(kAXWindowAttribute), window.value(kAXMainAttribute) as? Bool == true else { return false }
+        return window.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier
+    }
+}
+
 /// Asks the elements where the words of one reading are on the screen now. A slow app only holds up its own reading.
 package actor PositionFinder {
     private let passage: Passage
@@ -85,11 +93,57 @@ package actor PositionFinder {
     private var values = [AXUIElement: NSString]()
     /// The frame of the window at the last point that was checked.
     private var window = CGRect.null
+    /// The last spoken word that could be seen, and what had the focus then. Nil once parry scrolled or someone did something.
+    private var seen: (range: NSRange, wholeLine: Bool, rect: CGRect, focus: [AnyHashable?])?
+    private let keyAge: @Sendable () -> Double, isInFront: @Sendable (AXUIElement) -> Bool, center: @Sendable (AXUIElement) -> Void
 
-    package init(_ passage: Passage) { self.passage = passage }
+    package init(_ passage: Passage,
+                 keyAge: @escaping @Sendable () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) },
+                 isInFront: @escaping @Sendable (AXUIElement) -> Bool = { $0.isInFront },
+                 center: @escaping @Sendable (AXUIElement) -> Void = { AXUIElementPerformAction($0, "AXScrollToVisible" as CFString) }) {
+        (self.passage, self.keyAge, self.isInFront, self.center) = (passage, keyAge, isInFront, center)
+    }
+
+    /// The last check, because the requests before it take time. A key can type or scroll.
+    static func mayScroll(until end: ContinuousClock.Instant, keyAge: Double) -> Bool { !Task.isCancelled && .now < end && keyAge > 1 }
 
     /// The box of a spoken word or its line, or nil if it can't be seen. Forget what may have changed since `moved`.
-    package func position(of range: NSRange, wholeLine: Bool, moved: ContinuousClock.Instant) async -> CGRect? {
+    /// If the reading just went past the end of the window, scroll to the word that `following` allows, the one that's spoken now.
+    package func position(of range: NSRange, wholeLine: Bool, moved: ContinuousClock.Instant,
+                          following: @MainActor () -> NSRange? = { nil }) async -> CGRect? {
+        // Someone clicked or scrolled.
+        if moved > checked { seen = nil }
+        if let rect = await look(for: range, wholeLine: wholeLine, moved: moved) {
+            // The voice can already be at a word that nobody can see.
+            if await following() == range,
+               let focus = try? CaptureAccessibility.$deadline.withValue(checked + .seconds(1), operation: focus),
+               await following() == range { seen = (range, wholeLine, rect, focus) }
+            return rect
+        }
+        guard let last = seen else { return nil }
+        let rect = await look(for: last.range, wholeLine: last.wholeLine, moved: moved)
+        guard let word = await following() else { return nil }
+        // Leave the page alone once it moved, also with the keyboard.
+        guard rect == last.rect else { seen = nil; return nil }
+        // What `open` knows about protected content can't be older than a second.
+        let end = checked + .seconds(1)
+        guard let scroll = try? CaptureAccessibility.$deadline.withValue(end, operation: { try plan(for: word, after: last.focus) }),
+              await following() == word, Self.mayScroll(until: end, keyAge: keyAge()) else { return nil }
+        scroll()
+        // Chrome needs a moment to move the page. An app can also do nothing, so `.now` forgets `seen`, to only ask once.
+        try? await Task.sleep(for: .milliseconds(50))
+        return await position(of: range, wholeLine: wholeLine, moved: .now, following: following)
+    }
+
+    /// The focused element and its selection. They change when someone types, selects or moves the cursor.
+    private func focus() throws -> [AnyHashable?] {
+        guard let pid = passage.sources.first?.element.pid,
+              let element = try AXUIElementCreateApplication(pid).element(kAXFocusedUIElementAttribute) else { return [] }
+        try check(element)
+        return try [element] + [kAXSelectedTextRangeAttribute, "AXSelectedTextMarkerRange"].map { try element.checkedValue($0) as? AnyHashable }
+    }
+
+    private func look(for range: NSRange, wholeLine: Bool, moved: ContinuousClock.Instant) async -> CGRect? {
         // Chrome answers a hit test with an estimate, and looks up the real element for the next one.
         for delay in [Duration.zero, .milliseconds(50)] {
             // Leave a slow app most of its time.
@@ -110,6 +164,44 @@ package actor PositionFinder {
             } catch { return nil } // No answer in time, or protected content.
         }
         return nil
+    }
+
+    /// How to ask the app for a word below its window, or nil to leave the page alone.
+    private func plan(for range: NSRange, after focus: [AnyHashable?]) throws -> (() -> Void)? {
+        guard let word = Range(range), let source = passage.sources.first(where: { $0.spoken.upperBound > word.lowerBound }) else { return nil }
+        let element = source.element, own = source.own(source.part(word)), near = source.part(word.lowerBound - 8..<word.upperBound + 8)
+        values = [:]
+        try check(element)
+        // An edit can have moved or replaced the word.
+        guard try shows((source.text as NSString).rangeOfComposedCharacterSequences(for: near), of: source),
+              isInFront(element), try self.focus() == focus else { seen = nil; return nil }
+        // A text view can be in a pane that ends above its window.
+        let parent = try element.element(kAXParentAttribute), role = parent?.role
+        let pane = role == kAXScrollAreaRole ? parent?.frame?.intersection(window) ?? window : window
+        guard let rect = try bounds(for: own, of: source), pane.minX...pane.maxX ~= rect.midX else { return nil }
+        guard rect.midY > pane.maxY else {
+            // If the page cuts the text off, it could only scroll inside of its box, and nobody could scroll that back.
+            if element.frame?.contains(CGPoint(x: rect.midX, y: rect.midY)) != true { seen = nil }
+            return nil
+        }
+        var isSettable = DarwinBoolean(false)
+        AXUIElementIsAttributeSettable(element, kAXVisibleCharacterRangeAttribute as CFString, &isSettable)
+        if isSettable.boolValue {
+            // Keep the line above. A text view shows the start of a range that is longer than its window.
+            let start = element.line(at: own.location).flatMap { element.line(at: max(0, $0.location - 1)) }?.location ?? own.location
+            var rest = CFRange(location: start, length: min(4000, NSMaxRange(source.range) - start))
+            return AXValueCreate(.cfRange, &rest).map { value in
+                { AXUIElementSetAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, value) }
+            }
+        }
+        // A browser centers the whole text, so the word can end up outside if the text is taller than the window.
+        let text = try value(of: element) ?? source.text as NSString, ink = CapturePage.visible(NSRange(location: 0, length: text.length), in: text)
+        func letter(at index: Int) throws -> CGRect? { try bounds(for: text.rangeOfComposedCharacterSequence(at: index), of: source) }
+        guard ink.length > 0, let first = try letter(at: ink.location), let last = try letter(at: NSMaxRange(ink) - 1),
+              abs((first.minY + last.maxY) / 2 - rect.midY) < window.height / 3 else { return nil }
+        // The paragraph can cut off its text. Asked for the text, Chrome would also scroll inside of the paragraph.
+        let isAlone = try role != kAXScrollAreaRole && role != "AXWebArea" && parent?.checkedValue(kAXChildrenAttribute) as? [AXUIElement] == [element]
+        return { [center] in center(isAlone ? parent ?? element : element) }
     }
 
     private func box(of range: NSRange, wholeLine: Bool) throws -> CGRect? {
