@@ -274,24 +274,60 @@ struct Dwell {
     var voice: String {
         get {
             let saved = preferences.voices[provider.rawValue]
-            return availableVoice(saved) ?? initialVoice?.id ?? ""
+            return availableVoice(saved) ?? initialVoice(in: voices)?.id ?? ""
         }
-        set { preferences.voices[provider.rawValue] = newValue }
+        set {
+            var saved = preferences.voices
+            // Each language keeps the last voice chosen for it. Older settings only have the one that this one replaces.
+            for id in [saved[provider.rawValue], newValue].compactMap({ availableVoice($0) }) {
+                guard let language = voices.first(where: { $0.id == id })?.language else { continue }
+                saved[provider.rawValue + "-" + SpeechLanguage.code(language)] = id
+            }
+            saved[provider.rawValue] = newValue
+            preferences.voices = saved
+        }
     }
 
     /// The first Mac voice is the one chosen in System Settings. Without a choice, macOS returns a compact voice
     /// even if a better one is installed for that language and region.
-    private var initialVoice: SpeechVoice? {
+    private func initialVoice(in voices: [SpeechVoice]) -> SpeechVoice? {
         guard let first = voices.first, first.id.contains("compact.") else { return voices.first }
         let region = voices.filter { $0.language == first.language }
         return VoiceGroup(id: first.language, title: "", voices: region).upgrade(for: first) ?? first
     }
 
     /// macOS can replace a Basic voice after its first use, which only changes the size in its ID.
-    func availableVoice(_ id: String?) -> String? {
+    func availableVoice(_ id: String?, in options: [SpeechVoice]? = nil) -> String? {
         func key(_ id: String) -> String { id.replacingOccurrences(of: ".super-compact.", with: ".compact.") }
         guard let id else { return nil }
+        let voices = options ?? voices
         return (voices.first { $0.id == id } ?? voices.first { key($0.id) == key(id) })?.id
+    }
+
+    /// The first text takes a moment, so never look on the main actor.
+    private func otherLanguage(in result: CaptureResult) async -> String? {
+        let voice = voice
+        guard case .found(let passage) = result, let spoken = voices.first(where: { $0.id == voice })?.language else { return nil }
+        return await Task.detached { SpeechLanguage.other(than: spoken, in: passage.text) }.value
+    }
+
+    /// The installed ones while Kokoro reads, kept until they change
+    private var macVoices: [SpeechVoice]?
+
+    /// The voice for one text in another language: the last one chosen for that language, or else the one that parry
+    /// would start with. A Mac voice takes over from Kokoro if only that speaks the language.
+    private func otherVoice(for language: String) -> (provider: SpeechProvider, id: String)? {
+        let code = SpeechLanguage.code(language)
+        // The Mac's languages also tell the region.
+        let region = Locale.preferredLanguages.first { SpeechLanguage.code($0) == code } ?? language
+        for provider in provider == .kokoro ? [.kokoro, .system] : [SpeechProvider.system] {
+            let all = speech.voices(for: provider, startingWith: region, among: self.provider == .system ? voices : macVoices)
+            if provider == .system { macVoices = all }
+            let options = all.filter { SpeechLanguage.code($0.language) == code }
+            let chosen = [provider.rawValue, provider.rawValue + "-" + code].lazy.compactMap { self.availableVoice(self.preferences.voices[$0], in: options) }
+            if let id = chosen.first ?? initialVoice(in: options.filter { !$0.isNovelty })?.id { return (provider, id) }
+        }
+        return nil
     }
 
     func start() {
@@ -314,6 +350,7 @@ struct Dwell {
         voiceChanges = NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
+                self?.macVoices = nil
                 if self?.provider == .system { self?.refreshVoices() }
             }
         refreshVoices()
@@ -713,10 +750,12 @@ struct Dwell {
             guard !Task.isCancelled else { return }
             let result = await ChromeCapture.$isHover.withValue(trigger == .hover) { await fetch() }
             guard !Task.isCancelled, let self else { return }
+            let language = await self.otherLanguage(in: result)
+            guard !Task.isCancelled else { return }
             self.pendingRead = nil
             let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == front
             if sameApp, case .found(let passage) = result, self.dwell.remember(passage, trigger: trigger) {
-                self.play(passage, trigger: trigger, source: .external)
+                self.play(passage, trigger: trigger, source: .external, language: language)
                 return
             }
             if self.playing == nil { self.active = nil }
@@ -825,7 +864,7 @@ struct Dwell {
     }
 
     private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource,
-                      previewSelection: NSRange? = nil, previewVoice: String? = nil) {
+                      previewSelection: NSRange? = nil, previewVoice: String? = nil, language: String? = nil) {
         // Kokoro's files can also be deleted in the Finder, or come back.
         if (provider == .kokoro) != (voices == speech.voices(for: .kokoro)) { refreshVoices() }
         generation &+= 1
@@ -844,8 +883,8 @@ struct Dwell {
         isAloud = isAloud && source == .external
         onStatusChange?()
         let current = generation
-        speech.speak(passage.text, provider: provider, voice: previewVoice ?? voice, speed: speed,
-                     quality: preferences.quality) {
+        let speaker = language.flatMap(otherVoice) ?? (provider: provider, id: previewVoice ?? voice)
+        speech.speak(passage.text, provider: speaker.provider, voice: speaker.id, speed: speed, quality: preferences.quality) {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.
             guard let self, self.generation == current, previewVoice == nil else { return }

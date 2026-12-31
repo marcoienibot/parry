@@ -73,7 +73,7 @@ The guide below covers [builds from the current source](docs/development.md). If
 
 The first time you open parry, a short introduction takes you through three steps:
 
-1. **Choose a voice.** Select a voice that speaks the language of your text and click **Listen**. parry suggests a [Premium voice](#find-a-more-natural-mac-voice). You can also download [Kokoro](#use-kokoro) here.
+1. **Choose a voice.** Select a voice for the language that you read most and click **Listen**. parry suggests a [Premium voice](#find-a-more-natural-mac-voice). You can also download [Kokoro](#use-kokoro) here.
 2. **Allow reading in other apps.** Give parry access to the apps you want it to read from, as described below. Screen recording is optional.
 3. **Try it.** Select a few words in the sample or point to one, then press **⌥⌘R**. This works without any permission. You can change the shortcut and turn on **Read on hover** here too.
 
@@ -127,6 +127,14 @@ To undo your changes, choose **General → Restore Defaults** and confirm. This 
 Click the current voice and choose a language and region from the dropdown next to **Search**. Kokoro voices are listed alphabetically, with **Default** beside the one that parry starts with. That’s a voice for the first of your Mac’s preferred languages that Kokoro speaks, such as Sara for Italian, or else Heart, in US English. It’s also Heart for other kinds of English. Search for `Default` in that language to find it. Mac voices appear alphabetically within **Premium**, **Enhanced** and **Basic** sections, followed by **Novelty** voices. Search by name or combine a name with a tier, such as `Ava Premium`.
 
 Click the play button next to a voice to hear a sample at your reading speed without changing your selection. Click the name to use that voice, or press Return when your search has one result. From the keyboard, press Down to move into the list, Space to hear the highlighted voice and Return to use it. parry remembers a separate voice per provider. Until you choose a Mac voice, parry uses the best one installed for your Mac’s language and region, unless you picked a different **System voice** in macOS. The speed slider runs from 0.6× to 1.6×. You can move it during a reading. Closing Settings doesn’t stop a reading in another app.
+
+### Read in more than one language
+
+Your voice reads the languages that it speaks. If a text is clearly in another one, parry reads it with a voice for that language, and your choice in **Reading** stays the same. With **Kokoro**, that’s a Kokoro voice if there is one, or else a Mac voice. With **Mac voices**, it’s always a Mac voice. parry never downloads one for this. If no installed voice speaks the language, your own voice reads.
+
+To change the voice for another language, select it in **Reading**, also while such a text is being read. parry remembers a voice for each language, so texts in your usual language keep the one you had before. Short texts are read by the voice you selected last, so select your usual one again at the end.
+
+parry looks at the first 1,000 characters, so a text in two languages is read in the one it starts with. Short texts, lists of names, code and texts that mix languages from the start usually keep your voice, and so does another accent or script, such as British English or traditional Chinese. macOS doesn’t recognize every language. It takes Galician for Portuguese, Occitan for Catalan and Filipino for Indonesian, but parry notices that in most texts and keeps your voice. If your voice speaks a language that macOS doesn’t recognize, such as Slovenian, parry always keeps it.
 
 ### Find a more natural Mac voice
 

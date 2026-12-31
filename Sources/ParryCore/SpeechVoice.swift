@@ -71,23 +71,23 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
 
     /// The first voice is for the first of these languages that has one, or else Heart, also for British English.
     static func kokoro(for languages: [String]) -> [SpeechVoice] {
-        func code(_ language: String) -> Substring { language.prefix { $0 != "-" } }
-        let first = languages.lazy.compactMap { language in kokoro.first { code($0.language) == code(language) } }.first ?? kokoro[0]
+        let codes = languages.lazy.map(SpeechLanguage.code)
+        let first = codes.compactMap { code in kokoro.first { SpeechLanguage.code($0.language) == code } }.first ?? kokoro[0]
         return [first] + kokoro.filter { $0 != first }
     }
 
     /// The first voice is for the first of these languages that has one, or else for English.
     static func installed(for languages: [String] = Locale.preferredLanguages,
-                          current: String = AVSpeechSynthesisVoice.currentLanguageCode()) -> [SpeechVoice] {
+                          current: String = AVSpeechSynthesisVoice.currentLanguageCode(), among known: [SpeechVoice]? = nil) -> [SpeechVoice] {
         func code(_ voice: AVSpeechSynthesisVoice?) -> Substring? { voice?.language.prefix { $0 != "-" } }
         let first = (languages + ["en-US"]).lazy.compactMap { AVSpeechSynthesisVoice(language: $0) }.first
         // macOS knows the right region for its current language, but falls back to Arabic.
         let regional = AVSpeechSynthesisVoice(language: current)
         let preferred = (code(regional) == code(first) ? regional : first)?.identifier
-        return AVSpeechSynthesisVoice.speechVoices().map {
+        return (known ?? AVSpeechSynthesisVoice.speechVoices().map {
             SpeechVoice(id: $0.identifier, name: $0.name, language: $0.language, phonemizer: "",
                         quality: $0.quality, isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
-        }.sorted {
+        }).sorted {
             if ($0.id == preferred) != ($1.id == preferred) { return $0.id == preferred }
             return ($0.language, $0.name) < ($1.language, $1.name)
         }
