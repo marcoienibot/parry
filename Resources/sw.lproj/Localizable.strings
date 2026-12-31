@@ -72,6 +72,7 @@
 "screen" = "Kurekodi skrini";
 "screenHelp" = "Si lazima. Hutambua maandishi kwenye picha na programu ambazo haziruhusu ufikiaji wa maandishi. Picha hubaki kwenye Mac hii.";
 "accessSteps" = "Bofya +, chagua parry, kisha uchague programu ambazo inaweza kusoma maandishi yake.";
+"oldEntry" = "Ikiwa parry tayari ipo kwenye orodha, iondoe kwa kubofya − kisha uiongeze tena kwa kubofya +.";
 "addAppsSteps" = "Ili kusoma maandishi kutoka programu nyingine, bofya ⓘ karibu na parry, kisha ubofye + ili kuziongeza.";
 "appAccess" = "Ruhusa inahitajika ili kusoma maandishi kutoka %@.";
 "appAccessSteps" = "Bofya ⓘ karibu na parry na uangalie ruhusa ya kufikia %@. Ikiwa programu haipo kwenye orodha, bofya + ili kuiongeza.";

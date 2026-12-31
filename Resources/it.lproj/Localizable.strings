@@ -72,6 +72,7 @@
 "screen" = "Registrazione schermo";
 "screenHelp" = "Facoltativa. Riconosce il testo nelle immagini e nelle app che non danno accesso al testo. Le immagini restano su questo Mac.";
 "accessSteps" = "Fai clic su +, seleziona parry e scegli da quali app può leggere.";
+"oldEntry" = "Se parry è già nell’elenco, rimuovilo con − e aggiungilo di nuovo con +.";
 "addAppsSteps" = "Per leggere da altre app, fai clic su ⓘ accanto a parry, poi su + per aggiungerle.";
 "appAccess" = "Serve l’autorizzazione per leggere da %@.";
 "appAccessSteps" = "Fai clic su ⓘ accanto a parry e verifica l’accesso a %@. Se l’app non è nell’elenco, fai clic su + per aggiungerla.";

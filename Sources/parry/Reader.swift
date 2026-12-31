@@ -204,6 +204,8 @@ struct Dwell {
     private var pendingHover: Task<Void, Never>?
     private var pendingRead: Task<Void, Never>?
     private var generation = 0
+    /// Someone who knows parry probably gave it access before. An update can end that, but the old entry stays in System Settings and blocks a new one.
+    private let lostAccess: Bool
 
     init(store: UserDefaults = .standard,
          checkAccess: @escaping (String?) -> Bool = { TextCapture.checkAccess(to: $0) },
@@ -216,6 +218,7 @@ struct Dwell {
         self.pointer = pointer
         self.speech = speech ?? SpeechEngine()
         hasAnyAccess = checkAccess(nil)
+        lostAccess = store.bool(forKey: "introduced") && !checkAccess(nil)
         preferences = Preferences.load(from: store)
         refreshAccessScope()
     }
@@ -330,12 +333,13 @@ struct Dwell {
     }
 
     func permissionSteps(_ permission: ReadingPermission) -> String? {
+        let first = lostAccess ? L("oldEntry") + "\n" : ""
         if permission == .access, #available(macOS 27.3, *) {
-            guard hasAnyAccess else { return L("accessSteps") }
+            guard hasAnyAccess else { return first + L("accessSteps") }
             if let app = deniedApp { return String(format: L("appAccessSteps"), app.name) }
             return hasFullAccess ? nil : L("addAppsSteps")
         }
-        return allowed(permission) ? nil : L("enableSteps")
+        return allowed(permission) ? nil : first + L("enableSteps")
     }
 
     func openPrivacy(_ permission: ReadingPermission) {

@@ -72,6 +72,7 @@
 "screen" = "Näyttötallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
 "accessSteps" = "Klikkaa +, valitse parry ja valitse, mistä apeista se saa lukea.";
+"oldEntry" = "Jos parry on jo luettelossa, poista se klikkaamalla − ja lisää se uudelleen klikkaamalla +.";
 "addAppsSteps" = "Jos haluat lukea useammista apeista, klikkaa parryn vieressä olevaa ⓘ-painiketta ja lisää apit klikkaamalla +.";
 "appAccess" = "Apin %@ tekstin lukemiseen tarvitaan lupa.";
 "appAccessSteps" = "Klikkaa parryn vieressä olevaa ⓘ-painiketta ja tarkista apin %@ käyttöoikeus. Jos appi puuttuu luettelosta, lisää se klikkaamalla +.";

@@ -72,6 +72,7 @@
 "screen" = "Snemanje zaslona";
 "screenHelp" = "Izbirno. Prepozna besedilo na slikah in v aplikacijah, ki ne omogočajo dostopa do besedila. Slike ostanejo v tem Macu.";
 "accessSteps" = "Kliknite +, izberite parry in določite, iz katerih aplikacij sme brati.";
+"oldEntry" = "Če je parry že na seznamu, ga odstranite s klikom na − in znova dodajte s klikom na +.";
 "addAppsSteps" = "Za branje iz dodatnih aplikacij kliknite ⓘ poleg aplikacije parry in jih nato dodajte s klikom na +.";
 "appAccess" = "Za branje iz aplikacije %@ je potrebno dovoljenje.";
 "appAccessSteps" = "Kliknite ⓘ poleg aplikacije parry in preverite dostop do aplikacije %@. Če je ni na seznamu, jo dodajte s klikom na +.";
