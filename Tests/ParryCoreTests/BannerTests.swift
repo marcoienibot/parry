@@ -1,6 +1,7 @@
 import Carbon.HIToolbox
 import AppKit
 import AVFoundation
+import IOKit.pwr_mgt
 import Testing
 @testable import ParryCore
 @testable import parry
@@ -112,6 +113,14 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     }
 }
 
+/// Whether macOS has a request from this process
+func keepsDisplayOn() -> Bool {
+    var list: Unmanaged<CFDictionary>?
+    guard IOPMCopyAssertionsByProcess(&list) == kIOReturnSuccess else { return false }
+    let own = (list?.takeRetainedValue() as? [Int32: [[String: Any]]])?[getpid()] ?? []
+    return own.contains { $0[kIOPMAssertionTypeKey] as? String == kIOPMAssertPreventUserIdleDisplaySleep }
+}
+
 /// A reader with a Mac voice that only speaks when it's told to.
 @MainActor private final class Reading {
     let store: TestDefaults, voice = SilentSynthesizer(), engine = SpeechEngine(), reader: Reader
@@ -211,6 +220,48 @@ private let screen = CGRect(x: -1000, y: 50, width: 1000, height: 600), usual = 
     try await reading.start(trigger)
     await reading.say("It")
     #expect(reading.panel == nil)
+}
+
+@Test @MainActor func theDisplayStaysOnWhileTheHighlightFollowsTheVoice() async throws {
+    let reading = Reading(), reader = reading.reader
+    defer { reader.stop() }
+    func staysOn(_ expected: Bool, _ comment: Comment) async throws {
+        #expect(try await eventually { keepsDisplayOn() == expected }, comment)
+    }
+    let text = "It rained. The river rose over the bridge. We slept."
+    let line = TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: CGRect(x: 50, y: 50, width: 90, height: 20))
+    for end in ["finish", "stop"] {
+        try await reading.start(.shortcut, Passage(text: text, lines: [line]))
+        try await staysOn(false, "before the first word")
+        await reading.say("It")
+        try await staysOn(true, "reading")
+        reader.togglePause()
+        try await staysOn(false, "paused")
+        reader.press(.next)
+        try await staysOn(false, "skipped while paused")
+        reader.togglePause()
+        try await staysOn(true, "resumed")
+        reader.preferences.scope = .off
+        try await staysOn(false, "Follow off")
+        reader.preferences.scope = .line
+        try await staysOn(true, "Follow on")
+        if end == "stop" { reader.stop() } else {
+            try #require(try await eventually { reading.voice.queue.last?.speechString.hasPrefix("The") == true })
+            await reading.finish()
+        }
+        try await staysOn(false, "\(end)")
+        #expect(reader.active == nil)
+    }
+    // Without a place, there's no marker to follow.
+    try await reading.start(.shortcut, Passage(text: text, isSelection: true))
+    await reading.say("It")
+    #expect(reader.marked?.range != nil)
+    try await staysOn(false, "no place")
+    reader.stop()
+    reader.preview()
+    await reading.say(String(reader.sample.prefix(3)))
+    #expect(reader.previewRange != nil)
+    try await staysOn(false, "sample")
 }
 
 @Test @MainActor func bannerStaysAwayFromSamples() async throws {
