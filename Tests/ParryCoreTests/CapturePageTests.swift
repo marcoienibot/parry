@@ -47,9 +47,18 @@ private final class SelectedPage: NSView {
     var isFirst = false, selections = 0, next: (start: Place, end: Place)?
     /// Whether it only shares the selection as text markers, and how many letters its range has too many
     var isSafari = false, extra = 0
+    /// Whether it answers like Firefox 162, from GeckoTextMarker.mm and TextLeafRange.cpp
+    var isFirefox = false
     var text: String { parts.joined() }
     /// What each element adds to the selection
-    var parts: [String] { parts(from: start, to: end) }
+    var parts: [String] { parts(from: withBullet(start), to: end) }
+    /// Where a marker in Firefox can be. The length of a range doesn't count a bullet, but a range at the start of an item has its text.
+    var leaves: [Int] { runs.indices.filter { !runs[$0].text.isEmpty && !runs[$0].text.hasPrefix("•") } }
+
+    private func withBullet(_ place: Place) -> Place {
+        guard isFirefox, place.index == 0, let last = runs[..<place.run].lastIndex(where: { !$0.text.isEmpty }), !leaves.contains(last) else { return place }
+        return Place(run: last)
+    }
 
     private func parts(from: Place, to: Place) -> [String] {
         runs.indices.map { i in
@@ -111,19 +120,28 @@ private final class SelectedPage: NSView {
         return isBackwards ? range(end, start) : range(start, end)
     }
     @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
-        super.accessibilityParameterizedAttributeNames() + [
+        super.accessibilityParameterizedAttributeNames() + ([
             "AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker", "AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange",
-            "AXLengthForTextMarkerRange", "AXNextParagraphEndTextMarkerForTextMarker"
-        ].map(NSAccessibility.ParameterizedAttribute.init)
+            "AXLengthForTextMarkerRange"
+        ] + (isFirefox ? ["AXNextTextMarkerForTextMarker", "AXParagraphTextMarkerRangeForTextMarker"]
+            : ["AXNextParagraphEndTextMarkerForTextMarker", "AXTextMarkerForPosition"])).map(NSAccessibility.ParameterizedAttribute.init)
     }
     @available(*, deprecated) override func accessibilityAttributeValue(_ attribute: NSAccessibility.ParameterizedAttribute, forParameter parameter: Any?) -> Any? {
         guard attribute.rawValue.contains("TextMarker") else { return super.accessibilityAttributeValue(attribute, forParameter: parameter) }
         Thread.sleep(forTimeInterval: delay)
-        if isLost() { return nil }
+        if isLost() || !accessibilityParameterizedAttributeNames().contains(attribute) { return nil }
         switch attribute.rawValue {
         case "AXTextMarkerRangeForUnorderedTextMarkers":
             let places = (parameter as! [AXTextMarker]).map(place).sorted { ($0.run, $0.index) < ($1.run, $1.index) }
             return range(places[0], places[1])
+        case "AXNextTextMarkerForTextMarker":
+            let place = place(parameter), length = runs[place.run].value.utf16.count
+            if place.index + 1 < length { return marker(Place(run: place.run, index: place.index + 1)) }
+            return marker(leaves.first { $0 > place.run }.map { Place(run: $0) } ?? Place(run: place.run, index: length))
+        // At the start of a text, this is the one before it. A line break has no element.
+        case "AXUIElementForTextMarker" where isFirefox:
+            let place = place(parameter), run = runs[place.index > 0 ? place.run : leaves.last { $0 < place.run } ?? place.run]
+            return run.value == "\n" ? nil : run.view
         // Never a group, but the first text or control in it
         case "AXUIElementForTextMarker": return isFirst ? self : runs[place(parameter).run...].first { !$0.value.isEmpty || !$0.text.isEmpty }?.view
         case "AXTextMarkerRangeForUIElement":
@@ -132,15 +150,23 @@ private final class SelectedPage: NSView {
         case "AXStringForTextMarkerRange", "AXLengthForTextMarkerRange":
             let range = parameter as! AXTextMarkerRange
             var from = place(AXTextMarkerRangeCopyStartMarker(range)), to = place(AXTextMarkerRangeCopyEndMarker(range))
-            // Chrome takes them in any order.
-            if !isSafari, (to.run, to.index) < (from.run, from.index) { swap(&from, &to) }
-            let text = parts(from: from, to: to).joined()
-            guard attribute.rawValue == "AXStringForTextMarkerRange" else { return text.utf16.count }
+            // Chrome takes them in any order. In Firefox, a range that ends before it starts goes on to the end of the page.
+            if (to.run, to.index) < (from.run, from.index) {
+                if isFirefox { to = Place(run: runs.count) } else if !isSafari { swap(&from, &to) }
+            }
+            guard attribute.rawValue == "AXStringForTextMarkerRange" else {
+                let parts = parts(from: from, to: to)
+                return (isFirefox ? leaves.map { parts[$0] } : parts).joined().utf16.count
+            }
+            let view = runs[min(from.run, runs.count - 1)].view, roles = [view, view.superview].map { $0?.accessibilityRole() }
+            let isEdited = isFirefox && from.run == to.run && (roles.contains(.textArea) || roles.contains(.textField))
+            let text = isEdited ? "" : parts(from: withBullet(from), to: to).joined()
             if to.index == 0, parts(from: end, to: to).contains(where: { !$0.isEmpty }) { strays.append(text) }
             asked.append(text)
             return text
-        case "AXNextParagraphEndTextMarkerForTextMarker":
+        case "AXNextParagraphEndTextMarkerForTextMarker", "AXParagraphTextMarkerRangeForTextMarker":
             let place = place(parameter)
+            func marker(_ end: Place) -> CFTypeRef { isFirefox ? range(place, end) : self.marker(end) }
             for run in runs.indices[place.run...] {
                 // A line break ends one too.
                 let value = runs[run].value as NSString, from = run == place.run ? min(place.index + 1, value.length) : 0
@@ -1251,9 +1277,15 @@ private final class SelectedText: WebText {
         // Select All starts inside a button at the top of a page.
         (("Save", 0), (save, 13), "Save now. \u{FFFC} Save it all,", [" now. ", " Save it all,"])
     ]
-    for isBackwards in [false, true] {
-        page.isBackwards = isBackwards
-        for (from, to, text, sources) in cases {
+    // Nobody has tried this with the real Firefox. A selection of an item has the bullet too, and one in an editor has no elements.
+    let others = ["1", "Two eggs", "Dear ", "Fresh pears"], firefox = [
+        (from: ("Fresh ", 0), to: ("Press ", 0), text: "• Fresh bread\n\n• Two eggs", sources: ["Fresh ", "bread", "Two eggs"]),
+        (("Dear ", 0), ("After it", 5), "Dear Anna,Fresh pearsAfter", ["After"]),
+        (("\n", 0), ("[1]", 0), "\nand the next", ["and the next"])
+    ]
+    for (isBackwards, isFirefox) in [(false, false), (true, false), (false, true)] {
+        (page.isBackwards, page.isSafari, page.isFirefox) = (isBackwards, isFirefox, isFirefox)
+        for (from, to, text, sources) in isFirefox ? cases.filter { !others.contains($0.from.0) } + firefox : cases {
             guard case .found(let passage) = try await read(from, to) else { Issue.record("Nothing selected in “\(text)”"); continue }
             #expect(passage.text == text && passage.isSelection)
             #expect(page.isRead(as: passage.text))
@@ -1265,7 +1297,7 @@ private final class SelectedText: WebText {
         }
     }
     // Any other selection, also from or to the middle of a word
-    page.isBackwards = false
+    (page.isBackwards, page.isSafari, page.isFirefox) = (false, false, false)
     for from in page.runs.indices.dropLast() {
         for to in from..<min(from + 9, page.runs.count - 1) {
             for (start, end) in [(0, page.runs[to].value.utf16.count), (page.runs[from].value.utf16.count / 2, min(1, page.runs[to].value.utf16.count))] {
@@ -1645,11 +1677,12 @@ private final class Focus: NSView {
     }
     window.orderFrontRegardless()
     defer { window.close() }
-    for round in 0..<360 {
-        let page = pages[round % pages.count], isLossy = round % 3 == 0
+    for round in 0..<480 {
+        let page = pages[round % pages.count], isFirefox = round >= 360, isLossy = !isFirefox && round % 3 == 0
+        (page.isSafari, page.isFirefox) = (isFirefox, isFirefox)
         page.isLost = { isLossy && Int.random(in: 0..<30, using: &losses) == 0 }
         let ends = (0..<2).map { _ in
-            let run = page.runs.indices.randomElement(using: &dice)!
+            let run = (isFirefox ? page.leaves : Array(page.runs.indices)).randomElement(using: &dice)!
             return SelectedPage.Place(run: run, index: Int.random(in: 0...page.runs[run].value.utf16.count, using: &dice))
         }.sorted { ($0.run, $0.index) < ($1.run, $1.index) }
         (page.start, page.end) = (ends[0], ends[1])
@@ -1666,7 +1699,8 @@ private final class Focus: NSView {
             #expect((passage.text as NSString).substring(with: NSRange(source.spoken)) == source.text)
             #expect(ink((passage.text as NSString).substring(to: source.start)) == ink(parts[..<id].joined()), "“\(source.text)” in “\(passage.text)”")
         }
-        #expect(!SelectedText.requests.contains("Secret") && !page.asked.contains { $0.contains("Secret") } && page.strays.isEmpty)
+        // In Firefox, the first one is the text of the selection.
+        #expect(!SelectedText.requests.contains("Secret") && !page.asked.dropFirst(isFirefox ? 1 : 0).contains { $0.contains("Secret") } && page.strays.isEmpty)
         if isLossy || page.runs[ends[0].run...ends[1].run].contains(where: { $0.value == "Secret" }) { continue }
         // With every answer, nothing is left out but a button, a bullet and an image.
         let all = parts.indices.filter { i in

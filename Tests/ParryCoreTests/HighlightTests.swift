@@ -737,6 +737,8 @@ private final class Host: WebText {
     var refused: NSRange?
     /// Safari's ranges and markers don't count a bullet.
     var bullet = ""
+    /// Firefox adds a bullet to the letters at the start of an item.
+    var added = ""
     /// Safari's markers count hidden text.
     var unread = ""
     /// Before macOS 27.3, Safari's ranges end at the first bold letter, but not in the paragraph around the text.
@@ -762,7 +764,7 @@ private final class Host: WebText {
     }
     override func accessibilityString(for range: NSRange) -> String? {
         guard shares == .ranges, NSMaxRange(range) <= text.utf16.count else { return nil }
-        let answer = (text as NSString).substring(with: range)
+        let answer = (range.location == 0 ? added : "") + (text as NSString).substring(with: range)
         return log("string", isBroken && requests.contains("bounds") ? answer + " and more" : answer)
     }
     @available(*, deprecated) override func accessibilityParameterizedAttributeNames() -> [NSAccessibility.ParameterizedAttribute] {
@@ -1120,6 +1122,21 @@ private final class Host: WebText {
     (sources[0].rest, sources[0].extra, sources[1].rest, sources[1].start) = (0, -2, 0, 6)
     let row = await position(of: NSRange(location: 6, length: 4), in: Passage(text: "• Two eggs", sources: sources), wholeLine: true)
     #expect(row == view.box(NSRange(location: 0, length: 8)))
+}
+
+@Test @MainActor func highlightFindsTheWordsOfAFirefoxListItem() async throws {
+    let view = Host(), window = try await hittableWindow(CGSize(width: 400, height: 100), view)
+    defer { window.close() }
+    view.text = "Two brown eggs and a loaf"
+    var sources = try await view.passage().sources
+    (view.added, sources[0].start) = ("• ", 2)
+    for (passage, isRight) in [("• Two brown eggs and a loaf", true), ("- Two brown eggs and a loaf", false)] {
+        for word in ["Two", "loaf"] {
+            let own = (view.text as NSString).range(of: word), place = await position(of: NSRange(location: own.location + 2, length: own.length),
+                                                                                      in: Passage(text: passage, sources: sources))
+            #expect(place == (isRight || word == "loaf" ? view.box(own) : nil), "\(word) in \(passage)")
+        }
+    }
 }
 
 /// Chrome doesn't share the lines of web text, so each one is found by its bounds.

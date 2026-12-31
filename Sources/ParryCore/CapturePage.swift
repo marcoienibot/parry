@@ -81,6 +81,9 @@ enum CapturePage {
         let text: NSString
         /// Safari only has text markers for the selection. Its ranges inside an element can be wrong.
         let isSafari: Bool
+        /// Firefox has text markers too, but no `AXTextMarkerForPosition`, and it finds the end of a paragraph in another way.
+        /// Its elements know where their text is.
+        var isFirefox = false
         /// The element that the selection starts in
         let first: AXUIElement
         /// The end of the text that was found
@@ -120,10 +123,11 @@ enum CapturePage {
                 return nil
             }
             // Chrome leaves out hidden text, and the space at the start of a row. Safari adds the bullet of a list item.
+            // Firefox does too, also if the text before has it.
             let bullet = shown.hasSuffix(value) ? shown.dropLast(value.count) : "", shownPart = String(shown.dropFirst(bullet.count))
             let place = (value as NSString).range(of: shownPart, options: [.backwards, .literal])
             guard !shownPart.allSatisfy(\.isWhitespace), place.length > 0,
-                  let part = self.index(after: bullet, from: index).flatMap({ range(of: shownPart, from: $0) }) else { return nil }
+                  let part = self.index(after: before.hasSuffix(bullet) ? "" : bullet, from: index).flatMap({ range(of: shownPart, from: $0) }) else { return nil }
             let skipped = text.substring(with: NSRange(location: found, length: part.location - found))
             (found, marker, last) = (NSMaxRange(part), end, (start, end))
             isDone = isBlank(from: found)
@@ -160,7 +164,9 @@ enum CapturePage {
             guard !skipped.contains("\u{FFFC}"), let own = page.length(from: last.start, to: last.end) else { return skipped }
             var end = last.start, rest = -1
             while rest < 0 {
-                guard let next = page.marker("AXNextParagraphEndTextMarkerForTextMarker", end),
+                // At the end of the page, Firefox stays there.
+                guard let next = isFirefox ? page.markers("AXParagraphTextMarkerRangeForTextMarker", end).map(AXTextMarkerRangeCopyEndMarker)
+                        : page.marker("AXNextParagraphEndTextMarkerForTextMarker", end), next != end,
                       // The rest of a paragraph can be protected, so only ask for its length.
                       let length = page.length(from: last.start, to: next) else { return skipped }
                 (end, rest) = (next, length - own)
@@ -177,34 +183,39 @@ enum CapturePage {
               let sorted = page.markers("AXTextMarkerRangeForUnorderedTextMarkers", [AXTextMarkerRangeCopyStartMarker(range),
                                                                                      AXTextMarkerRangeCopyEndMarker(range)] as CFArray)
         else { return nil }
-        let marker = AXTextMarkerRangeCopyStartMarker(sorted)
-        guard let first = try first(from: marker, within: text.utf16.count, in: page),
+        let marker = AXTextMarkerRangeCopyStartMarker(sorted), isFirefox = markers != nil && page.lacks("AXTextMarkerForPosition")
+        // For the start of a text, Firefox names the one before it.
+        guard let place = isFirefox ? page.marker("AXNextTextMarkerForTextMarker", marker) : marker,
+              let first = try first(from: place, within: text.utf16.count, in: page),
               let path = try CaptureAccessibility.unprotectedPath(from: first, upTo: [page]),
               // The page itself has no place for the text.
               let first = path.first else { return nil }
         // Select All can start inside a button.
         let outside = path.lastIndex { !containers.union(editable).contains($0.role ?? "") } ?? 0
         return read(path: path[outside...] + [page],
-                    selection: Selection(page: page, text: text as NSString, isSafari: markers != nil, first: first, marker: marker))
+                    selection: Selection(page: page, text: text as NSString, isSafari: markers != nil && !isFirefox, isFirefox: isFirefox,
+                                         first: first, marker: marker))
     }
 
     /// The element that a selection starts in. In Safari, that can be one that the page leaves out, like a line break, an image
     /// without a name or a table that only lays things out. Then it's the next one, but never a part of a field or a button.
+    /// In Firefox, a line break has none.
     private static func first(from marker: AXTextMarker, within length: Int, in page: AXUIElement) throws -> AXUIElement? {
         var place = marker
-        while let raw = page.value("AXUIElementForTextMarker", place), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-            let element = raw as! AXUIElement
-            if element.role == kAXStaticTextRole {
-                return CFEqual(place, marker) ? element
-                    : try CaptureAccessibility.ancestry(of: element, upTo: [page]).last { !containers.contains($0.role ?? "") }
+        while true {
+            if let raw = page.value("AXUIElementForTextMarker", place), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+                let element = raw as! AXUIElement
+                if element.role == kAXStaticTextRole {
+                    return CFEqual(place, marker) ? element
+                        : try CaptureAccessibility.ancestry(of: element, upTo: [page]).last { !containers.contains($0.role ?? "") }
+                }
+                let siblings = try element.element(kAXParentAttribute)?.value(kAXChildrenAttribute) as? [AXUIElement]
+                if siblings?.contains(element) == true { return element }
             }
-            let siblings = try element.element(kAXParentAttribute)?.value(kAXChildrenAttribute) as? [AXUIElement]
-            if siblings?.contains(element) == true { return element }
-            guard let next = page.marker("AXNextTextMarkerForTextMarker", place),
+            guard let next = page.marker("AXNextTextMarkerForTextMarker", place), !CFEqual(next, place),
                   let gap = page.length(from: marker, to: next), gap < length else { return nil }
             place = next
         }
-        return nil
     }
 
     /// Whether a path starts at a text field of a page in Chrome. An editor has elements for its text, but a field only has

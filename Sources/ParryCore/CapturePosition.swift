@@ -319,7 +319,9 @@ package actor PositionFinder {
             return NSMaxRange(own) <= value.length && value.substring(with: own) == (source.text as NSString).substring(with: part)
         }
         if source.attribute != kAXTitleAttribute, let text = try element.string(in: own, of: { try value(of: element) }) {
-            return text == (source.text as NSString).substring(with: part)
+            let shown = (source.text as NSString).substring(with: part)
+            // At the start of a list item, Firefox adds the bullet, which the passage has too.
+            return text == shown || own.location == 0 && text.hasSuffix(shown) && passage.text.contains(text)
         }
         if source.attribute == kAXValueAttribute, source.location != 0 { return false }
         // The same words can also be selected somewhere else.
