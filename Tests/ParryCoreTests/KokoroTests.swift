@@ -413,6 +413,22 @@ func onlyAClearlyOtherLanguageCounts(voice: String, text: String, expected: Stri
     #expect(SpeechLanguage.other(than: voice, in: text) == expected)
 }
 
+@Test(arguments: [
+    ("en-US", "こんにちは", "ja"), ("it-IT", "カメラ", "ja"), ("zh-CN", "食べる。", "ja"), ("en-US", "안녕", "ko"), ("ja-JP", "3시 30분", "ko"),
+    ("en-US", "สวัสดี", "th"), ("ar-001", "שלום", "he"), ("en-US", "Γιώργος Παππάς", "el"), ("hi-IN", "வணக்கம்", "ta"),
+    // The voice reads it, or macOS doesn't know what the voice reads.
+    ("ja-JP", "こんにちは", nil), ("ko-KR", "안녕하세요", nil), ("sl-SI", "こんにちは", nil),
+    // Languages share these letters.
+    ("en-US", "你好", nil), ("en-US", "東京", nil), ("uk-UA", "привет", nil), ("en-US", "سلام", nil), ("en-US", "नमस्ते", nil), ("en-US", "Ciao", nil),
+    // One letter, two scripts and a formula
+    ("en-US", "の", nil), ("en-US", "私は", nil), ("en-US", "Tシャツ", nil), ("en-US", "あ한", nil), ("en-US", "ソニーα", nil),
+    ("en-US", "학교 學校", nil), ("en-US", "안녕하세요. こんにちは。", nil), ("en-US", "2αβ", nil), ("en-US", "α + β = γ", nil), ("en-US", "10 + 20", nil),
+] as [(String, String, String?)])
+func aSelectedWordCountsIfOnlyOneLanguageHasItsScript(voice: String, text: String, expected: String?) {
+    #expect(SpeechLanguage.other(than: voice, in: text, isSelection: true) == expected)
+    #expect(SpeechLanguage.other(than: voice, in: text) == nil)
+}
+
 @Test @MainActor func eachReadingHasAMacVoiceForItsLanguage() async throws {
     _ = NSApplication.shared
     let engine = silentEngine(), synthesizer = engine.synthesizer as! SilentSynthesizer, store = TestDefaults(.system)
@@ -420,9 +436,9 @@ func onlyAClearlyOtherLanguageCounts(voice: String, text: String, expected: Stri
     defer { reader.stop() }
     reader.refreshVoices()
     func voices(_ language: String) -> [SpeechVoice] { reader.voices.filter { $0.language == language && !$0.isNovelty } }
-    func read(_ text: String) async throws -> AVSpeechSynthesisVoice? {
+    func read(_ text: String, isSelection: Bool = false) async throws -> AVSpeechSynthesisVoice? {
         reader.stop()
-        reader.lookup(for: .shortcut) { .found(Passage(text: text)) }
+        reader.lookup(for: .shortcut) { .found(Passage(text: text, isSelection: isSelection)) }
         try #require(try await eventually { reader.canPause })
         return synthesizer.queue.last?.voice
     }
@@ -430,6 +446,8 @@ func onlyAClearlyOtherLanguageCounts(voice: String, text: String, expected: Stri
     reader.voice = english
     let saved = reader.preferences
     #expect(try await read("The parrot sleeps on the highest branch of the tree.")?.identifier == english)
+    #expect(try await read("こんにちは")?.identifier == english)
+    #expect(try await read("こんにちは", isSelection: true)?.language == "ja-JP")
     #expect(try await read(italian)?.language == "it-IT")
     // It stays for the whole reading, and only for that one.
     reader.togglePause()
