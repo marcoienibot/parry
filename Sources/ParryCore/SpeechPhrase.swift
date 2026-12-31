@@ -26,6 +26,19 @@ struct SpeechPhrase {
         var joined = text.replacing(#/\u{AD}\R\h*/#, with: "")
         // A reference mark on a web page leaves these spaces. “1905 ,” is still a year, and Mandarin would pause.
         joined = joined.replacing(#/\u{2005}+(?=[,.;:!?)”»…।，。；：！？、）]|\p{Han})/#, with: "")
+        if ["it", "es", "pt"].contains(language) {
+            // Keep tabs, line breaks, telephone numbers and standards such as “EN 301 549” separate.
+            let groups = #/(^|[\p{Zs}("“])([1-9][0-9]{0,2}(?:\p{Zs}[0-9]{3}){1,4})(?![0-9]|\p{Zs}[0-9])/#
+            let quantity = #/(?:,[0-9]+)?\p{Zs}(?:d[ei]\p{Zs})?(?:euros?|EUR|€|m|km|metros?|metri|abitanti|habitantes|persone|personas|pessoas|dólares)\b/#
+            joined = joined.replacing(groups) { match in
+                let digits = match.2.filter(\.isNumber)
+                let before = joined[..<match.range.lowerBound], after = joined[match.range.upperBound...]
+                guard !before.contains(#/(?:[+0-9]|\bEN)$/#), !(isCut.start && match.1.isEmpty), !(isCut.end && after.isEmpty),
+                      !match.2.contains(" ") && digits.count < 9 || after.prefixMatch(of: quantity) != nil
+                else { return String(match.0) }
+                return match.1 + digits
+            }
+        }
         if voice.language.hasPrefix("en") {
             let suffix = #/(\p{Ll})[-\u{2010}]\R\h*(?=(?:(?:[ct]?a)?tions?|tional|(?:ern)?ments?|ings?|ers?|ly|ness|ity|able|ible|ence|ance|ish|al|sions?|tures?)\b)/#
             joined = joined.replacing(suffix) { String($0.1) }
