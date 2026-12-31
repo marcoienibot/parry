@@ -1,0 +1,33 @@
+name: Retry CI
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs")
+          if jq -e --argjson attempt "$ATTEMPT" '
+            .total_count == 1 and (.jobs[0] | .run_attempt == $attempt and .name == "test" and
+              .labels == ["xcode-27"] and .conclusion == "cancelled" and .runner_id == 0 and .steps == [])
+          ' <<< "$jobs"; then
+            branch=$(jq -rn '$ENV.BRANCH | @uri')
+            head=$(gh api "repos/$HEAD_REPO/git/ref/heads/$branch" --jq .object.sha) || exit 0
+            [[ "$head" == "$HEAD_SHA" ]] || exit 0
+            gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY"
+          fi
