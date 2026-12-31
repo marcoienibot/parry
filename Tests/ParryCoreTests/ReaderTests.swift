@@ -679,12 +679,14 @@ import Testing
 
 @Test(arguments: [Trigger.shortcut, .hover]) @MainActor func aVoiceThatFailsDuringAPauseSaysSoWhenItShouldGoOn(trigger: Trigger) async throws {
     _ = NSApplication.shared
-    let helper = try FakeHelper("read request; exit 1")
+    // Without waiting, it could fail before the test pauses.
+    let helper = try FakeHelper("read request; while [ ! -e paused ]; do sleep 0.02; done; exit 1")
     let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
     defer { reader.stop(); helper.remove() }
     reader.lookup(for: trigger) { .found(Passage(text: "Parrot")) }
     try #require(try await eventually { reader.canPause })
     reader.togglePause()
+    try Data().write(to: helper.file("paused"))
     // It gets a second try.
     try #require(try await eventually { helper.launches.count == 2 })
     try await Task.sleep(for: .milliseconds(300))
