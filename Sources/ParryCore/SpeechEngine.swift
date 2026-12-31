@@ -272,7 +272,13 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
     }
 
-    private var utteranceRate: Float { AVSpeechUtteranceDefaultSpeechRate * Float(rate) }
+    private var utteranceRate: Float { Self.utteranceRate(at: rate) }
+
+    /// The scale of macOS isn't linear. Twice the default rate is four times as fast.
+    /// These factors fit Apple's natural voices on macOS 27.3.
+    static func utteranceRate(at speed: Double) -> Float {
+        AVSpeechUtteranceDefaultSpeechRate + Float((speed - 1) * (speed < 1 ? 1.14 : 0.17))
+    }
 
     private func utter() {
         isChangingSpeed = false
