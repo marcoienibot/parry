@@ -148,6 +148,20 @@ struct MenuStatus {
             if status.reading { buttons.append(button("stop.fill", "stop", #selector(stopReading), key: "s")) }
             row.view = StatusRow(status.message, shortcut: status.message == L("ready") ? status.shortcut : nil, buttons: buttons)
         }
+        // The keyboard can't reach the banner, so these are here whether it's shown or not.
+        if reader.canSkip {
+            let banner = BannerState()
+            banner.speed = reader.speed
+            // An open menu takes ⌘ with an arrow key for itself. Some keyboards only have “+” with Shift, so “=” works too.
+            for (title, button, key) in [("previousSentence", BannerButton.previous, "["), ("nextSentence", .next, "]"),
+                                         ("slower", .slower, "-"), ("faster", .faster, "+"), ("faster", .faster, "=")] {
+                let entry = add(L(title), banner.isEnabled(button) ? #selector(press) : nil, key: key)
+                entry.representedObject = button
+                entry.isHidden = key == "="
+                entry.allowsKeyEquivalentWhenHidden = true
+            }
+            menu.addItem(.separator())
+        }
         add(L("hover"), #selector(toggleHover)).state = reader.preferences.hover ? .on : .off
         menu.addItem(.separator())
         _ = add(L("settings"), #selector(showSettings), key: ",")
@@ -162,6 +176,7 @@ struct MenuStatus {
     @objc private func readSelection() { reader.toggle(at: nil) }
     @objc private func togglePause() { reader.togglePause() }
     @objc private func stopReading() { reader.stop() }
+    @objc private func press(_ item: NSMenuItem) { (item.representedObject as? BannerButton).map(reader.press) }
     @objc private func toggleHover() { reader.preferences.hover.toggle() }
     @objc private func showShortcutSettings() { openSettings(.general, or: .practice) }
     @objc private func showPermissions() { openSettings(.permissions, or: .access) }
