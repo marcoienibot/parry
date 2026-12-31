@@ -6,7 +6,7 @@ package struct TextSource: Equatable, @unchecked Sendable {
     let element: AXUIElement
     let text: String
     /// In the element's own text.
-    let location: Int
+    var location: Int
     /// In the passage. Negative for the part of the first line before the reading starts.
     var start: Int
     /// Where the text came from, for an app that doesn't share parts of it.
@@ -89,6 +89,8 @@ package actor PositionFinder {
     private var late = [Int: Bool]()
     /// How far the ranges of each source were off last time.
     private var shifts = [Int: Int]()
+    /// The last verified position of each source after an edit. Deleting its beginning can move it before zero.
+    private var locations = [Int: Int]()
     /// The whole text of an element that doesn't share parts of it, for one lookup.
     private var values = [AXUIElement: NSString]()
     /// The frame of the window at the last point that was checked.
@@ -229,14 +231,62 @@ package actor PositionFinder {
         return rect
     }
 
+    private func located(_ source: TextSource) -> TextSource {
+        var source = source
+        source.location = locations[source.start] ?? source.location
+        return source
+    }
+
+    /// Only look for a new place after the usual check fails. The other copy of a deleted paragraph
+    /// can be unique now, so the surrounding text must also have been unique before the edit.
+    private func matching(_ word: Range<Int>, in original: TextSource) throws -> TextSource? {
+        let text = original.text as NSString, element = original.element
+        func around(_ count: Int) -> NSRange {
+            text.rangeOfComposedCharacterSequences(for: original.part(word.lowerBound - count..<word.upperBound + count))
+        }
+        let part = original.part(word)
+        var source = located(original)
+        // At the edge of a moved selection, “bird” could now be part of “birdhouse”.
+        func separate() throws -> Bool {
+            guard source.location != original.location, part.location == 0 || NSMaxRange(part) == text.length else { return true }
+            func joins(_ i: Int) throws -> Bool {
+                guard i >= 0 else { return false }
+                if let value = values[element] {
+                    return i < value.length && UnicodeScalar(value.character(at: i)).map(CharacterSet.alphanumerics.contains) != false
+                }
+                let letter = try element.string(in: NSRange(location: i, length: 1), of: { nil })
+                return letter?.rangeOfCharacter(from: .alphanumerics) != nil
+            }
+            return try (part.location > 0 || !joins(source.location - 1)) && (NSMaxRange(part) < text.length || !joins(NSMaxRange(source.range)))
+        }
+        let near = around(8)
+        // A deletion can put the old range past the end, where some editors return an error.
+        do {
+            if source.own(near).location >= 0, try shows(near, of: source) { return try separate() ? source : nil }
+        } catch is CaptureAccessibility.UnavailableElement {}
+        guard source.rest == nil, source.attribute != kAXTitleAttribute else { return nil }
+        let context = around(24), letters = text.substring(with: context)
+        func unique(in value: NSString) -> NSRange? {
+            let first = value.range(of: letters, options: .literal)
+            return first.length > 0 && value.range(of: letters, options: [.literal, .backwards]) == first ? first : nil
+        }
+        guard context.length >= part.length + 8, unique(in: text) == context,
+              !passage.sources.contains(where: { $0.start != source.start && $0.element == element && $0.text.contains(letters) }),
+              let path = try CaptureAccessibility.unprotectedPath(from: element), !path.contains(where: { $0.role == "AXPage" }),
+              let value = try value(of: element), let place = unique(in: value) else { return nil }
+        source.location = place.location - context.location
+        guard try shows(context, of: source), try separate() else { return nil }
+        locations[source.start] = source.location == original.location ? nil : source.location
+        (rows[source.start], late[source.start]) = (nil, nil)
+        return source
+    }
+
     private func box(of word: Range<Int>, in source: TextSource, isRest: Bool = false) throws -> CGRect? {
         // Leave out the line breaks before a “…”.
         let element = source.element, text = source.text as NSString, part = CapturePage.visible(source.part(word), in: text)
         guard part.length > 0 else { return nil }
         try check(element)
-        // After an edit, a short word can also match somewhere else. Compare the letters around it.
-        let near = source.part(word.lowerBound - 8..<word.upperBound + 8)
-        guard try shows(text.rangeOfComposedCharacterSequences(for: near), of: source) else { return nil }
+        guard let source = try matching(word, in: source) else { return nil }
         var exact = try bounds(for: source.own(part), of: source)
         // A long word or a few Japanese ones can wrap. A box around both rows covers other words, so mark the first one.
         // `place(of:)` only finds single rows. In vertical text, a word is taller than wide.
@@ -271,6 +321,7 @@ package actor PositionFinder {
         if source.attribute != kAXTitleAttribute, let text = try element.string(in: own, of: { try value(of: element) }) {
             return text == (source.text as NSString).substring(with: part)
         }
+        if source.attribute == kAXValueAttribute, source.location != 0 { return false }
         // The same words can also be selected somewhere else.
         if source.attribute == kAXSelectedTextAttribute, try element.selectedRange() != source.range { return false }
         return try element.checkedValue(source.attribute) as? String == source.text
@@ -368,7 +419,7 @@ package actor PositionFinder {
 
     /// The whole line, or nil if a part of it changed or can't be seen. A link or a style splits it into several elements.
     private func line(from index: Int, in position: Int) throws -> CGRect? {
-        let sources = passage.sources, source = sources[position]
+        let sources = passage.sources, source = located(sources[position])
         guard let row = try row(at: index - source.start, in: source), try shows(row.range, of: source),
               var rect = try visible(row.rect, of: source.element) else { return nil }
         for step in [-1, 1] {
@@ -376,6 +427,8 @@ package actor PositionFinder {
             while sources.indices.contains(i) {
                 let next = sources[i], gap = step < 0 ? next.spoken.upperBound..<edge : edge..<next.start
                 guard text(in: gap).allSatisfy({ $0.isWhitespace && !$0.isNewline }) else { break }
+                // The run beside a moved word may still have its old position.
+                guard source.location == sources[position].location else { return nil }
                 try check(next.element)
                 guard let piece = try self.row(at: step < 0 ? next.spoken.count - 1 : 0, in: next),
                       let space = TextBox.gapOnSameLine(piece.rect, rect), space <= rect.height,
