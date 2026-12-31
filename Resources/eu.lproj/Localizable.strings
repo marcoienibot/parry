@@ -37,7 +37,7 @@
 "taken" = "Laster-tekla hau ez dago erabilgarri. Probatu beste bat.";
 "reset" = "Berrezarri";
 "resetAll" = "Berrezarri balio lehenetsiak…";
-"resetPrompt" = "Parryren ezarpen guztiak berrezarri nahi dituzu? macOSen baimenak ez dira aldatuko.";
+"resetPrompt" = "parryren ezarpen guztiak berrezarri nahi dituzu? macOSen baimenak ez dira aldatuko.";
 "provider" = "Hornitzailea";
 "system" = "Mac-eko ahotsak";
 "siriHelp" = "macOSek ez die hirugarrenen aplikazioei Siriren ahotsak erabiltzen uzten.";
@@ -86,9 +86,9 @@
 "guide" = "Hautatu testua edo jarri erakuslea irakurtzen hasi nahi duzun tokian. Ondoren, sakatu laster-tekla.";
 "introduction" = "Erakutsi sarrera";
 "chooseVoice" = "Aukeratu ahots bat";
-"chooseVoiceHelp" = "parry-k zure aplikazioetako testua ozen irakurtzen du. Aukeratu testuaren hizkuntza hitz egiten duen ahots bat.";
+"chooseVoiceHelp" = "parryk zure aplikazioetako testua ozen irakurtzen du. Aukeratu testuaren hizkuntza hitz egiten duen ahots bat.";
 "allowReading" = "Baimendu beste aplikazioetan irakurtzea";
-"allowReadingHelp" = "parry-k entzun nahi duzun testua aurkitzeko behar du. Testua Mac honetan geratzen da.";
+"allowReadingHelp" = "parryk entzun nahi duzun testua aurkitzeko behar du. Testua Mac honetan geratzen da.";
 "tryIt" = "Probatu";
 "itWorks" = "Badabil!";
 "menuBar" = "parry menu-barran dago. Ireki bere menua irakurketa pausatzeko edo ezarpenak aldatzeko.";

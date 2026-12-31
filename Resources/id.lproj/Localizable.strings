@@ -16,7 +16,7 @@
 "slower" = "Lebih lambat";
 "faster" = "Lebih cepat";
 "settings" = "Pengaturan…";
-"quit" = "Keluar dari parry";
+"quit" = "Tutup parry";
 "hover" = "Bacakan saat ditunjuk";
 "hoverHelp" = "Diamkan penunjuk di posisi awal pembacaan yang diinginkan.";
 "delay" = "Jeda sebelum membaca";
@@ -40,7 +40,7 @@
 "resetPrompt" = "Atur ulang semua pengaturan parry? Izin macOS tidak akan berubah.";
 "provider" = "Penyedia";
 "system" = "Suara Mac";
-"siriHelp" = "macOS tidak mengizinkan aplikasi pihak ketiga menggunakan suara Siri.";
+"siriHelp" = "macOS tidak mengizinkan app pihak ketiga menggunakan suara Siri.";
 "voiceLanguage" = "Bahasa";
 "defaultVoice" = "Default";
 "novelty" = "Suara lucu";

@@ -28,13 +28,13 @@
 "loginItems" = "Apri “Elementi login”…";
 "resetLogin" = "L’apertura al login verrà disattivata.";
 "loginInstall" = "Copia parry nella cartella Applicazioni e aprilo da lì.";
-"shortcut" = "Abbreviazione da tastiera";
+"shortcut" = "Scorciatoia da tastiera";
 "shortcutHelp" = "Premi una volta per leggere e di nuovo per interrompere. Il testo selezionato ha la precedenza.";
 "startReadingFrom" = "Inizia a leggere da";
-"record" = "Registra abbreviazione";
+"record" = "Registra scorciatoia";
 "press" = "Premi una combinazione di tasti…";
 "invalid" = "Usa una lettera o un numero insieme a ⌘, ⌥ o ⌃.";
-"taken" = "Abbreviazione non disponibile. Provane un’altra.";
+"taken" = "Scorciatoia non disponibile. Provane un’altra.";
 "reset" = "Ripristina";
 "resetAll" = "Ripristina impostazioni predefinite…";
 "resetPrompt" = "Vuoi ripristinare tutte le impostazioni di parry? I permessi di macOS non cambieranno.";
@@ -83,7 +83,7 @@
 "failed" = "Impossibile leggere il testo. Prova un’altra voce.";
 "reading" = "Lettura in corso…";
 "ready" = "Pronto";
-"guide" = "Seleziona del testo o punta dove vuoi iniziare a leggere, poi usa l’abbreviazione da tastiera.";
+"guide" = "Seleziona del testo o punta dove vuoi iniziare a leggere, poi usa la scorciatoia da tastiera.";
 "introduction" = "Mostra introduzione";
 "chooseVoice" = "Scegli una voce";
 "chooseVoiceHelp" = "parry legge ad alta voce il testo delle tue app. Scegli una voce che parli la lingua del testo.";

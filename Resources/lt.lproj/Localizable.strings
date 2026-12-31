@@ -23,8 +23,8 @@
 "banner" = "Skaitant rodyti valdiklius";
 "bannerHelp" = "Pristabdykite, peršokite sakinius arba pakeiskite greitį. Vilkite valdiklius, kad juos perkeltumėte, arba kraštą, kad pakeistumėte jų dydį.";
 "launchAtLogin" = "Paleisti prisijungus";
-"loginApproval" = "Leisti sistemos nuostatose…";
-"loginFailed" = "Nepavyko pakeisti paleidimo prisijungus nuostatos";
+"loginApproval" = "Leisti sistemos nustatymuose…";
+"loginFailed" = "Nepavyko pakeisti paleidimo prisijungus nustatymo";
 "loginItems" = "Atverti prisijungimo elementus…";
 "resetLogin" = "Paleidimas prisijungus bus išjungtas.";
 "loginInstall" = "Nukopijuokite „parry“ į programų aplanką ir atidarykite iš jo.";
@@ -36,8 +36,8 @@
 "invalid" = "Naudokite raidę arba skaitmenį kartu su ⌘, ⌥ arba ⌃.";
 "taken" = "Šis derinys negalimas. Išbandykite kitą.";
 "reset" = "Nustatyti iš naujo";
-"resetAll" = "Atkurti numatytąsias nuostatas…";
-"resetPrompt" = "Atkurti visas „parry“ nuostatas? „macOS“ leidimai nepasikeis.";
+"resetAll" = "Atkurti numatytuosius nustatymus…";
+"resetPrompt" = "Atkurti visus „parry“ nustatymus? „macOS“ leidimai nepasikeis.";
 "provider" = "Teikėjas";
 "system" = "„Mac“ balsai";
 "siriHelp" = "„macOS“ neleidžia trečiųjų šalių programoms naudoti „Siri“ balsų.";

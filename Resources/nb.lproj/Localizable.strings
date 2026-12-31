@@ -27,7 +27,7 @@
 "loginFailed" = "Kunne ikke endre Åpne ved pålogging";
 "loginItems" = "Åpne Påloggingsobjekter…";
 "resetLogin" = "Åpning ved pålogging blir slått av.";
-"loginInstall" = "Kopier parry til Programmer-mappen, og åpne den derfra.";
+"loginInstall" = "Kopier parry til Apper-mappen, og åpne den derfra.";
 "shortcut" = "Tastatursnarvei";
 "shortcutHelp" = "Trykk én gang for å lese opp og en gang til for å stoppe. Markert tekst har forrang.";
 "startReadingFrom" = "Start opplesing fra";

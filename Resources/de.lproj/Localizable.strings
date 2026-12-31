@@ -15,7 +15,7 @@
 "nextSentence" = "Nächster Satz";
 "slower" = "Langsamer";
 "faster" = "Schneller";
-"settings" = "Einstellungen…";
+"settings" = "Einstellungen\U00A0…";
 "quit" = "parry beenden";
 "hover" = "Bei ruhendem Zeiger vorlesen";
 "hoverHelp" = "Halte den Zeiger an der Stelle still, ab der vorgelesen werden soll.";
@@ -23,9 +23,9 @@
 "banner" = "Beim Vorlesen Steuerung einblenden";
 "bannerHelp" = "Pausiere, überspringe Sätze oder ändere das Tempo. Ziehe die Steuerung an eine andere Stelle oder an einem Rand, um die Größe zu ändern.";
 "launchAtLogin" = "Bei der Anmeldung öffnen";
-"loginApproval" = "In den Systemeinstellungen erlauben …";
+"loginApproval" = "In den Systemeinstellungen erlauben\U00A0…";
 "loginFailed" = "„Bei der Anmeldung öffnen“ konnte nicht geändert werden";
-"loginItems" = "Anmeldeobjekte öffnen …";
+"loginItems" = "Anmeldeobjekte öffnen\U00A0…";
 "resetLogin" = "Das Öffnen bei der Anmeldung wird ausgeschaltet.";
 "loginInstall" = "Kopiere parry in den Ordner „Programme“ und öffne es von dort.";
 "shortcut" = "Tastaturkurzbefehl";
@@ -36,7 +36,7 @@
 "invalid" = "Verwende einen Buchstaben oder eine Ziffer mit ⌘, ⌥ oder ⌃.";
 "taken" = "Kurzbefehl nicht verfügbar. Versuche einen anderen.";
 "reset" = "Zurücksetzen";
-"resetAll" = "Standardeinstellungen wiederherstellen…";
+"resetAll" = "Standardeinstellungen wiederherstellen\U00A0…";
 "resetPrompt" = "Alle Einstellungen von parry zurücksetzen? Die macOS-Berechtigungen bleiben unverändert.";
 "provider" = "Anbieter";
 "system" = "Mac-Stimmen";
@@ -81,7 +81,7 @@
 "missing" = "Erlaube den Zugriff auf Bedienungshilfen, um Text in anderen Apps vorzulesen.";
 "empty" = "Kein Text gefunden";
 "failed" = "Dieser Text konnte nicht vorgelesen werden. Versuche eine andere Stimme.";
-"reading" = "Liest vor…";
+"reading" = "Liest vor\U00A0…";
 "ready" = "Bereit";
 "guide" = "Wähle Text aus oder zeige auf die gewünschte Stelle und drücke dann den Kurzbefehl.";
 "introduction" = "Einführung anzeigen";
@@ -99,13 +99,13 @@
 "done" = "Fertig";
 "version" = "Version";
 "sourceCode" = "Quellcode";
-"checkUpdates" = "Nach Updates suchen …";
+"checkUpdates" = "Nach Updates suchen\U00A0…";
 "updateHelp" = "parry sucht nie automatisch nach Updates.";
-"checkingUpdates" = "Updates werden gesucht …";
+"checkingUpdates" = "Updates werden gesucht\U00A0…";
 "upToDate" = "parry ist auf dem neuesten Stand";
 "updateAvailable" = "parry %@ ist verfügbar";
 "openReleases" = "Release-Seite öffnen";
 "updateFailed" = "Die Suche nach Updates ist fehlgeschlagen.";
 "installUpdate" = "Installieren und neu starten";
-"installingUpdate" = "Update wird installiert…";
+"installingUpdate" = "Update wird installiert\U00A0…";
 "installFailed" = "Das Update konnte nicht installiert werden.";

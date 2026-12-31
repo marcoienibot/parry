@@ -26,8 +26,8 @@
 "loginApproval" = "Hyväksy Järjestelmäasetuksissa…";
 "loginFailed" = "Avaamista sisäänkirjauduttaessa ei voitu muuttaa";
 "loginItems" = "Avaa kirjautumiskohteet…";
-"resetLogin" = "Avaus sisäänkirjautuessa poistetaan käytöstä.";
-"loginInstall" = "Kopioi parry Ohjelmat-kansioon ja avaa se sieltä.";
+"resetLogin" = "Avaus sisäänkirjauduttaessa poistetaan käytöstä.";
+"loginInstall" = "Kopioi parry Apit-kansioon ja avaa se sieltä.";
 "shortcut" = "Näppäinoikotie";
 "shortcutHelp" = "Aloita lukeminen painamalla kerran ja lopeta painamalla uudelleen. Valittu teksti on etusijalla.";
 "startReadingFrom" = "Lukemisen aloituskohta";
@@ -69,7 +69,7 @@
 "opacity" = "Peittävyys";
 "access" = "Käyttöapu";
 "accessHelp" = "Anna parrylle lupa lukea valittu teksti tai lukea osoittimen kohdalta tekstin loppuun asti.";
-"screen" = "Näytön tallennus";
+"screen" = "Näyttötallennus";
 "screenHelp" = "Valinnainen. Tunnistaa tekstin kuvista ja apeista, jotka eivät salli pääsyä tekstiin. Kuvat pysyvät tällä Macilla.";
 "accessSteps" = "Klikkaa +, valitse parry ja valitse, mistä apeista se saa lukea.";
 "addAppsSteps" = "Jos haluat lukea useammista apeista, klikkaa parryn vieressä olevaa ⓘ-painiketta ja lisää apit klikkaamalla +.";
