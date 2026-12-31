@@ -2,6 +2,7 @@ import Carbon.HIToolbox
 import AppKit
 import AVFoundation
 import Combine
+import MediaPlayer
 import ParryCore
 import SwiftUI
 
@@ -715,6 +716,10 @@ struct Dwell {
     var canSkip: Bool { playing == .external }
     var canPause: Bool { playing != nil }
     var isPaused: Bool { speech.isPaused }
+    /// What the media keys control: a reading that someone asked for or kept, but not a sample.
+    var playback: MPNowPlayingPlaybackState {
+        playing == .external && active == .shortcut ? isPaused ? .paused : .playing : .stopped
+    }
 
     func togglePause() {
         guard canPause else { return }
@@ -732,7 +737,7 @@ struct Dwell {
     private func keepReading() {
         cancelLookup()
         notice.hide()
-        if active == .hover { active = .shortcut }
+        if active == .hover { active = .shortcut; onStatusChange?() }
     }
 
     func press(_ button: BannerButton) {
