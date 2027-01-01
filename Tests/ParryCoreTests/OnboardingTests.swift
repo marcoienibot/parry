@@ -46,7 +46,17 @@ import Testing
     #expect(Onboarding.pending(in: store) == .access)
 }
 
-/// It stays closed when macOS starts parry just to read a text from the Services menu.
+@Test @MainActor func noWindowOpensAtLoginOrForAService() {
+    let launch = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+                                        targetDescriptor: nil, returnID: 0, transactionID: 0)
+    #expect(!AppDelegate.isQuiet(launch) && !AppDelegate.isQuiet(nil))
+    for reason in [keyAELaunchedAsLogInItem, keyAELaunchedAsServiceItem] {
+        launch.setParam(NSAppleEventDescriptor(typeCode: reason), forKeyword: keyAEPropData)
+        #expect(AppDelegate.isQuiet(launch), "\(reason)")
+    }
+}
+
+/// It stays closed when macOS starts parry at login or just to read a text from the Services menu.
 @Test @MainActor func theIntroductionWaitsUntilSomeoneOpensTheApp() {
     _ = NSApplication.shared
     let store = TestDefaults(), app = AppDelegate(reader: Reader(store: store, checkAccess: { _ in false }), store: store)

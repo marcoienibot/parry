@@ -79,7 +79,7 @@ The first time you open parry, a short introduction takes you through three step
 
 You can skip a step or close the window at any time. If you quit parry before the end, for example because macOS asks you to reopen it, it continues at the same step. To see the introduction again, click the parrot in the menu bar and choose **Settings… → General → Show Introduction**.
 
-To start parry when you sign in, turn on **General → Launch at login** in the installed app. It starts off. If macOS asks for approval, follow the link to Login Items in System Settings.
+To start parry when you sign in, turn on **General → Launch at login** in the installed app. It starts off. At login parry opens no window. If it needs a permission, the parrot menu says so. If macOS asks for approval, follow the link to Login Items in System Settings.
 
 ### Allow reading in other apps
 

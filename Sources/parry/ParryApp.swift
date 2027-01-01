@@ -96,9 +96,7 @@ struct MenuStatus {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedSpace),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        // A window would come between the text and its reading.
-        let reason = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)
-        if reason?.enumCodeValue == OSType(keyAELaunchedAsServiceItem) { return }
+        if Self.isQuiet(NSAppleEventManager.shared().currentAppleEvent) { return }
         openFirstWindow()
     }
 
@@ -112,6 +110,12 @@ struct MenuStatus {
         } else if !reader.hasAnyAccess || reader.shortcutError != nil {
             openSettings(reader.hasAnyAccess ? .general : .permissions)
         }
+    }
+
+    /// At login a window would be in the way. For a service it would come between the text and its reading.
+    static func isQuiet(_ launch: NSAppleEventDescriptor?) -> Bool {
+        let reason = launch?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+        return [keyAELaunchedAsLogInItem, keyAELaunchedAsServiceItem].contains(reason)
     }
 
     /// Services → Read with parry
