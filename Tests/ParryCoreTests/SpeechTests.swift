@@ -13,7 +13,7 @@ private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: S
     for phrase in phrases {
         #expect((source as NSString).substring(with: phrase.range) == phrase.text)
         let marks = phrase.onsets
-        #expect(marks.first?.fraction == 0)
+        #expect(marks.first?.fraction == 0 || phrase.text.hasPrefix("💡")) // Its name comes first.
         #expect(marks.last?.fraction ?? 1 < 1)
         for mark in marks {
             #expect(NSIntersectionRange(mark.range, phrase.range) == mark.range)
@@ -43,8 +43,8 @@ private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: S
     #expect(voices.first?.id == "3")
     #expect(Set(voices.map(\.id)).count == voices.count)
     #expect(Set(voices.map(\.language)).count == 8)
-    // Only Kokoro needs a letter or a number. Mac voices also say symbols and emoji.
-    let silent = [(SpeechProvider.system, "   ")] + ["   ", ".", " \t…！？。", "👍", " \u{301}"].map { (.kokoro, $0) }
+    // Kokoro needs a letter, a number or an emoji that it knows. Mac voices also say symbols and newer emoji.
+    let silent = [(SpeechProvider.system, "   ")] + ["   ", ".", " \t…！？。", "🥹", " \u{301}"].map { (.kokoro, $0) }
     for (provider, input) in silent {
         var results = [SpeechResult]()
         engine.speak(input, provider: provider, voice: "", speed: 1, onRange: { _ in
@@ -849,6 +849,29 @@ private func highlighted(_ source: String) -> [String] {
     }
     #expect(highlighted("II") == ["II"])
     #expect(SpeechNumber.spoken("Louis XIV", in: "fr", isCut: (false, false)) == "Louis XIV")
+}
+
+@Test(arguments: [
+    ("3", "great job 🎉🎉🎉", "great job 3 🎉"),
+    ("3", "I ❤️ this, ☀️☕!", "I ❤ this, ☀ ☕ !"),
+    ("3", "Hi 👋🏾👋🏾 (👩🏽‍💻), ⭐⭐⭐⭐⭐ from me", "Hi 👋 👋 ( 👩‍💻 ), 5 ⭐ from me"),
+    ("3", "✅ Done, ❌ Failed, 5 ☕ cups", "✅ Done, ❌ Failed, 5 ☕ cups"),
+    ("3", "👍🏽", "👍"),
+    ("3", "❗❗❗ Now ❓❓❓", "❗❗❗ Now ❓❓❓"),
+    ("3", "1️⃣0️⃣0️⃣0️⃣", "1️⃣0️⃣0️⃣0️⃣"),
+    ("45", "很好🎉🎉🎉我爱❤️", "很好 3 🎉 我爱 ❤"),
+])
+func speechNamesEmojiLikeMacVoices(id: String, source: String, expected: String) throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
+    #expect(SpeechPhrases(source).map { $0.spokenText(for: voice) } == [expected])
+}
+
+@Test func speechReadsAPhraseOfOnlyEmoji() {
+    let phrases = Array(SpeechPhrases("It works well! 👍\n\n★ ✓ 🥹\n\n🏽"))
+    #expect(phrases.map(\.text) == ["It works well!", "👍"])
+    #expect(phrases.last?.onsets.map(\.range) == [NSRange(location: 15, length: 2)])
+    // The name before the first word takes about as long as the words.
+    #expect((0.4...0.6).contains(SpeechPhrases("🎉🎉🎉 First task.").flatMap(\.onsets)[0].fraction))
 }
 
 @Test func speechSkipsOnlyCitationsAttachedToSentenceEndings() {

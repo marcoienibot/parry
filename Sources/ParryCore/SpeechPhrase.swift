@@ -83,6 +83,13 @@ struct SpeechPhrase {
             let prefix = voice.language == "zh-CN" ? SpeechMandarin.spoken("第" + number, isCut: (false, false)) + "，" : number + ", "
             spoken = prefix + spoken
         }
+        // eSpeak cuts a name short before anything but a space, as in “🎉🎉” or “❤️”. Like Mac voices, count three or more.
+        spoken = spoken.replacing(#/([^\x00-\x7F])\1*/#) { run in
+            guard let emoji = run.1.first, emoji.isNamedEmoji else { return String(run.0) }
+            let count = run.0.count, scalars = emoji.unicodeScalars.filter { $0 != "\u{FE0F}" && !$0.properties.isEmojiModifier }
+            let name = " " + String(String.UnicodeScalarView(scalars)) + " "
+            return count < 3 ? String(repeating: name, count: count) : " \(count)\(name)"
+        }.split(separator: " ").joined(separator: " ")
         return spoken.utf8.count > limit ? original : spoken
     }
 
@@ -95,7 +102,8 @@ struct SpeechPhrase {
     /// and the punctuation between words, as fractions of the time spent speaking.
     var onsets: [(range: NSRange, fraction: Double)] {
         var marks: [(NSRange, Double)] = []
-        var weight = 0.0
+        // The names of the emoji before the first word, such as “three party popper”, take about 15 letters each.
+        var weight = 15.0 * Double(Set(text.prefix { !$0.isLetter && !$0.isNumber }.filter(\.isNamedEmoji)).count)
         var total = 0.0
         // A digit takes about as long to say as five letters. In Mandarin, it's one or two syllables,
         // and each character is one.
@@ -115,6 +123,15 @@ struct SpeechPhrase {
         }
         if marks.isEmpty { return [(range, 0)] }
         return marks.map { ($0.0, $0.1 / total) }
+    }
+}
+
+private extension Character {
+    /// Whether it’s an emoji that eSpeak has a name for. Its list ends with Unicode 11. It reads “1️⃣” and “❗” as “1” and “!”.
+    var isNamedEmoji: Bool {
+        guard let first = unicodeScalars.first, first.properties.isEmoji, !first.properties.isEmojiModifier,
+              !"#*0123456789❗❓❕❔‼⁉".unicodeScalars.contains(first), let age = first.properties.age, age.major < 12 else { return false }
+        return first.properties.isEmojiPresentation || unicodeScalars.contains("\u{FE0F}")
     }
 }
 
@@ -185,7 +202,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 piece.removeLast()
             }
             let text = String(piece)
-            if text.rangeOfCharacter(from: .alphanumerics) != nil {
+            if text.rangeOfCharacter(from: .alphanumerics) != nil || text.contains(where: \.isNamedEmoji) {
                 // Shorter playback leaves less time to prepare the next phrase.
                 // Count about two letters per hidden character, so a cut doesn't move into a name.
                 let extra = remaining.first == "\u{2028}" ? remaining.dropFirst().prefix(40).prefix { $0 == " " }.count * 2 : 0
