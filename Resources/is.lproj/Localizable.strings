@@ -33,7 +33,7 @@
 "startReadingFrom" = "Hefja lestur frá";
 "record" = "Skrá flýtilykil";
 "press" = "Ýttu á flýtilykil…";
-"invalid" = "Notaðu bókstaf eða tölustaf með ⌘, ⌥ eða ⌃.";
+"invalid" = "Notaðu F1–F20, eða bókstaf eða tölustaf með ⌘, ⌥ eða ⌃.";
 "taken" = "Þessi flýtilykill er ekki tiltækur. Prófaðu annan.";
 "reset" = "Endurstilla";
 "resetAll" = "Endurheimta sjálfgefnar stillingar…";

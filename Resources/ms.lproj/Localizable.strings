@@ -33,7 +33,7 @@
 "startReadingFrom" = "Mula membaca dari";
 "record" = "Rakam pintasan";
 "press" = "Tekan pintasan…";
-"invalid" = "Gunakan huruf atau nombor dengan ⌘, ⌥ atau ⌃.";
+"invalid" = "Gunakan F1–F20, atau huruf atau nombor dengan ⌘, ⌥ atau ⌃.";
 "taken" = "Pintasan tidak tersedia. Cuba yang lain.";
 "reset" = "Set semula";
 "resetAll" = "Pulihkan Lalai…";

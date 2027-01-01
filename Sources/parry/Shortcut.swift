@@ -5,6 +5,11 @@ struct Shortcut: Codable, Equatable {
     let code: UInt32
     let modifiers: UInt32
     static let standard = Shortcut(code: UInt32(kVK_ANSI_R), modifiers: UInt32(optionKey | cmdKey))
+    /// F1 to F20. Their codes have no order.
+    private static let functionKeys = [
+        kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+        kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20
+    ]
 
     init(code: UInt32, modifiers: UInt32) {
         self.code = code
@@ -17,8 +22,9 @@ struct Shortcut: Codable, Equatable {
         if flags.contains(.control) { mask |= UInt32(controlKey) }
         if flags.contains(.option) { mask |= UInt32(optionKey) }
         if flags.contains(.command) { mask |= UInt32(cmdKey) }
-        guard mask != 0, let key = event.characters(byApplyingModifiers: []),
-              key.count == 1, key.first!.isLetter || key.first!.isNumber else { return nil }
+        let code = Int(event.keyCode), key = event.characters(byApplyingModifiers: []) ?? ""
+        guard Self.functionKeys.contains(code) || mask != 0 && ([kVK_Escape, kVK_Space].contains(code) ||
+              key.count == 1 && (key.first!.isLetter || key.first!.isNumber)) else { return nil }
         if flags.contains(.shift) { mask |= UInt32(shiftKey) }
         self.init(code: UInt32(event.keyCode), modifiers: mask)
     }
@@ -29,6 +35,12 @@ struct Shortcut: Codable, Equatable {
         var label = ""
         for (flag, symbol) in [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")] {
             if modifiers & UInt32(flag) != 0 { label += symbol }
+        }
+        // The keyboard layout has no names for these.
+        if let index = Self.functionKeys.firstIndex(of: Int(code)) { return label + "F\(index + 1)" }
+        if code == kVK_Escape { return label + "Esc" }
+        if code == kVK_Space {
+            return label + Bundle(for: NSApplication.self).localizedString(forKey: "Space", value: "Space", table: "FunctionKeyNames")
         }
         // Display the physical shortcut using the current keyboard layout.
         guard let layout,

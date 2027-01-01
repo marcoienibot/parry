@@ -33,7 +33,7 @@
 "startReadingFrom" = "Vorlesen ab";
 "record" = "Kurzbefehl aufnehmen";
 "press" = "Kurzbefehl drücken…";
-"invalid" = "Verwende einen Buchstaben oder eine Ziffer mit ⌘, ⌥ oder ⌃.";
+"invalid" = "Verwende F1–F20 oder einen Buchstaben bzw. eine Ziffer mit ⌘, ⌥ oder ⌃.";
 "taken" = "Kurzbefehl nicht verfügbar. Versuche einen anderen.";
 "reset" = "Zurücksetzen";
 "resetAll" = "Standardeinstellungen wiederherstellen\U00A0…";

@@ -33,7 +33,7 @@
 "startReadingFrom" = "Start opplesing fra";
 "record" = "Registrer snarvei";
 "press" = "Trykk på en snarvei…";
-"invalid" = "Bruk en bokstav eller et tall sammen med ⌘, ⌥ eller ⌃.";
+"invalid" = "Bruk F1–F20, eller en bokstav eller et tall sammen med ⌘, ⌥ eller ⌃.";
 "taken" = "Snarveien er utilgjengelig. Prøv en annen.";
 "reset" = "Nullstill";
 "resetAll" = "Gjenopprett standardinnstillinger…";

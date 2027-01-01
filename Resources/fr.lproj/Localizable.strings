@@ -33,7 +33,7 @@
 "startReadingFrom" = "Début de la lecture";
 "record" = "Enregistrer un raccourci";
 "press" = "Tapez le raccourci…";
-"invalid" = "Utilisez une lettre ou un chiffre avec ⌘, ⌥ ou ⌃.";
+"invalid" = "Utilisez F1–F20, ou une lettre ou un chiffre avec ⌘, ⌥ ou ⌃.";
 "taken" = "Raccourci indisponible. Essayez-en un autre.";
 "reset" = "Réinitialiser";
 "resetAll" = "Rétablir les réglages par défaut…";

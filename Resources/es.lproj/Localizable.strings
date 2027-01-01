@@ -33,7 +33,7 @@
 "startReadingFrom" = "Empezar a leer desde";
 "record" = "Grabar atajo";
 "press" = "Pulsa un atajo…";
-"invalid" = "Usa una letra o un número con ⌘, ⌥ o ⌃.";
+"invalid" = "Usa F1–F20, o una letra o un número con ⌘, ⌥ o ⌃.";
 "taken" = "Atajo no disponible. Prueba otro.";
 "reset" = "Restablecer";
 "resetAll" = "Restaurar ajustes por omisión…";

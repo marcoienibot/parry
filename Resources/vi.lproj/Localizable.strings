@@ -33,7 +33,7 @@
 "startReadingFrom" = "Bắt đầu đọc từ";
 "record" = "Ghi phím tắt";
 "press" = "Nhấn phím tắt…";
-"invalid" = "Dùng một chữ cái hoặc chữ số cùng với ⌘, ⌥ hoặc ⌃.";
+"invalid" = "Dùng F1–F20, hoặc một chữ cái hoặc chữ số cùng với ⌘, ⌥ hoặc ⌃.";
 "taken" = "Phím tắt không khả dụng. Hãy thử phím tắt khác.";
 "reset" = "Đặt lại";
 "resetAll" = "Khôi phục mặc định…";

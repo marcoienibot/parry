@@ -33,7 +33,7 @@
 "startReadingFrom" = "Lukemisen aloituskohta";
 "record" = "Tallenna oikotie";
 "press" = "Paina näppäinoikotietä…";
-"invalid" = "Käytä kirjainta tai numeroa yhdessä näppäimen ⌘, ⌥ tai ⌃ kanssa.";
+"invalid" = "Käytä näppäintä F1–F20 tai kirjainta tai numeroa yhdessä näppäimen ⌘, ⌥ tai ⌃ kanssa.";
 "taken" = "Oikotie ei ole käytettävissä. Kokeile toista.";
 "reset" = "Nollaa";
 "resetAll" = "Palauta oletusasetukset…";

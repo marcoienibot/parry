@@ -33,7 +33,7 @@
 "startReadingFrom" = "Börja läsa från";
 "record" = "Spela in kortkommando";
 "press" = "Tryck på ett kortkommando…";
-"invalid" = "Använd en bokstav eller siffra tillsammans med ⌘, ⌥ eller ⌃.";
+"invalid" = "Använd F1–F20, eller en bokstav eller siffra tillsammans med ⌘, ⌥ eller ⌃.";
 "taken" = "Kortkommandot är inte tillgängligt. Prova ett annat.";
 "reset" = "Nollställ";
 "resetAll" = "Återställ förval…";

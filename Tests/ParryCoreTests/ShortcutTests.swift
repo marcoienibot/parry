@@ -123,6 +123,47 @@ import Testing
     #expect(key.register(binding))
 }
 
+@Test @MainActor func recordingAcceptsFunctionKeysAndEscapeOrSpaceWithAModifier() throws {
+    _ = NSApplication.shared
+    func event(_ code: Int, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+        let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true))
+        key.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+        return try #require(NSEvent(cgEvent: key))
+    }
+    for (code, flags, modifiers, name) in [
+        (kVK_F1, .function, 0, "F1"), (kVK_F11, .function, 0, "F11"), (kVK_F17, .function, 0, "F17"), (kVK_F20, .function, 0, "F20"),
+        (kVK_F5, [.function, .shift], shiftKey, "⇧F5"), (kVK_F13, [.function, .control, .command], controlKey | cmdKey, "⌃⌘F13"),
+        (kVK_Escape, .option, optionKey, "⌥Esc")
+    ] as [(Int, NSEvent.ModifierFlags, Int, String)] {
+        let shortcut = try #require(Shortcut(event: event(code, flags)))
+        #expect(shortcut == Shortcut(code: UInt32(code), modifiers: UInt32(modifiers)))
+        #expect(shortcut.description == name)
+    }
+    // The name of Space depends on the language.
+    let space = try #require(Shortcut(event: event(kVK_Space, [.control, .shift])))
+    #expect(space == Shortcut(code: UInt32(kVK_Space), modifiers: UInt32(controlKey | shiftKey)))
+    #expect(space.description.last?.isWhitespace == false)
+    for flags in [[], .shift] as [NSEvent.ModifierFlags] {
+        for code in [kVK_Escape, kVK_Space, kVK_ANSI_A] { #expect(try Shortcut(event: event(code, flags)) == nil) }
+    }
+    for code in [kVK_LeftArrow, kVK_Tab] { #expect(try Shortcut(event: event(code, .option)) == nil) }
+
+    let reader = Reader(store: TestDefaults())
+    reader.beginRecording()
+    NSApp.sendEvent(try event(kVK_Space, []))
+    #expect(reader.recording && reader.shortcutError == L("invalid"))
+    NSApp.sendEvent(try event(kVK_F19, .function))
+    // Another app on this Mac can already use F19.
+    #expect(reader.registeredShortcut?.code == UInt32(kVK_F19) || reader.shortcutError == L("taken"))
+    let registered = reader.registeredShortcut
+    for flags in [[], .shift] as [NSEvent.ModifierFlags] {
+        reader.beginRecording()
+        NSApp.sendEvent(try event(kVK_Escape, flags))
+        #expect(!reader.recording && reader.shortcutError == nil)
+        #expect(reader.registeredShortcut == registered)
+    }
+}
+
 @Test func menuStatusShowsOnlyUsableShortcutsAndPrioritizesReading() {
     let keys = "⌥⌘R"
     let failure = MenuStatus(reading: false, recording: false, accessWarning: L("missing"), shortcut: nil, feedback: nil)

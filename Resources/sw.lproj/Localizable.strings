@@ -33,7 +33,7 @@
 "startReadingFrom" = "Mwanzo wa kusoma";
 "record" = "Rekodi njia ya mkato";
 "press" = "Bonyeza vitufe vya njia ya mkato…";
-"invalid" = "Tumia herufi au tarakimu pamoja na ⌘, ⌥ au ⌃.";
+"invalid" = "Tumia F1–F20, au herufi au tarakimu pamoja na ⌘, ⌥ au ⌃.";
 "taken" = "Njia hii ya mkato haipatikani. Jaribu nyingine.";
 "reset" = "Weka upya";
 "resetAll" = "Rejesha mipangilio chaguomsingi…";

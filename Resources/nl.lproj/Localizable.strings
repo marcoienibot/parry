@@ -33,7 +33,7 @@
 "startReadingFrom" = "Begin met voorlezen vanaf";
 "record" = "Leg toetscombinatie vast";
 "press" = "Druk op een toetscombinatie…";
-"invalid" = "Gebruik een letter of cijfer met ⌘, ⌥ of ⌃.";
+"invalid" = "Gebruik F1–F20, of een letter of cijfer met ⌘, ⌥ of ⌃.";
 "taken" = "Toetscombinatie niet beschikbaar. Probeer een andere.";
 "reset" = "Stel opnieuw in";
 "resetAll" = "Herstel standaardinstellingen…";

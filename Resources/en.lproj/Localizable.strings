@@ -33,7 +33,7 @@
 "startReadingFrom" = "Start reading from";
 "record" = "Record shortcut";
 "press" = "Press a shortcut…";
-"invalid" = "Use a letter or number with ⌘, ⌥ or ⌃.";
+"invalid" = "Use F1–F20, or a letter or number with ⌘, ⌥ or ⌃.";
 "taken" = "Shortcut unavailable. Try another.";
 "reset" = "Reset";
 "resetAll" = "Restore Defaults…";

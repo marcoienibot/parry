@@ -33,7 +33,7 @@
 "startReadingFrom" = "Lasīšanas sākums";
 "record" = "Ierakstīt saīsni";
 "press" = "Nospiediet saīsni…";
-"invalid" = "Izmantojiet burtu vai ciparu kopā ar ⌘, ⌥ vai ⌃.";
+"invalid" = "Izmantojiet F1–F20 vai burtu vai ciparu kopā ar ⌘, ⌥ vai ⌃.";
 "taken" = "Saīsne nav pieejama. Izmēģiniet citu.";
 "reset" = "Atiestatīt";
 "resetAll" = "Atjaunot noklusējuma iestatījumus…";

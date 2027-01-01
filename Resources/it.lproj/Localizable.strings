@@ -33,7 +33,7 @@
 "startReadingFrom" = "Inizia a leggere da";
 "record" = "Registra scorciatoia";
 "press" = "Premi una combinazione di tasti…";
-"invalid" = "Usa una lettera o un numero insieme a ⌘, ⌥ o ⌃.";
+"invalid" = "Usa F1–F20, oppure una lettera o un numero insieme a ⌘, ⌥ o ⌃.";
 "taken" = "Scorciatoia non disponibile. Provane un’altra.";
 "reset" = "Ripristina";
 "resetAll" = "Ripristina impostazioni predefinite…";

@@ -33,7 +33,7 @@
 "startReadingFrom" = "Felolvasás kezdete";
 "record" = "Billentyűparancs rögzítése";
 "press" = "Nyomja le a billentyűket…";
-"invalid" = "Használjon betűt vagy számot a ⌘, ⌥ vagy ⌃ billentyűvel együtt.";
+"invalid" = "Használjon funkcióbillentyűt (F1–F20), vagy betűt vagy számot a ⌘, ⌥ vagy ⌃ billentyűvel együtt.";
 "taken" = "A billentyűparancs nem érhető el. Próbáljon másikat.";
 "reset" = "Alaphelyzet";
 "resetAll" = "Alapbeállítások visszaállítása…";

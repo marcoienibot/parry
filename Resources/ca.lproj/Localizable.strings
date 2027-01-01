@@ -33,7 +33,7 @@
 "startReadingFrom" = "Comença a llegir des de";
 "record" = "Enregistra una drecera";
 "press" = "Prem una drecera…";
-"invalid" = "Fes servir una lletra o un número amb ⌘, ⌥ o ⌃.";
+"invalid" = "Fes servir F1–F20, o una lletra o un número amb ⌘, ⌥ o ⌃.";
 "taken" = "La drecera no està disponible. Prova’n una altra.";
 "reset" = "Restableix";
 "resetAll" = "Restaura els valors per omissió…";

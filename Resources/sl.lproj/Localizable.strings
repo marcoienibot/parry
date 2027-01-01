@@ -33,7 +33,7 @@
 "startReadingFrom" = "Začetek branja";
 "record" = "Posnemi bližnjico";
 "press" = "Pritisnite bližnjico…";
-"invalid" = "Uporabite črko ali številko skupaj s tipko ⌘, ⌥ ali ⌃.";
+"invalid" = "Uporabite F1–F20 ali črko oziroma številko skupaj s tipko ⌘, ⌥ ali ⌃.";
 "taken" = "Bližnjica ni na voljo. Poskusite drugo.";
 "reset" = "Ponastavi";
 "resetAll" = "Obnovi privzete nastavitve\U00A0…";
