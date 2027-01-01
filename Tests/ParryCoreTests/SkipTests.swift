@@ -213,7 +213,7 @@ private func storyteller() throws -> FakeHelper {
 }
 
 @Test(.enabled(if: hasAudioOutput)) @MainActor func skippingToAShortLineKeepsThePauseAfterIt() async throws {
-    let helper = try storyteller(), engine = SpeechEngine(contents: helper.contents)
+    let helper = try storyteller(), engine = SpeechEngine(files: helper.files)
     defer {
         engine.stop()
         helper.remove()
