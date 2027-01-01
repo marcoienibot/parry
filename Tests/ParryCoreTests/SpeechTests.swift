@@ -954,6 +954,54 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test(arguments: [
+    ("**Note:** use **bold**, *italic* or ***both***.", "Note: use bold, italic or both."),
+    ("## Get started\r\nIt works. **It is\nfast. It is small.** (**Really**!)", " Get started\r\nIt works. It is\nfast. It is small. (Really!)"),
+    ("* **First:** milk\n  * _eggs_\n1. **1905**, *5 €*", "• First: milk\n  • _eggs_\n1. 1905, 5 €"),
+    ("这是**重要**的。 (a)**b** **α** *β*", "这是重要的。 (a)b α β"),
+])
+func speechLeavesOutTheSignsOfMarkdown(source: String, expected: String) {
+    let text = SpeechPhrases.hidingMarkdown(in: source)
+    #expect(text.utf16.count == source.utf16.count)
+    #expect(text.replacing("\u{2005}", with: "") == expected)
+}
+
+@Test(arguments: ["#1, C#, 5 # and #swift", "2 * 3 * 4, 2*3*4 and 2**3**4", "*.txt or *.md, **/*.js and a/**/b/**/c", "a 5* hotel, 4* food, $9* or Free*",
+                  "SELECT *, COUNT(*) FROM a", "f(*args, **kwargs) or f(*args)", "int *p = *q; a *= 2; b *= 3", "f**k and s***t", "'*' and ‘*’, `*` and `**`",
+                  "(a+b)*(c+d)*(e+f)", "α*β*γ and ५*६*७", "\"$*\" or *a\nb\nc\nd*",
+                  "__init__ and `code`", "an *open sign\n\nand another* one", "***"])
+func speechKeepsOtherStarsAndHashes(source: String) {
+    #expect(SpeechPhrases.hidingMarkdown(in: source) == source)
+}
+
+@Test(arguments: ["Smith *et al.*, 2019 showed it.", "It was sold by **Acme Inc.**, which closed."])
+func speechGoesOnAfterAnAbbreviationInItalics(source: String) {
+    #expect(SpeechPhrases(SpeechPhrases.hidingMarkdown(in: source)).map(spoken) == SpeechPhrases(source.filter { $0 != "*" }).map(spoken))
+}
+
+@Test @MainActor func skippingWithinBoldTextDoesNotReachItsSigns() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let text = "# News\n\n**It rained. The river rose.** We left."
+    var spoken = [String]()
+    engine.speak(text, provider: .system, voice: "", speed: 1) { spoken.append((text as NSString).substring(with: $0)) } completion: { _ in }
+    for _ in 1...3 { engine.skip(forward: true) }
+    #expect(spoken == ["It", "The", "We"])
+    engine.skip(forward: false)
+    try #require(try await eventually { voice.queue.count == 2 })
+    #expect(voice.queue.map { $0.speechString.replacing("\u{2005}", with: "") }
+        == [" News\n\nIt rained. The river rose. We left.", "The river rose. We left."])
+}
+
+@Test @MainActor func macVoicesDoNotNameTheFirstBullet() {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    for text in ["* milk\n* eggs", "\n • milk\n• eggs"] {
+        engine.speak(text, provider: .system, voice: "", speed: 1) { _ in } completion: { _ in }
+        #expect(voice.queue.last?.speechString == "milk\n• eggs")
+    }
+}
+
 @Test func speechRewritesLongLeadersWithoutBacktracking() {
     for mark in [".", "…", "...…"] {
         let title = "Contents " + String(repeating: mark, count: 200)
@@ -1304,7 +1352,10 @@ private let macVoiceReports: [(voice: String, text: String, reported: [ClosedRan
      ["התוכי", "הוא", "ציפור", "ירוקה", "והוא", "מדבר.", "מדבר."]),
     ("fi-FI.Satu", "Linnut\(mark) ovat vihreitä. Ne lentävät\(mark), ja laulavat\(mark).",
      [17...21, 26...29, 31...38, 40...41, 43...52, 56...56, 58...59, 61...68, 72...72],
-     ["Linnut", "ovat", "vihreitä.", "Ne", "lentävät", "ja", "laulavat"])
+     ["Linnut", "ovat", "vihreitä.", "Ne", "lentävät", "ja", "laulavat"]),
+    ("fi-FI.Satu", "• Osta maitoa kaupasta\n• Soita äidille\n• Lue uusi kirja\n• Käy lenkillä",
+     [19...22, 24...29, 31...37, 41...45, 47...54, 58...59, 61...64, 66...69, 73...76, 78...86],
+     ["Osta", "maitoa", "kaupasta", "Soita", "äidille", "Lue", "uusi", "kirja", "Käy", "lenkillä"])
 ]
 private let mark = "\u{2005}\u{2005}\u{2005}"
 

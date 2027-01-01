@@ -143,6 +143,24 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         self.offset = offset
     }
 
+    /// Kokoro and some Mac voices name the signs of “**bold**”, “## Title” and “* item”. In “5*”, “*.txt”, “2 * 3” and “#1”, they should.
+    static func hidingMarkdown(in text: String) -> String {
+        let result = NSMutableString(string: text)
+        // Beside a letter it’s another sign, except in Chinese, Japanese and Korean, which have no spaces around bold text.
+        let letter = #"\p{L}\p{M}\p{N}&&[^\u2E80-\uFFFF]"#
+        // Bold text can go on for two more lines. Two stars that are farther apart, as in code, aren't a pair.
+        let body = #"(?:(?!\1).)*?(?:\R(?!\h*\R)(?:(?!\1).)*?){0,2}[^\s*(]"#
+        let emphasis = #"(?<![*$\#(letter)])(?!(?<=["'`‘“])\*+["'`’”]|(?<=[)\]])\*[^*])(\*{1,3})(?=[^\s*.,/)=])(?=\#(body)(\1)(?![*\#(letter)]))"#
+        for pattern in [emphasis, #"(?m)^\h*(#{1,6})(?=\h)"#] {
+            for match in try! NSRegularExpression(pattern: pattern).matches(in: text, range: NSRange(0..<result.length)) {
+                for sign in (1..<match.numberOfRanges).map(match.range) {
+                    result.replaceCharacters(in: sign, with: String(repeating: "\u{2005}", count: sign.length))
+                }
+            }
+        }
+        return result.replacingOccurrences(of: #"(?m)^(\h*)\*(?=\h)"#, with: "$1•", options: .regularExpression, range: NSRange(0..<result.length))
+    }
+
     /// Keep word offsets in UTF-16 and Mac voice offsets in UTF-8. A line separator also
     /// keeps Kokoro from treating “Saturn V.[45] Seeing this” as the name “V. Seeing”.
     static func hidingCitations(in text: String, with first: String = " ") -> String {
@@ -300,7 +318,9 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 // Mandarin uses no spaces between words. Bound it by sentence length.
                 tokenLength = isIdeographic ? 0 : tokenLength + weight
                 if "。！？।".contains(current) { return end }
-                let atSpace = end == remaining.endIndex || isSpace(remaining[end])
+                // In “*et al.*, 2019”, only the hidden sign is between the marks.
+                let next = remaining[end...].drop { $0 == "\u{2005}" }.first
+                let atSpace = next.map { isSpace(remaining[end]) && !",;:)]”»".contains($0) } ?? true
                 if atSpace, current.isPunctuation, let (previous, token) = sentenceWords(endingAt: end) {
                     keepTogether = item.map { token == "\($0)." && remaining[..<end] == token } == true
                         || SpeechAbbreviation.continues(token, after: previous, before: self.word(after: end), in: language)
