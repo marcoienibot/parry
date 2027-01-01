@@ -105,6 +105,10 @@ enum CaptureAccessibility {
             if let page = CapturePage.read(path: hitPath, at: point, character: character, detail: detail) {
                 return .complete(.found(page))
             }
+            if let hit, CapturePDF.isDocument(hit),
+               let result = $deadline.withValue(.now + .milliseconds(750), operation: {
+                   CapturePDF.pointed(at: point, in: hit, detail: detail)
+               }) { return .complete(result) }
             for element in hitPath {
                 guard !Task.isCancelled else { return .complete(.blocked) }
                 let index = element == hit ? character : element.range(at: point)?.location

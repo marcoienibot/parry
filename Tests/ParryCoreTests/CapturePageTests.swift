@@ -1551,7 +1551,7 @@ private final class Focus: NSView {
         <ul id=list><li>First <b>bold</b> item that is so long that it goes on in a second row<li><a href="#x">Linked</a><li>Last</ul>
         <ol id=ten start=10><li>Tenth<li>I</ol><ol id=kanji style="list-style: cjk-ideographic"><li>Whole</ol><ul id=arrow class=arrow><li>Pointed</ul>
         <p id=wrap style="width: 150px">Some green parrots flew <a href="#x">over the quiet harbor</a> before it <b>dawned</b></p>
-        <p id=fields>Name <input value=and> and <textarea>or</textarea> or so</p>
+        <p id=fields>Name <input size=4 value=and> and <textarea cols=4>or</textarea> or so</p>
         <div id=blocks>Code <div><input value=done></div><div>done</div><textarea style="display: block">here</textarea><div>here too</div></div>
         <table><tr>\n<td id=cell>Rome</td>\n<td><p>Sunny</p></td></tr>\n<tr>\n<td><p>Oslo</p></td>\n<td id=last>Snowy</table><div id=top></div>
         <script>

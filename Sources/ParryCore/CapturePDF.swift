@@ -1,0 +1,125 @@
+import ApplicationServices
+import Foundation
+
+/// PDFKit answers a hit test with the document. Its text elements have places, but can leave out
+/// whole sentences around links. Only the page has the text in reading order.
+enum CapturePDF {
+    static func isDocument(_ element: AXUIElement) -> Bool {
+        element.value(kAXSubroleAttribute) as? String == "AXSharedDocumentContainer"
+    }
+
+    // Asking for AXNextContentSibling scrolls PDFKit to that page.
+    private static func pages(in document: AXUIElement, from index: Int, count: Int = 8) -> [AXUIElement] {
+        var raw: CFArray?
+        guard (try? CaptureAccessibility.checkTime()) != nil,
+              AXUIElementCopyAttributeValues(document, kAXChildrenAttribute as CFString, index, count, &raw) == .success
+        else { return [] }
+        return raw as? [AXUIElement] ?? []
+    }
+
+    private static func visiblePages(in document: AXUIElement) -> [AXUIElement] {
+        // PDFKit can leave the visible list empty until someone asks for a page.
+        // Hidden pages can report the same positions as the visible one.
+        _ = pages(in: document, from: 0, count: 1)
+        return document.value(kAXVisibleChildrenAttribute) as? [AXUIElement] ?? []
+    }
+
+    static func pointed(at point: CGPoint, in document: AXUIElement, detail: CaptureDetail) -> CaptureResult? {
+        guard let page = visiblePages(in: document).first(where: { $0.frame?.contains(point) == true }),
+              var number = page.value("AXPageIndex") as? Int else { return nil }
+        let text = NSMutableString(capacity: 0)
+        var sources = [TextSource](), head: Passage?, start = 0
+        var batch = [page]
+        while let current = batch.popLast(), current.role == "AXPage", current.value("AXPageIndex") as? Int == number {
+            guard (try? current.isProtected) == false else {
+                if head == nil { return .blocked }
+                break
+            }
+            guard let string = pageText(current) else { break }
+            if text.length > 0 { text.append("\n\n") }
+            let offset = text.length
+            text.append(string)
+            // The page replaces wraps with spaces. Restore them where a text has just one place on this page.
+            let flat = NSMutableString(string: string.replacingOccurrences(of: "\n", with: " "))
+            var end = 0
+            let covered = walk(current) { element, role, frame in
+                // A form field can sit between two labels in one text element.
+                guard role == kAXStaticTextRole else {
+                    return current == page && role != kAXImageRole && frame?.contains(point) == true
+                }
+                guard head == nil ? frame?.contains(point) != false : !sources.isEmpty,
+                      let run = element.value(kAXValueAttribute) as? String, !run.isEmpty else { return false }
+                if head == nil {
+                    guard let line = pointedLine(at: point, in: element, text: run as NSString, detail: detail) else { return false }
+                    head = line
+                }
+                let match = run.replacingOccurrences(of: "\n", with: " ")
+                let place = flat.range(of: match, options: .literal)
+                guard place.length > 0, place.location >= end,
+                      flat.range(of: match, options: [.literal, .backwards]) == place else { return false }
+                end = NSMaxRange(place)
+                let location = offset + place.location
+                text.replaceCharacters(in: NSRange(location: location, length: place.length), with: run)
+                if sources.isEmpty, let head { start = location + head.sources[0].location }
+                sources.append(TextSource(element: element, text: run, location: 0, start: location - start, pdfPage: current))
+                return false
+            }
+            if covered { return .blocked }
+            guard !sources.isEmpty, text.length - start < (detail.isHover ? 20_000 : 200_000) else { break }
+            number &+= 1
+            if batch.isEmpty { batch = pages(in: document, from: number).reversed() }
+        }
+        guard var head else { return nil }
+        // A repeated heading still has a line, even when we can't tell where to continue.
+        if sources.isEmpty {
+            head.sources[0].pdfPage = page
+            return .found(head)
+        }
+        var result = Passage(text: text.substring(from: start), lines: head.lines)
+        result.pointedCharacter = head.pointedCharacter
+        result.sources = sources
+        return .found(result)
+    }
+
+    private static func pageText(_ page: AXUIElement) -> String? {
+        guard let count = page.value(kAXNumberOfCharactersAttribute) as? Int, (1...65_536).contains(count) else { return nil }
+        var range = CFRange(location: 0, length: count)
+        guard let parameter = AXValueCreate(.cfRange, &range),
+              let text = page.value(kAXAttributedStringForRangeParameterizedAttribute, parameter) as? NSAttributedString,
+              text.length == count else { return nil }
+        // PDFKit can represent a scan with just an object replacement character.
+        let string = text.string
+        return string.contains { !$0.isWhitespace && $0 != "\u{FFFC}" } ? string : nil
+    }
+
+    private static func walk(_ page: AXUIElement, until stop: (AXUIElement, String, CGRect?) -> Bool) -> Bool {
+        var pending = [page], seen = Set<AXUIElement>()
+        while let element = pending.popLast(), seen.count < 16_384, (try? CaptureAccessibility.checkTime()) != nil {
+            guard seen.insert(element).inserted, let attributes = try? element.pageAttributes() else { continue }
+            if attributes.role == "AXPage" || CapturePage.containers.contains(attributes.role) {
+                if let children = element.value(kAXChildrenAttribute) as? [AXUIElement] {
+                    pending.append(contentsOf: children.reversed())
+                }
+            } else if stop(element, attributes.role, attributes.frame) { return true }
+        }
+        return false
+    }
+
+    // AXRangeForPosition can return an enormous range starting at zero, even on a later line.
+    private static func pointedLine(at point: CGPoint, in element: AXUIElement, text: NSString, detail: CaptureDetail) -> Passage? {
+        var start = 0, closest = CGFloat.infinity, best: (NSRange, CGRect)?
+        while start < text.length, (try? CaptureAccessibility.checkTime()) != nil {
+            let line = text.lineRange(for: NSRange(location: start, length: 0))
+            start = NSMaxRange(line)
+            let ink = CapturePage.visible(line, in: text)
+            guard ink.length > 0, let box = element.bounds(for: ink), box.insetBy(dx: -3, dy: -3).contains(point) else { continue }
+            let distance = box.width < box.height ? abs(box.midX - point.x) : abs(box.midY - point.y)
+            if box.contains(point) { best = (ink, box); break }
+            if distance < closest { closest = distance; best = (ink, box) }
+        }
+        guard let (ink, box) = best else { return nil }
+        let line = CaptureLayout.singleLine(text: text.substring(with: ink), start: ink.location, frame: box,
+                                            detail: detail, in: element, bounds: element.bounds)
+        return detail.startAtWord ? line.locatingWord(under: point) : line
+    }
+}

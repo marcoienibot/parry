@@ -11,7 +11,7 @@ enum CapturePage {
     private static let superscript = "AXSuperscriptStyleGroup"
     private static let documents: Set<String> = ["AXWebArea", "AXDocument", "AXPDFDocument"]
     private static let editable: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
-    private static let containers: Set<String> = [
+    static let containers: Set<String> = [
         kAXGroupRole, "AXLink", "AXHeading", "AXParagraph", "AXSection", "AXArticle",
         kAXListRole, "AXListItem", kAXTableRole, kAXRowRole, kAXCellRole, kAXScrollAreaRole
     ]

@@ -13,6 +13,7 @@ public struct CaptureDetail: Sendable, Equatable {
     /// Only text from an image needs its words measured before reading.
     let measureWords: Bool
     package var startAtWord = false
+    package var isHover = false
 }
 
 package enum CaptureResult: Sendable {
