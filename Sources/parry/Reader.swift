@@ -694,6 +694,8 @@ struct Dwell {
     func lookup(for trigger: Trigger, pointedApp: @escaping () -> ReadingTarget? = { nil },
                 fetch: @escaping () async -> CaptureResult) {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        // Headphones can disconnect before the text is found.
+        let output = speech.output
         pendingRead?.cancel()
         notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
@@ -709,7 +711,7 @@ struct Dwell {
             self.pendingRead = nil
             let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == front
             if sameApp, case .found(let passage) = result, self.dwell.remember(passage, trigger: trigger) {
-                self.play(passage, trigger: trigger, source: .external)
+                self.play(passage, trigger: trigger, source: .external, output: output)
                 return
             }
             if self.playing == nil { self.active = nil }
@@ -818,7 +820,7 @@ struct Dwell {
     }
 
     private func play(_ passage: Passage, trigger: Trigger, source: PlaybackSource,
-                      previewSelection: NSRange? = nil, previewVoice: String? = nil) {
+                      previewSelection: NSRange? = nil, previewVoice: String? = nil, output: SpeechEngine.Output? = nil) {
         // Kokoro's files can also be deleted in the Finder, or come back.
         if (provider == .kokoro) != (voices == speech.voices(for: .kokoro)) { refreshVoices() }
         generation &+= 1
@@ -838,7 +840,7 @@ struct Dwell {
         onStatusChange?()
         let current = generation
         speech.speak(passage.text, provider: provider, voice: previewVoice ?? voice, speed: speed,
-                     quality: preferences.quality) {
+                     quality: preferences.quality, output: output) {
             [weak self] range in
             // A picker preview can use a different language from the sample on screen.
             guard let self, self.generation == current, previewVoice == nil else { return }

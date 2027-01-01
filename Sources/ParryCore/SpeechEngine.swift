@@ -60,7 +60,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
 
     /// Where a reading plays. macOS moves it to the speakers when headphones disconnect.
     var device: () -> AudioHardwareDevice? = { try? AudioHardwareSystem.shared.defaultOutputDevice }
-    private var recent: [(device: AudioHardwareDevice, uid: String?)] = []
+    public typealias Output = (device: AudioHardwareDevice, uid: String?)
+    public var output: Output? { device().map { ($0, try? $0.uid) } }
+    private var recent: [Output] = []
 
     public let files: KokoroFiles
     private let worker: SpeechWorker
@@ -140,8 +142,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         phrases = SpeechPhrases()
     }
 
+    /// Nothing is spoken if an earlier `output` has disconnected.
     public func speak(_ text: String, provider: SpeechProvider, voice: String, speed: Double,
-                      quality: KokoroQuality = .full,
+                      quality: KokoroQuality = .full, output: Output? = nil,
                       onRange: @escaping (NSRange) -> Void, completion: @escaping (SpeechResult) -> Void) {
         stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -150,6 +153,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         }
         self.onRange = onRange
         self.completion = completion
+        recent = [output].compactMap { $0 }
+        checkOutput()
+        guard self.completion != nil else { return }
         watchOutput()
         rate = min(1.6, max(0.6, speed))
         self.provider = provider
@@ -210,13 +216,12 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     /// macOS never keeps using a disconnected device, so the current one doesn't need a check.
     private func checkOutput() {
         // The same headphones have another ID after they come back.
-        let current = device().map { (device: $0, uid: try? $0.uid) }
+        let current = output
         if recent.contains(where: { $0.uid != current?.uid && (try? $0.device.isAlive) != true }) { return finish(.completed) }
         recent = recent.suffix(9) + [current].compactMap { $0 }
     }
 
     private func watchOutput() {
-        recent = []
         Task { [weak self, session] in
             while let self, self.session == session {
                 self.checkOutput()

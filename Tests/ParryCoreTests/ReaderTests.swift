@@ -1,6 +1,7 @@
 import AppKit
 import os
 @testable import ParryCore
+import CoreAudio
 import Testing
 @testable import parry
 
@@ -632,6 +633,67 @@ import Testing
     #expect(try await attempt(.hover, failure) == [nil, L("failed")])
     reader.settingsPageChanged()
     #expect(reader.feedback == nil)
+}
+
+@Test @MainActor func nothingIsReadIfTheHeadphonesGoWhileTheTextIsLookedFor() async throws {
+    _ = NSApplication.shared
+    let system = AudioHardwareSystem.shared, store = TestDefaults(), voice = SilentSynthesizer(), engine = SpeechEngine()
+    engine.synthesizer = voice
+    var preferences = Preferences.load(from: store)
+    preferences.provider = .system
+    preferences.save(to: store)
+    let reader = Reader(store: store, checkAccess: { _ in true }, speech: engine)
+    // Only this process sees these devices, and nothing plays on them.
+    func connect(_ uid: String = UUID().uuidString) throws -> AudioHardwareAggregateDevice {
+        try #require(try system.makeAggregateDevice(description: [kAudioAggregateDeviceUIDKey: uid, kAudioAggregateDeviceIsPrivateKey: 1]))
+    }
+    let speakers = try connect()
+    var headphones = speakers, current = speakers
+    engine.device = { current }
+    defer {
+        reader.stop()
+        try? system.destroyAggregateDevice(speakers)
+    }
+    /// Whether the voice starts if this happens during the lookup
+    func reads(_ trigger: Trigger = .shortcut, change: () async throws -> Void) async throws -> Bool {
+        reader.stop()
+        headphones = try connect()
+        current = headphones
+        let count = voice.queue.count, (answers, answer) = AsyncStream.makeStream(of: CaptureResult.self)
+        reader.lookup(for: trigger) { await answers.first { _ in true } ?? .blocked }
+        try await change()
+        answer.yield(.found(Passage(text: "It rained.")))
+        try #require(try await eventually { reader.canPause || reader.active == nil })
+        #expect(reader.canPause == (voice.queue.count > count))
+        return reader.canPause
+    }
+    func unplug() async throws {
+        current = speakers
+        try system.destroyAggregateDevice(headphones)
+        // macOS reports it a few milliseconds later.
+        try #require(try await eventually { (try? headphones.isAlive) != true })
+    }
+    for trigger in [Trigger.shortcut, .hover] {
+        #expect(try await !reads(trigger, change: unplug))
+        #expect(reader.notice.text == nil && reader.feedback == nil)
+    }
+    // A switch leaves the headphones connected.
+    #expect(try await reads { current = speakers })
+    try await unplug()
+    // The same headphones come back, with another ID.
+    #expect(try await reads {
+        let uid = try headphones.uid
+        try await unplug()
+        headphones = try connect(uid)
+        current = headphones
+    })
+    try await unplug()
+    // A canceled lookup changes nothing for a later one.
+    #expect(try await reads {
+        reader.pointerInteraction(.scrollWheel)
+        try await unplug()
+        reader.lookup(for: .hover) { .found(Passage(text: "It rained.")) }
+    })
 }
 
 @Test @MainActor func shortcutShowsThatSpeechIsComingUntilItStarts() async throws {
