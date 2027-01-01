@@ -76,6 +76,8 @@ struct SpeechPhrase {
             }
             spoken = SpeechNumber.spoken(spoken, in: language, isCut: isCut)
             spoken = SpeechNumber.measurements(in: spoken, locale: voice.language, isCut: isCut)
+            // eSpeak says “è” like “e”, so “Roma è bella” would sound like “Roma e bella”. “E'” is typed for “È”.
+            if language == "it" { spoken = spoken.replacing(#/(^|[\s(“"«]|c['’])(?:è|e['’]) /#.ignoresCase()) { $0.1 + "èh " } }
         }
         if let number {
             let prefix = voice.language == "zh-CN" ? SpeechMandarin.spoken("第" + number, isCut: (false, false)) + "，" : number + ", "

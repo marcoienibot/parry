@@ -497,7 +497,7 @@ func speechStillEndsSentencesAfterSimilarWords(language: String, sentences: [Str
     ("3", "for i in 1...5 { git diff main...feature }", nil), ("3", "See https://example.com/a...b?q=test", nil),
     ("3", "He said [...] “Well...” and left.", nil), ("3", "Really... ?", nil), ("45", "他说：等等……？", nil),
     ("3", "../a/b – c -- d", nil), ("28", "La Sra. de la Cruz", nil), ("30", "Il a pris le plan M. Ensuite", nil),
-    ("35", "Carlo E. Gadda", nil), ("35", "Il dott. è via.", nil), ("45", "你好，“世界。", "你好，世界。"),
+    ("35", "Carlo E. Gadda", nil), ("35", "Il dott. è via.", "Il dott. èh via."), ("45", "你好，“世界。", "你好，世界。"),
 ] as [(String, String, String?)])
 func speechRewritesPunctuationOnlyForSynthesis(id: String, source: String, expected: String?) throws {
     let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
@@ -1082,6 +1082,20 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
     let phrases = SpeechPhrases(words).map(\.text)
     #expect(phrases.joined(separator: " ") == words)
     #expect(phrases.allSatisfy { $0.count <= 120 && !$0.hasSuffix(".") })
+}
+
+@Test func speechTellsItalianIsFromAnd() throws {
+    let voice = try #require(SpeechVoice.kokoro.first { $0.language == "it" })
+    for (source, expected) in [
+        ("Roma è bella e grande.", "Roma èh bella e grande."),
+        ("È tardi, ma c’è tempo (è presto).", "èh tardi, ma c’èh tempo (èh presto)."),
+        ("E' tardi e C'È vento.", "èh tardi e C'èh vento."),
+        // eSpeak knows these.
+        ("Cos'è? Cioè, com’è fatto e dov'è? Non lo è.", "Cos'è? Cioè, com’è fatto e dov'è? Non lo è."),
+        ("La lettera 'e' viene dopo.", "La lettera 'e' viene dopo."),
+    ] {
+        #expect(SpeechPhrase(text: source, range: NSRange(location: 0, length: source.utf16.count)).spokenText(for: voice) == expected)
+    }
 }
 
 @Test func speechKeepsMandarinSentencesIntactWithoutSpaces() {
