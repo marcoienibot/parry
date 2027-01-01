@@ -54,10 +54,11 @@ struct SpeechRanges {
         character.isWhitespace || ".,:;!?…。，、：；！？।،؛؟\"'“”„‘’«»()[]（）「」『』•·—".contains(character)
     }
 
-    /// Drops the marks at the start, but not the decimal mark in “.5”.
+    /// Drops the marks at the start, but not the one that touches a number in “.5”, “—5%” or “($45)”. A dash alone marks an empty cell.
     static func withoutMarks(_ text: Substring) -> Substring {
-        let rest = text.drop(while: isMark)
-        guard rest.first?.isNumber == true, let mark = text[..<rest.startIndex].last, ".,".contains(mark) else { return rest }
+        let rest = text.allSatisfy { isMark($0) || "-–".contains($0) } ? "" : text.drop(while: isMark)
+        guard let first = rest.first, first.isNumber || first.isCurrencySymbol,
+              let mark = text[..<rest.startIndex].last, ".,—(".contains(mark) else { return rest }
         return text[text.index(before: rest.startIndex)...]
     }
 
@@ -85,6 +86,22 @@ struct SpeechRanges {
             if end > start { return end }
         }
         return start + limit
+    }
+
+    /// Where the cell that starts here ends, or where the next table starts. Voices would read a table without a pause.
+    static func cellEnd(in text: NSString, from start: Int, limit: Int = 50_000) -> Int? {
+        let window = NSRange(max(0, start - limit)..<min(text.length, start + limit))
+        func cell(in range: NSRange) -> NSRange? {
+            let match = text.range(of: SpeechPhrases.cell, options: .regularExpression, range: NSIntersectionRange(range, window))
+            return match.length > 0 ? match : nil
+        }
+        let next = cell(in: NSRange(start + (text.character(at: start) == 9 ? 1 : 0)..<NSMaxRange(window))) // A cell can start with its tab.
+        let row = text.lineRange(for: NSRange(location: start, length: 0)), end = NSMaxRange(row)
+        if let next, next.location < end { return next.location }
+        // Other text with a tab can go on in lowercase.
+        if end < NSMaxRange(window), cell(in: row) != nil,
+           text.range(of: "^\\p{Ll}", options: .regularExpression, range: NSRange(end..<text.length)).length == 0 { return end }
+        return next.map { text.lineRange(for: $0).location }
     }
 
     /// The words to highlight, or nil to keep the current one.

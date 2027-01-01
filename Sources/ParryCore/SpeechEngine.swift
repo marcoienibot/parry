@@ -286,7 +286,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private func utter() {
         isChangingSpeed = false
         while parts.count < 2, position < text.length {
-            let end = SpeechRanges.partEnd(in: text, from: position)
+            let end = SpeechRanges.cellEnd(in: text, from: position) ?? SpeechRanges.partEnd(in: text, from: position)
             var part = text.substring(with: NSRange(position..<end))[...]
             if position > 0 { part = SpeechRanges.withoutMarks(part) }
             position = end
