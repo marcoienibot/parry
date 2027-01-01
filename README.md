@@ -101,6 +101,7 @@ Click **Open System Settings** under **Accessibility**. If Safari is set to **As
 - In a text editor, select a few words and press **⌥⌘R**. When the app shares the selection, parry reads only those words, wherever the pointer is. Clear the selection and point to a word to read from there through wrapped lines, line breaks and blank lines.
 - **General → Start reading from** defaults to **Word**. Choose **Line** to start at the beginning of the line under the pointer. If parry can only locate the line, it starts there.
 - The play button in the parrot menu reads the selection, because opening the menu moves the pointer off your text.
+- Without a shortcut, select text, right-click it and choose **Services → Read with parry**. The app’s own menu has **Services** too. macOS hands over the text, so this also works before you give parry any permission. If parry has access to the app and finds the selection there in time, it highlights the words as well. The item is on from the start. To hide it or give it a shortcut, go to **System Settings → Keyboard → Keyboard Shortcuts… → Services**.
 - While parry reads, a banner near the bottom of the screen lets you pause, go back or on by a sentence, change the speed and stop. Drag it to another place, or drag an edge or corner to resize it. parry remembers both for each display. The banner changes the speed of the current reading only. If you don’t want the banner, turn off **General → Show controls while reading**.
 - The parrot menu also moves by a sentence and changes the speed, with or without the banner. While the menu is open, you can press **⌘[**, **⌘]**, **⌘-** and **⌘+** for that.
 - To take a break, click the pause button in the banner or in the parrot menu. The play button then goes on from the same place, and the stop button ends the reading. With the menu open, you can also press **⌘P** and **⌘S**. If you press the shortcut instead, parry starts a new reading. parry also pauses when your Mac goes to sleep or you switch to another user, but not when you just lock the screen. If you listened with headphones that aren’t connected again when you go on, the reading ends.
@@ -168,11 +169,11 @@ macOS can also read text aloud. Try both and keep the one that suits you.
 | --- | --- | --- |
 | **Start** | Point to a word or select text, then press **⌥⌘R**. | Select text, then press **⌥Esc**. |
 | **Without a selection** | Starts at the word or line you point to and continues from there. | [Reads the text items in the current window](https://support.apple.com/guide/mac-help/mh27448/mac). |
-| **Without a shortcut** | **Read on hover** starts at the word or line under the pointer. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
+| **Without a shortcut** | **Read on hover** starts at the word or line under the pointer. **Services → Read with parry** reads the selection. | [**Speak item under the pointer**](https://support.apple.com/guide/mac-help/spch638/mac) says what the pointer is over. |
 | **Highlight** | Current word or line, as a fill, outline or underline. | Words, sentences or both, each in its own color. Sentences can be underlined. Chrome didn't show it when we tried. |
 | **Controls** | Pause, change speed or move by sentence with the banner on the screen. Stop with the shortcut. | Pause, change speed or move by sentence with the on-screen controller. |
 | **Voices** | Installed Mac voices, except Siri voices, and Kokoro as an optional download. | Mac voices, including [Siri voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=192). |
-| **Permissions** | Accessibility, plus Screen Recording to read text in images. | None. |
+| **Permissions** | Accessibility, plus Screen Recording to read text in images. None for **Services**. | None. |
 
 To set up Read & Speak:
 

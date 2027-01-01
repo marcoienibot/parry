@@ -46,6 +46,15 @@ import Testing
     #expect(Onboarding.pending(in: store) == .access)
 }
 
+/// It stays closed when macOS starts parry just to read a text from the Services menu.
+@Test @MainActor func theIntroductionWaitsUntilSomeoneOpensTheApp() {
+    _ = NSApplication.shared
+    let store = TestDefaults(), app = AppDelegate(reader: Reader(store: store, checkAccess: { _ in false }), store: store)
+    #expect(!app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
+    #expect(app.onboarding?.progress.step == .voice && app.settings == nil)
+    app.onboarding?.close()
+}
+
 @Test @MainActor func problemsLeadToAStepOfTheOpenIntroduction() throws {
     let store = TestDefaults(), (app, window) = try openIntroduction(store)
     #expect(window.isVisible && window.progress.step == .voice)

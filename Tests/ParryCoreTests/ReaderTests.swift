@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import os
 @testable import ParryCore
 import Testing
@@ -573,6 +574,86 @@ import Testing
     #expect(reader.active == nil)
     #expect(reader.notice.text == L("empty"))
     #expect(!requestedAccess)
+}
+
+@Test @MainActor func aServiceReadsItsTextAndOnlyNeedsTheAppForTheHighlight() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null"), store = TestDefaults(.kokoro), pasteboard = NSPasteboard.withUniqueName()
+    var isAllowed = false
+    let reader = Reader(store: store, checkAccess: { _ in isAllowed }, speech: SpeechEngine(files: helper.files))
+    let app = AppDelegate(reader: reader, store: store)
+    defer {
+        reader.stop()
+        helper.remove()
+        pasteboard.releaseGlobally()
+    }
+    reader.showPermissions = { Issue.record("macOS already gave parry the text") }
+    func give(_ text: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        app.readText(pasteboard, userData: nil, error: nil)
+    }
+    // A second text replaces the first one, also while that one is paused.
+    for text in ["One two.", "Three four.", "Five six."] {
+        give(text)
+        #expect(try await eventually { reader.marked?.passage.text == text })
+        #expect(reader.active == .shortcut && reader.canPause && !reader.isPaused)
+        if text != "One two." { reader.togglePause() }
+    }
+    reader.read(" \n")
+    #expect(reader.marked?.passage.text == "Five six." && reader.isPaused)
+    // The older of two requests in a row never starts.
+    var starts = 0
+    let readings = reader.$active.dropFirst().removeDuplicates().sink { if $0 != nil { starts += 1 } }
+    for text in ["Seven.", "Eight."] { give(text) }
+    #expect(try await eventually { reader.marked?.passage.text == "Eight." })
+    #expect(starts == 1)
+    readings.cancel()
+
+    // Browsers part paragraphs in their own way.
+    let page = Passage(text: "One two.\n\nThree four.", isSelection: true)
+    for (text, access, spoken) in [("One two. \nThree four.", true, page.text), ("One two.Three four.", true, "One two.Three four."), ("One two.\nThree four.", false, "One two.\nThree four.")] {
+        isAllowed = access
+        reader.read(text) { .found(page) }
+        #expect(try await eventually { reader.marked?.passage.text == spoken }, "\(text) \(access)")
+    }
+}
+
+/// The text is there already, so whatever happens while parry looks for its place, the voice reads it.
+@Test(arguments: ["scroll", "click", "app switch", "sleep", "no answer", "highlight off", "shortcut"])
+@MainActor func aServiceNeverLosesItsTextToTheSearch(event: String) async throws {
+    _ = NSApplication.shared
+    let speech = SpeechEngine(), voice = SilentSynthesizer(), store = TestDefaults()
+    speech.synthesizer = voice
+    var preferences = Preferences()
+    preferences.provider = .system
+    if event == "highlight off" { preferences.scope = .off }
+    preferences.shortcut = Shortcut(code: UInt32(kVK_ANSI_7), modifiers: UInt32(optionKey | cmdKey | controlKey | shiftKey))
+    preferences.save(to: store)
+    let reader = Reader(store: store, checkAccess: { _ in true }, speech: speech)
+    reader.start()
+    defer { reader.stop() }
+    var searches = 0, answer: CheckedContinuation<CaptureResult, Never>?
+    reader.read("One two.") {
+        searches += 1
+        return await withCheckedContinuation { answer = $0 }
+    }
+    if event != "highlight off" { #expect(try await eventually { answer != nil }) }
+    switch event {
+    case "scroll": reader.pointerInteraction(.scrollWheel)
+    case "click": reader.pointerInteraction(.leftMouseDown)
+    case "app switch": reader.changedApp()
+    case "sleep": NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
+    case "shortcut": reader.toggle(at: .zero)
+    default: #expect(try await eventually { reader.canPause })
+    }
+    #expect(searches == (event == "highlight off" ? 0 : 1))
+    #expect(voice.queue.map(\.speechString) == (event == "shortcut" ? [] : ["One two."]))
+    #expect(reader.canPause == (event != "shortcut") && reader.isPaused == (event == "sleep"))
+    // A late answer starts nothing.
+    answer?.resume(returning: .found(Passage(text: "One two.", isSelection: true)))
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(voice.queue.count == (event == "shortcut" ? 0 : 1))
 }
 
 @Test @MainActor func onlyAShortcutExplainsNearThePointerThatNothingWasFound() async throws {

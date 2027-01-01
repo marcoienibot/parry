@@ -204,6 +204,8 @@ struct Dwell {
     lazy var requestPositions: @Sendable (Passage) async -> Void = { [capture] in await capture.requestPositions(of: $0) }
     private var pendingHover: Task<Void, Never>?
     private var pendingRead: Task<Void, Never>?
+    /// A text to read without a highlight if the search for it finds nothing or ends early
+    private var given: Passage?
     private var generation = 0
     /// Someone who knows parry probably gave it access before. An update can end that, but the old entry stays in System Settings and blocks a new one.
     private let lostAccess: Bool
@@ -507,7 +509,8 @@ struct Dwell {
 
     func changedApp() {
         resetHover()
-        if active == .hover || pendingRead != nil { stop() }
+        if active == .hover { stop() }
+        cancelLookup()
         // A shortcut starts explicit playback. Keep listening while working
         // in another app, without drawing over the newly active window.
         moveHighlight()
@@ -615,6 +618,7 @@ struct Dwell {
         guard let pendingRead else { return }
         pendingRead.cancel()
         self.pendingRead = nil
+        if readGiven() { return }
         if playing == nil { active = nil; notice.hide(); onStatusChange?() }
     }
 
@@ -677,6 +681,33 @@ struct Dwell {
         }
     }
 
+    /// Reads a selection that macOS hands over, also from an app that parry can't read.
+    /// Only the highlight needs to find it there, so the voice doesn't wait long for that.
+    func read(_ text: String, find: (() async -> CaptureResult)? = nil) {
+        guard text.contains(where: { !$0.isWhitespace }) else { return }
+        stop()
+        given = Passage(text: text, isSelection: true)
+        let detail = preferences.captureDetail, current = generation
+        let find = find ?? { [capture] in await capture.readResult(at: nil, allowOCR: false, detail: detail) }
+        let looks = preferences.scope != .off && checkAccess(ReadingTarget.frontmost?.bundleID)
+        lookup(for: .shortcut) {
+            func words(_ text: String) -> [Substring] { text.split(whereSeparator: \.isWhitespace) }
+            guard looks, case .found(let passage) = await find(), words(passage.text) == words(text) else { return .unavailable }
+            return .found(passage)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if generation == current { cancelLookup() }
+        }
+    }
+
+    private func readGiven() -> Bool {
+        guard let given else { return false }
+        dwell.remember(given, trigger: .shortcut)
+        play(given, trigger: .shortcut, source: .external)
+        return true
+    }
+
     func canRead(_ target: ReadingTarget?, trigger: Trigger) -> Bool {
         // Keep the original denial while a privacy pane or authentication dialog has focus.
         if trigger == .hover, let deniedApp, deniedApp.bundleID != target?.bundleID {
@@ -712,6 +743,7 @@ struct Dwell {
                 self.play(passage, trigger: trigger, source: .external)
                 return
             }
+            if self.readGiven() { return }
             if self.playing == nil { self.active = nil }
             self.notice.hide()
             // Confirm the window owner is actually denied before naming it.
@@ -822,6 +854,7 @@ struct Dwell {
         // Kokoro's files can also be deleted in the Finder, or come back.
         if (provider == .kokoro) != (voices == speech.voices(for: .kokoro)) { refreshVoices() }
         generation &+= 1
+        given = nil
         pendingHover?.cancel()
         // The sample has its own marker.
         marked = source == .sample ? nil : (passage, PositionFinder(passage), nil)
@@ -873,6 +906,7 @@ struct Dwell {
 
     func stop() {
         generation &+= 1
+        given = nil
         pendingRead?.cancel()
         pendingRead = nil
         pendingHover?.cancel()
