@@ -1148,7 +1148,7 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
     #expect(SpeechPhrases("Choose Option A.\nOption B is shut.").map(\.text) == ["Choose Option A.", "Option B is shut."])
     #expect(SpeechPhrases("I saw John Smith Sr.\nThe guests have arrived.").map(\.text) == ["I saw John Smith Sr.", "The guests have arrived."])
     // A word on the line above isn't a first name.
-    #expect(SpeechPhrases("A. Paris\nB. London\nC. Rome").map(\.text) == ["A. Paris\nB.", "London\nC. Rome"])
+    #expect(SpeechPhrases("A. Paris\nB. London\nC. Rome").map(\.text) == ["A. Paris\nB.", "London", "C. Rome"])
     let words = Array(repeating: "We saw U.S. officials with Jane A. Smith on Jan. 5 and", count: 6).joined(separator: " ")
     let phrases = SpeechPhrases(words).map(\.text)
     #expect(phrases.joined(separator: " ") == words)
@@ -1384,7 +1384,11 @@ func speechContinuesFromTheLastReportedWord(voice: String, text: String, reporte
             ["今天天气很好，我们打算一起去附近的公园散步。", "我们打算在今天下午一起去附近的公园散步。"])
     // A line break is only a good place in a text without punctuation.
     #expect(parts("It rained all day\nand the river rose. Then we\nleft the town.") == ["It rained all day\nand the river rose. ", "Then we\nleft the town."])
-    #expect(parts("Green parrots\nOld bridges\nWide rivers\nLong roads") == ["Green parrots\nOld bridges\nWide rivers\n", "Long roads"])
+    #expect(parts("green parrots\nold bridges\nwide rivers\nlong roads") == ["green parrots\nold bridges\nwide rivers\n", "long roads"])
+    // Voices don't pause at a line break, so a heading and a short item are parts of their own.
+    #expect(parts("We left.\r\nA heading\r\nIt rained.") == ["We left.\r\nA heading\r\n", "It rained."])
+    #expect(parts("Buy:\nMilk\nRye bread\nTea") == ["Buy:\nMilk\n", "Rye bread\n", "Tea"])
+    #expect(parts("to New\nYork, where Louis\nXIV was.") == ["to New\nYork, where Louis\nXIV was."])
     for number in ["-12345", "$12345", "€ 12345", "2026-12-27", "-.12345", ".12345"] {
         #expect(parts(String(repeating: "wave ", count: 7) + number).last == number)
     }
@@ -1641,6 +1645,22 @@ func macVoicesSkipLeadingMarksButKeepNumbers(text: String, spoken: String) {
     #expect(SpeechPhrases("“Are you coming with us today?”\n\nNobody (it seemed) replied.").map(\.end) == [.sentence, .sentence])
     let chinese = ["天气真好，", "我们一起去附近的超市买一些新鲜水果然后沿着河边的小路慢慢走回家给大家准备午饭吧。"]
     #expect(SpeechPhrases(chinese.joined()).map(\.end) == [.clause, .sentence])
+}
+
+@Test func speechPausesAfterShortLines() {
+    let source = "Read me:\r\nGetting started\r\nParrots can copy what other people\r\nsay to them.\r\nMilk 🥛\r\n“Rye bread”\r\nÉclairs"
+    let phrases = Array(SpeechPhrases(source))
+    #expect(phrases.map(spoken) == ["Read me: Getting started", "Parrots can copy what other people say to them.", "Milk 🥛", "“Rye bread”", "Éclairs"])
+    #expect(phrases.map(\.end) == [.clause, .sentence, .clause, .clause, .word])
+    #expect(highlighted(source).suffix(4) == ["Milk", "Rye", "bread", "Éclairs"])
+    // In a wrapped text, a line is only short if the next word didn't fit.
+    for wrapped in ["We flew from Rome to New\nYork and took the train to\nBoston with John and\nElizabeth-Charlotte.",
+                    "It was a\ngreen bird", "See Figure\n2 for the hours.", "Hello,\nWorld War\nII ended.", "It cost:\n€5\nMillion"] {
+        #expect(SpeechPhrases(wrapped, startsLine: true).map(\.text) == [wrapped])
+    }
+    // It's the end of a longer line if the reading starts at the word under the pointer.
+    #expect(SpeechPhrases("to New\nYork and took the train").map(\.text) == ["to New\nYork and took the train"])
+    #expect(SpeechPhrases("Milk\nEggs", startsLine: true).map(\.text) == ["Milk", "Eggs"])
 }
 
 /// 24 kHz samples, given as (seconds, level) runs, after an empty header.

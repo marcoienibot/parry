@@ -143,6 +143,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     private static let labels = #/(?:ref|réf|eq|fig|sec|vol|no|ch)s?|pp?|cf|vs|g/#
     private var remaining: Substring
     private var offset = 0
+    private let startsLine: Bool
     // Keep ordinary sentences intact. Only use the shorter, adaptive word
     // target when a long run has no sentence or clause break.
     private let sentenceLimit = 120
@@ -153,11 +154,12 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     private static let number = #/([1-9][0-9]{0,2})[.)]\h/#
 
     /// `language` is the two-letter code of the phonemizer. It decides which abbreviations are words.
-    /// `offset` is where the text starts in the one that is read.
-    init(_ text: String = "", language: String = "en", offset: Int = 0) {
+    /// `offset` is where the text starts in the one that is read, and `startsLine` whether that's known to be the start of a line.
+    init(_ text: String = "", language: String = "en", offset: Int = 0, startsLine: Bool = false) {
         remaining = Self.hidingCitations(in: text, with: "\u{2028}")[...]
         self.language = language
         self.offset = offset
+        self.startsLine = startsLine
     }
 
     /// Keep word offsets in UTF-16 and Mac voice offsets in UTF-8. A line separator also
@@ -283,6 +285,17 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return first.isNumber && itemNumber(in: line) != nil
     }
 
+    /// Whether `line` is a heading or an item that ends without a mark. In a wrapped text, the first word of `next`
+    /// wouldn't fit on it. Letters differ in width, so allow for a fifth. Nobody wraps at 20 letters.
+    /// “King Louis” goes on with “XIV”, and “€5” with “Million”.
+    static func isShort(_ line: some StringProtocol, before next: some StringProtocol) -> Bool {
+        let line = line.trimmingCharacters(in: .whitespacesAndNewlines), next = next.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = line.trimmingCharacters(in: delimiters).last, !last.isPunctuation,
+              next.trimmingCharacters(in: delimiters).first?.isUppercase == true else { return false }
+        return line.count + next.prefix { !$0.isWhitespace }.count < Swift.max(20, next.count * 4 / 5)
+            && next.range(of: #"^([VX]|[IVXLC]{2,}|([MB]|Tr)illi(on|ard)\p{L}*)\b"#, options: .regularExpression) == nil
+    }
+
     private mutating func boundary(item: Int?) -> String.Index {
         isCut = false
         var end = remaining.startIndex
@@ -303,6 +316,11 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
                 if current.isNewline, lineBreak || startsItem(remaining[end...]) { return end }
                 if current.isNewline, let last = remaining[..<end].dropLast().last, "-\u{2010}\u{AD}".contains(last) {
                     keepTogether = true
+                } else if current.isNewline {
+                    let text = remaining.base, last = remaining.index(before: end), line = text.lineRange(for: last..<last)
+                    // A reading can start at any word of a line, which only looks short then.
+                    if startsLine || line.lowerBound > text.startIndex,
+                       Self.isShort(text[line], before: text[text.lineRange(for: end..<end)]) { return end }
                 }
                 lineBreak = lineBreak || current.isNewline
                 // Articles and prepositions belong to the next word. “II” and small words in Hindi belong to the one before,

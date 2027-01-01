@@ -21,6 +21,8 @@ In Mandarin, Kokoro reads “上午10:30” as “上午十点三十分” and �
 
 In Spanish and Portuguese, Kokoro reads “n.º 5” as “número 5” and “1.º” and “2.ª” as ordinals. In Spanish it also reads “1.er” and “3.er” as “primer” and “tercer”. In Hindi it reads the decimals of amounts like “₹1,23,456.75”.
 
+All voices pause after a heading or another short line if the next one starts with a capital letter. Its first word would have fit on the short line, so the text isn’t just wrapped there. The line that a reading starts in doesn’t count, because it can start at any word.
+
 ## Comparing speech quality
 
 In **Reading → Quality**, use **Full precision** (the default) to avoid the rounding introduced by quantizing Kokoro's weights. **Less memory** uses the previous 8-bit model. To compare them, keep the same voice and speed, play the sample with **Listen**, switch quality and play it again. If a voice still sounds metallic, try another voice in the same language or try **Mac voices**.

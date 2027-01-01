@@ -166,7 +166,9 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         switch provider {
         case .system: utter()
         case .kokoro:
-            phrases = SpeechPhrases(text.substring(from: position), language: language, offset: position)
+            let line = text.lineRange(for: NSRange(location: position, length: 0))
+            phrases = SpeechPhrases(text.substring(from: position), language: language, offset: position,
+                                    startsLine: position > 0 && line.location == position)
             prefetch()
         }
     }
