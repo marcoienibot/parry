@@ -139,6 +139,7 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
     /// Keep word offsets in UTF-16 and Mac voice offsets in UTF-8. A line separator also
     /// keeps Kokoro from treating “Saturn V.[45] Seeing this” as the name “V. Seeing”.
     static func hidingCitations(in text: String, with first: String = " ") -> String {
+        let text = hidingPhonetics(in: text)
         var result = "", start = text.startIndex
         let bytes = text.utf8
         for i in bytes.indices where bytes[i] == UInt8(ascii: "[") && i > start {
@@ -194,6 +195,17 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
 
     private func isSpace(_ character: Character) -> Bool {
         character.isWhitespace || character == "\u{200B}"
+    }
+
+    /// Voices spell “[ˈlɪzbən]” and “/ˈlɪzbən/” sign by sign. Single sounds such as “[ə]” stay, and so does a text without other words.
+    private static func hidingPhonetics(in text: String) -> String {
+        let result = NSMutableString(string: text), sign = "[\u{250}-\u{2AF}ˈˌː]"
+        // At the start of a part, Mac voices don't get the “[”.
+        let spelling = #"(?:\[|\A)(?=[^\[\]\v]{4,80}\])[^\]]*?\#(sign)[^\]]*\]|(?<![^\s(（:：])/(?=[^/\[\]\v]{4,80}/)[^/]*?\#(sign)[^/]*/(?![^\s\p{P}]|/)"#
+        for match in try! NSRegularExpression(pattern: spelling).matches(in: text, range: NSRange(0..<result.length)) {
+            result.replaceCharacters(in: match.range, with: String(repeating: " ", count: match.range.length))
+        }
+        return result.rangeOfCharacter(from: .alphanumerics).length > 0 ? result as String : text
     }
 
     // Digits and Han characters can expand to several phonemes each.
