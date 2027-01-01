@@ -965,6 +965,48 @@ private func highlighted(_ source: String) -> [String] {
     }
 }
 
+@Test(arguments: [
+    ("See https://www.nytimes.com/2024/05/03/ai-voice.html now.", "See nytimes.com now."),
+    ("Read http://example.com/a?b=c&d=1#e. Then rest.", "Read example.com . Then rest."),
+    ("Is it https://example.com/a?b=c? Yes, “www.example.com/a”!", "Is it example.com ? Yes, “ example.com ”!"),
+    ("(see https://example.com/a) and https://en.wikipedia.org/wiki/Parrot_(bird), a page", "(see example.com ) and en.wikipedia.org , a page"),
+    ("Read [the docs](https://example.com/a_(b)?c=d). Then rest.", "Read [the docs] . Then rest."),
+    ("[https://a.com/b](https://a.com/b) and [b](https://b.com \"Title\")", "[ a.com ] and [b]"),
+    ("https://a.com/b https://b.com\nHTTPS://WWW.C.COM/d", "a.com b.com C.COM"),
+    ("http://localhost:3000/a and http://localhost:3000.", "localhost:3000 and localhost:3000."),
+    ("访问https://example.com/a查看，请看www.example.com。", "访问 example.com 查看，请看 example.com。"),
+    ("https://ru.wikipedia.org/wiki/Попугай 🦜", "ru.wikipedia.org 🦜"),
+    ("https://example.com/a是一个网站，我每天都看。", "example.com 是一个网站，我每天都看。"),
+    ("At https://example.com/help—not your password", "At example.com —not your password"),
+    ("Try https://a.org/x,https://b.org/y", "Try a.org , b.org"),
+    ("देखें https://example.com/a। फिर", "देखें example.com । फिर"),
+    ("انظر https://example.com/a، ثم https://example.com/b؛ هل https://example.com/c؟", "انظر example.com ، ثم example.com ؛ هل example.com ؟"),
+    ("[新闻](https://例子.测试/新闻) 今天", "[新闻] 今天"),
+])
+func speechReadsOnlyTheSiteOfAWebAddress(source: String, expected: String) {
+    let text = SpeechPhrases.hidingAddresses(in: source)
+    #expect(text.utf16.count == source.utf16.count)
+    #expect(text.split(whereSeparator: \.isWhitespace).joined(separator: " ") == expected)
+}
+
+@Test(arguments: ["https://www.example.com/a?b=c", "\nwww.example.com/a\n", "https://zh.wikipedia.org/wiki/中文", // A text of only one address
+                  "example.com, me@example.com, info@www.example.com, www.sales@shop.test and nytimes.com/a", "https:// and www. are prefixes", "file:///a/b.txt",
+                  "/var/www.example.com/index.html", "[docs](docs/a.md)", "items[0](x); a?.b ? c : d // e"])
+func speechReadsOtherAddressesInFull(source: String) {
+    #expect(SpeechPhrases.hidingAddresses(in: source) == source)
+}
+
+@Test func aLongWebAddressDoesNotCutItsSentence() {
+    let query = String(repeating: "&utm_source=newsletter", count: 300)
+    let source = "I bought it on https://www.amazon.com/dp/B08N5?ref=1\(query) last week, and it works. It was cheap."
+    let phrases = Array(SpeechPhrases(SpeechPhrases.hidingAddresses(in: source)))
+    #expect(phrases.map(spoken) == ["I bought it on amazon.com last week, and it works.", "It was cheap."])
+    #expect(phrases.flatMap(\.onsets).map { (source as NSString).substring(with: $0.range) }
+        == ["I", "bought", "it", "on", "amazon.com", "last", "week", "and", "it", "works", "It", "was", "cheap"])
+    // Only plain spaces are said as one, and the helper rejects more than 4096 bytes.
+    #expect(SpeechPhrases("a" + String(repeating: " \u{200B}", count: 2000) + "b").allSatisfy { spoken($0).utf8.count < 500 })
+}
+
 @Test func speechSendsTheOriginalWhenARewriteIsTooLong() {
     for start in ["a—b", "$1;a"] {
         let source = start + String(repeating: "\u{301}", count: 2045)

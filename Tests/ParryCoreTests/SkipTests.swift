@@ -162,6 +162,22 @@ private func words(_ ranges: [NSRange]) -> [String] { ranges.map { (story as NSS
     #expect(voice.queue.count == 5 && results.isEmpty)
 }
 
+@Test @MainActor func skippingPassesOverTheQueryOfAWebAddress() async throws {
+    let engine = SpeechEngine(), voice = SilentSynthesizer()
+    engine.synthesizer = voice
+    let text = "It rained. See https://www.example.com/abc?q=hello&r=1 for more! Then rest." as NSString
+    var spoken = [NSRange]()
+    engine.speak(text as String, provider: .system, voice: "", speed: 1) { spoken.append($0) } completion: { _ in }
+    #expect(voice.queue[0].speechString.split(separator: " ") == ["It", "rained.", "See", "example.com", "for", "more!", "Then", "rest."])
+    for forward in [true, true, false] { engine.skip(forward: forward) }
+    #expect(spoken.map(text.substring) == ["See", "Then", "See"])
+    try #require(try await eventually { voice.queue.count == 2 })
+    let report = (voice.queue[1].speechString as NSString).range(of: "example.com")
+    engine.speechSynthesizer(voice, willSpeakRangeOfSpeechString: report, utterance: voice.queue[1])
+    await Task { @MainActor in }.value
+    #expect(spoken.last.map(text.substring) == "example.com")
+}
+
 /// Logs what Kokoro should say. The third sentence of the story gets no answer, and the helper dies there once the file “go” exists.
 private func storyteller() throws -> FakeHelper {
     try .silent(seconds: 0.8, script: """

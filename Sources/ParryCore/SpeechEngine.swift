@@ -156,7 +156,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
         self.quality = quality
         self.voice = provider == .kokoro || voice.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voice)
         speaker = SpeechVoice.kokoro.first { $0.id == voice } ?? SpeechVoice.kokoro[0]
-        (self.text, position, spoken) = (text as NSString, 0, NSRange())
+        (self.text, position, spoken) = (SpeechPhrases.hidingAddresses(in: text) as NSString, 0, NSRange())
         readOn()
     }
 

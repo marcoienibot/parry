@@ -19,7 +19,7 @@ struct SpeechPhrase {
     /// stay relative to the original text, including both UTF-16 units of a CRLF.
     func spokenText(for voice: SpeechVoice) -> String {
         // The helper rejects more than 4096 bytes.
-        let original = String(text.map { $0.isNewline ? " " : $0 }), limit = 4096
+        let original = text.split(whereSeparator: \.isWhitespace).joined(separator: " "), limit = 4096
         guard original.utf8.count <= limit else { return original }
         let language = String(voice.phonemizer.prefix(2))
         let dates = SpeechNumber.dates(in: text, locale: voice.language, isCut: isCut)
@@ -166,6 +166,25 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
         return start == text.startIndex ? text : result + text[start...]
     }
 
+    /// Leaves the site of a web address, or only the text of a Markdown link. Spaces replace the rest, so words keep their offsets.
+    static func hidingAddresses(in text: String) -> String {
+        // Someone who selects only an address wants to hear all of it.
+        if text.range(of: #"^\s*(https?://|www\.)[^\s，。]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return text }
+        let result = NSMutableString(string: text)
+        // A path can contain brackets, as in “Parrot_(bird)”. The marks after it belong to the sentence.
+        let path = #"(?:(?![,;]https?://)[^\s()<>"`{}|—\u2E80-\uFFFF]|\([^\s()]*\))*(?<![.,;:!?…*_\]”»।،؟؛])"#
+        for pattern in [#"(?<=\])(\(https?://(?:[^\s()]|\([^\s()]*\))*(?: "[^"\n]*")?\))"#,
+                        #"(?<![a-z0-9@/._-])(https?://(?:www\.)?|www\.)[\w.-]++(?!@)(?::[0-9]+)?([/?#]\#(path))?"#] {
+            let addresses = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+            for match in addresses.matches(in: result as String, range: NSRange(0..<result.length)) {
+                for part in (1..<match.numberOfRanges).map(match.range) where part.length > 0 {
+                    result.replaceCharacters(in: part, with: String(repeating: " ", count: part.length))
+                }
+            }
+        }
+        return result as String
+    }
+
     mutating func next() -> SpeechPhrase? {
         while let initial = remaining.first {
             if isSpace(initial) {
@@ -281,7 +300,8 @@ struct SpeechPhrases: Sequence, IteratorProtocol {
             let current = remaining[end]
             end = remaining.index(after: end)
             let (weight, isIdeographic) = measure(current)
-            length += weight
+            // Many spaces, as after a web address, sound like one.
+            if current != " " || tokenLength > 0 { length += weight }
             if isSpace(current) {
                 if current.isNewline, lineBreak || startsItem(remaining[end...]) { return end }
                 if current.isNewline, let last = remaining[..<end].dropLast().last, "-\u{2010}\u{AD}".contains(last) {
