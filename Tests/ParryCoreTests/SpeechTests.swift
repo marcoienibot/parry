@@ -913,6 +913,15 @@ private func highlighted(_ source: String) -> [String] {
 
 @Test func speechReadsMeasurementUnitsInTheVoiceLanguage() throws {
     for (id, input, expected) in [
+        ("3", "A 10 min read takes 15-20 mins.", "A 10 minute read takes 15 to 20 minutes."),
+        ("3", "1-2 tbsp and 10 ml water", "1 to 2 tbsp and 10 milliliters water"),
+        ("3", "100g flour and a 300ml bottle", "100 grams flour and a 300 milliliter bottle"),
+        ("3", "Use 5 g of rice, 2 mg and 10 Hz.", "Use 5 grams of rice, 2 milligrams and 10 hertz."),
+        ("3", "5 m, 5 g, 5 l, 5 in", "5 m, 5 grams, 5 l, 5 in"),
+        ("3", "5G, $5 g and x = 5 g", "5G, 5 dollars g and x = 5 g"),
+        ("35", "1 lb", "una libbra"),
+        ("35", "100 g di zucchero e 5g di sale con il 5g", "100 grammi di zucchero e 5 grammi di sale con il 5g"),
+        ("30", "60 cl", "60 centilitres"),
         ("3", "1 kg, 5kg and 1.25 km.", "1 kilogram, 5 kilograms and 1.25 kilometers."),
         ("20", "25 km/h and 50 mph", "25 kilometres per hour and 50 miles per hour"),
         ("28", "1,5 km y 2 cm", "1,5 kilómetros y 2 centímetros"),
@@ -924,7 +933,7 @@ private func highlighted(_ source: String) -> [String] {
         ("3", "1 °C or 34°F", "1 degree Celsius or 34 degrees Fahrenheit"),
         ("3", "0.000125 kg, 1.50 kg", "0.000125 kilograms, 1.50 kilograms"),
         ("3", "5 kg of rice and 65 cm long", "5 kilograms of rice and 65 centimeters long"),
-        ("3", "21.5 kg (47.5 lb) of material", "21.5 kilograms (47.5 lb) of material"),
+        ("3", "21.5 kg (47.5 lb) of material", "21.5 kilograms (47.5 pounds) of material"),
         ("31", "10 km की दौड़", "10 किलोमीटर की दौड़"),
         ("28", "1 mph", "una milla por hora"),
         ("42", "1 mph", "uma milha por hora"),
@@ -940,7 +949,7 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechPhrases("Maroon 5 ft. Cardi B").map(spoken).joined(separator: " ") == "Maroon 5 ft. Cardi B")
     for other in ["her first 10 km race", "35 mm film", "the 9 mm rounds", "40 mph winds", "a 5 kg bag, a 10 km race, a 5 ft wall",
                   "a 10 cm (4 in) sphere", "the 35 km (22 mi) ring road",
-                  "5 m, 5 g, 5 l, 5 in", "5K", "A5kg", "5 kg/m²", "1.5 km²", "5 mmHg", "5kg.zip", "1,000 kg",
+                  "5G", "x = 5 g", "5 g + 2 x", "5K", "A5kg", "5 kg/m²", "1.5 km²", "5 mmHg", "5kg.zip", "1,000 kg",
                   "1 001 kg", "0.0000001 kg", "1.2.3 km", "https://example.com/5kg", "kg and km/h", "5-10 kg"] {
         #expect(SpeechPhrases(other).map(spoken) == [other])
     }
