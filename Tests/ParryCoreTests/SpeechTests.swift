@@ -985,6 +985,8 @@ private func highlighted(_ source: String) -> [String] {
     ("30", "De 9h-17h, à 1h, 10h30 ou 10 h 05, vers 21:00.", "De 9 heures-17 heures, à 1 heure, 10 heures 30 ou 10 heures 05, vers 21."),
     ("30", "Voir la vidéo à 3:45, départ à 18:30 h.", "Voir la vidéo à 3 45, départ à 18 30 h."),
     ("31", "₹500 दिए और ₹5 लाख करोड़ मिले, $5 मिलियन और ₹१", "500 रुपये दिए और 5 लाख करोड़ रुपये मिले, 5 मिलियन डॉलर और 1 रुपया"),
+    ("31", "1961 में, 1900 से १९०५ तक।", "19 सौ 61 में, 19 सौ से १९ सौ ५ तक।"),
+    ("31", "2000 में, 1961 लोग, ₹1500 में, ₹ 1900 से", "2000 में, 1961 लोग, 1500 रुपये में, 1900 रुपये से"),
     ("35", "Costa $42 milioni o €3 mila, dalle 08:05 all'1:30.", "Costa 42 milioni di dollari o 3 mila euro, dalle 08 05 all'1 30."),
     ("35", "57 000 euro e 1 234 567 abitanti", "57000 euro e 1234567 abitanti"), ("35", "1 000 000 di euro", "1000000 di euro"),
     ("28", "330 000 000 de habitantes", "330000000 de habitantes"),

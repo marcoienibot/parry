@@ -83,7 +83,8 @@ enum SpeechNumber {
         let measured = language == "en" ? fractions(in: text, isCut: isCut.start) : text
         let ranged = ranges(in: measured, language: language, isCut: isCut)
         let text = language == "en" ? romans(in: years(in: ranged, isCut: isCut), isCut: isCut.end) : ranged
-        return times(in: amounts(in: text, language: language, isCut: isCut), language: language, isCut: isCut)
+        let dated = language == "hi" ? hindiYears(in: text, isCut: isCut.start) : text
+        return times(in: amounts(in: dated, language: language, isCut: isCut), language: language, isCut: isCut)
     }
 
     private static let signs: [String: (minus: String, less: String, greater: String)] = [
@@ -254,6 +255,17 @@ enum SpeechNumber {
                     || after.prefixMatch(of: #/[.,!?;)\]](?!\d)| (?:(?:by|and|or)(?! \d)|was|is|when|the|we|he|she|they|it)\b/#) != nil
             else { return String(match.0) }
             return say(match.1) + (match.3.map { String(match.2!) + say($0) } ?? "")
+        }
+    }
+
+    /// Before a postposition, “1961 में” is usually a year. Read it in hundreds.
+    private static func hindiYears(in text: String, isCut: Bool) -> String {
+        let year = #/(^|[ (])([1१][1-9१-९])([0-9०-९]{2})(?= (?:में|से|के|की|का|तक)\b)/#
+        return text.replacing(year) { match in
+            guard !(isCut && match.1.isEmpty), !text[..<match.range.lowerBound].contains(#/\p{Sc}$/#)
+            else { return String(match.0) }
+            let rest = match.3.drop { $0.wholeNumberValue == 0 }
+            return "\(match.1)\(match.2) सौ" + (rest.isEmpty ? "" : " \(rest)")
         }
     }
 
