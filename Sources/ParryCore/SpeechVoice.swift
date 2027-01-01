@@ -69,6 +69,13 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
         return result
     }()
 
+    /// The first voice is for the first of these languages that has one, or else Heart, also for British English.
+    static func kokoro(for languages: [String]) -> [SpeechVoice] {
+        func code(_ language: String) -> Substring { language.prefix { $0 != "-" } }
+        let first = languages.lazy.compactMap { language in kokoro.first { code($0.language) == code(language) } }.first ?? kokoro[0]
+        return [first] + kokoro.filter { $0 != first }
+    }
+
     /// The first voice is for the first of these languages that has one, or else for English.
     static func installed(for languages: [String] = Locale.preferredLanguages,
                           current: String = AVSpeechSynthesisVoice.currentLanguageCode()) -> [SpeechVoice] {

@@ -90,7 +90,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     }
 
     public func voices(for provider: SpeechProvider, startingWith language: String? = nil) -> [SpeechVoice] {
-        guard provider == .system else { return SpeechVoice.kokoro }
+        guard provider == .system else { return SpeechVoice.kokoro(for: language.map { [$0] } ?? Locale.preferredLanguages) }
         guard let language else { return SpeechVoice.installed() }
         // For just "fr", macOS picks a Canadian voice.
         let region = Locale.Language(identifier: language).maximalIdentifier
