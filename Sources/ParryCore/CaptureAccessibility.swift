@@ -177,7 +177,7 @@ enum CaptureAccessibility {
 
     static func selection(in element: AXUIElement, ignoringSelection: Int?) throws -> CaptureResult? {
         let range = try element.selectedRange()
-        var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String, markers: AXTextMarkerRange?
+        var selected = try element.checkedValue(kAXSelectedTextAttribute) as? String, markers: AXTextMarkerRange?, field: AXUIElement?
         if let range, range.length > 0, selected?.isEmpty != false {
             selected = try element.string(in: range)
         }
@@ -187,9 +187,10 @@ enum CaptureAccessibility {
            try element.checkedValue(kAXRoleAttribute) as? String == "AXWebArea",
            let value = try element.checkedValue("AXSelectedTextMarkerRange") {
             guard CFGetTypeID(value) == AXTextMarkerRangeGetTypeID() else { return .blocked }
-            markers = (value as! AXTextMarkerRange)
             selected = try markerSelection(value as! AXTextMarkerRange) {
-                try element.checkedValue("AXStringForTextMarkerRange", value) as? String
+                let answer = try CapturePage.selected(value as! AXTextMarkerRange, in: element)
+                (markers, field) = (answer.markers, answer.field)
+                return answer.text
             }
         }
         guard let text = selected, !text.isEmpty else {
@@ -207,7 +208,7 @@ enum CaptureAccessibility {
         }
         // Without any places, the text is enough.
         if element.role == "AXWebArea",
-           var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, markers: markers, in: element) }) {
+           var page = try? $deadline.withValue(.now + .milliseconds(750), operation: { try CapturePage.read(selection: text, markers: markers, after: field, in: element) }) {
             page.selectionHash = passage.selectionHash
             passage = page
         }
@@ -354,6 +355,15 @@ extension AXUIElement {
     func markers(_ key: String, _ parameter: CFTypeRef? = nil) -> AXTextMarkerRange? {
         guard let raw = value(key, parameter), CFGetTypeID(raw) == AXTextMarkerRangeGetTypeID() else { return nil }
         return (raw as! AXTextMarkerRange)
+    }
+
+    /// The range between two markers in any order
+    func sorted(_ one: AXTextMarker, _ other: AXTextMarker) -> AXTextMarkerRange? {
+        markers("AXTextMarkerRangeForUnorderedTextMarkers", [one, other] as CFArray)
+    }
+
+    func end(of element: AXUIElement) -> AXTextMarker? {
+        markers("AXTextMarkerRangeForUIElement", element).map(AXTextMarkerRangeCopyEndMarker)
     }
 
     func length(from start: AXTextMarker, to end: AXTextMarker) -> Int? {

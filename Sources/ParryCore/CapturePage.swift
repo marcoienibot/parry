@@ -91,6 +91,8 @@ enum CapturePage {
         var found = 0, isDone = false
         /// The text found last
         var last: Part?
+        /// Whether it starts after the first element, like after a field in Safari
+        var isAfter = false
 
         private func string(from start: AXTextMarker, to end: AXTextMarker) -> String? {
             page.value("AXStringForTextMarkerRange", AXTextMarkerRangeCreate(kCFAllocatorDefault, start, end)) as? String
@@ -176,8 +178,83 @@ enum CapturePage {
         }
     }
 
+    /// The text of a selection in Safari, and where it is. In the blank space after a text field, Safari's marker is one letter
+    /// inside the field. At the start, Safari would share the rest of the field's text, so start at the end of that `field`.
+    /// At the end, it can go on to the end of the page instead of stopping at the sign for the field.
+    static func selected(_ range: AXTextMarkerRange, in page: AXUIElement) throws -> (text: String?, markers: AXTextMarkerRange, field: AXUIElement?) {
+        // Firefox has text markers too, but doesn't always say where one is.
+        if page.lacks("AXTextMarkerForPosition") { return (try page.checkedValue("AXStringForTextMarkerRange", range) as? String, range, nil) }
+        func elements(around marker: AXTextMarker) throws -> [(element: AXUIElement, role: String)] {
+            guard let element = page.value("AXUIElementForTextMarker", marker), CFGetTypeID(element) == AXUIElementGetTypeID()
+            else { throw CaptureAccessibility.UnavailableElement() }
+            let path = try CaptureAccessibility.ancestry(of: (element as! AXUIElement), upTo: [page])
+            // Without a parent or a role, the field could be missing.
+            guard try path.isEmpty || path.last?.element(kAXParentAttribute) == page else { throw CaptureAccessibility.UnavailableElement() }
+            return try path.map { ($0, try known($0.role)) }
+        }
+        // An answer can get lost, so ask twice.
+        func path(to marker: AXTextMarker) throws -> [(element: AXUIElement, role: String)] {
+            try (try? elements(around: marker)) ?? elements(around: marker)
+        }
+        func field(at marker: AXTextMarker, without other: AXTextMarker) throws -> AXUIElement? {
+            // If nothing says that there's a field, read what Safari shares. Once there is one, a missing answer means reading nothing.
+            guard let own = try? path(to: marker), let field = own.dropFirst().first(where: { editable.contains($0.role) })?.element,
+                  try !path(to: other).dropFirst().contains(where: { $0.element == field }) else { return nil }
+            let text = try known(page.markers("AXTextMarkerRangeForUIElement", own[0].element))
+            return try known(page.length(from: AXTextMarkerRangeCopyStartMarker(text), to: marker)) == 1 ? field : nil
+        }
+        let sorted = page.sorted(AXTextMarkerRangeCopyStartMarker(range), AXTextMarkerRangeCopyEndMarker(range)) ?? range
+        let start = AXTextMarkerRangeCopyStartMarker(sorted), end = AXTextMarkerRangeCopyEndMarker(sorted)
+        let before = try field(at: start, without: end), first = try before.map { try known(page.end(of: $0)) } ?? start
+        let markers = before == nil ? range : AXTextMarkerRangeCreate(kCFAllocatorDefault, first, end)
+        let text = try page.checkedValue("AXStringForTextMarkerRange", markers) as? String
+        // Safari has a sign for a field.
+        guard let text, text.contains("\u{FFFC}"), let field = try field(at: end, without: start) else { return (text, markers, before) }
+        return (try self.text(text, from: first, before: field, in: page), markers, before)
+    }
+
+    /// The part of a text that's in front of a field. The next sign after the start of the element before the field is the end.
+    private static func text(_ text: String, from start: AXTextMarker, before field: AXUIElement, in page: AXUIElement) throws -> String {
+        let path = try CaptureAccessibility.ancestry(of: field, upTo: [page]) + [page]
+        var elements = try zip(path, path.dropFirst()).reversed().flatMap { element, parent in
+            let children = try known(parent.checkedValue(kAXChildrenAttribute) as? [AXUIElement])
+            return try children[..<known(children.firstIndex(of: element))]
+        }
+        var length = 0
+        // On a page that keeps changing, no part may match.
+        let deadline = ContinuousClock.now + .milliseconds(250)
+        while .now < deadline, let element = elements.popLast() {
+            // The markers of a frame belong to another page.
+            if element.role == kAXScrollAreaRole { continue }
+            // The children of a table have every cell twice.
+            let children = (element.value(kAXRowsAttribute) ?? element.value(kAXChildrenAttribute)) as? [AXUIElement] ?? []
+            elements += children
+            // The bullet of a list has no place.
+            guard children.isEmpty, let own = try page.checkedValue("AXTextMarkerRangeForUIElement", element),
+                  CFGetTypeID(own) == AXTextMarkerRangeGetTypeID() else { continue }
+            let before = try known(page.sorted(start, AXTextMarkerRangeCopyStartMarker(own as! AXTextMarkerRange)))
+            // The element is in front of the selection.
+            guard CFEqual(AXTextMarkerRangeCopyStartMarker(before), start) else { break }
+            let part = try known(page.checkedValue("AXStringForTextMarkerRange", before) as? String)
+            // In another field, this can go on to the end of the page too. Or the page changed.
+            if text.hasPrefix(part), text.count - part.count > 1 { length = part.count; break }
+        }
+        return String(text.prefix(length) + text.dropFirst(length).prefix { $0 != "\u{FFFC}" })
+    }
+
+    private static func known<T>(_ answer: T?) throws -> T {
+        guard let answer else { throw CaptureAccessibility.UnavailableElement() }
+        return answer
+    }
+
     /// `markers` are where the text came from, if the page has no range for it. By now, something else can be selected.
-    static func read(selection text: String, markers: AXTextMarkerRange?, in page: AXUIElement) throws -> Passage? {
+    /// After a `field` in Safari, nothing in the field is.
+    static func read(selection text: String, markers: AXTextMarkerRange?, after field: AXUIElement?, in page: AXUIElement) throws -> Passage? {
+        if let field, let markers {
+            guard let path = try CaptureAccessibility.unprotectedPath(from: field, upTo: [page]) else { return nil }
+            return read(path: path + [page], selection: Selection(page: page, text: text as NSString, isSafari: true, first: field,
+                                                                  marker: AXTextMarkerRangeCopyStartMarker(markers), isAfter: true))
+        }
         guard let range = markers ?? page.markers("AXSelectedTextMarkerRange"),
               // Someone can select backwards.
               let sorted = page.markers("AXTextMarkerRangeForUnorderedTextMarkers", [AXTextMarkerRangeCopyStartMarker(range),
@@ -400,7 +477,7 @@ enum CapturePage {
             return found
         }
 
-        if selection != nil { visit(hit, depth: 0, flow: previous) }
+        if selection?.isAfter == false { visit(hit, depth: 0, flow: previous) }
         var current = hit
         for (parent, flow) in zip(ancestors, flows.reversed()) {
             // A text field in Chrome doesn't list its text, but a selection can start at the end of it.
