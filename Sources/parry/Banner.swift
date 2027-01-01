@@ -1,5 +1,6 @@
 import AppKit
 import ColorSync
+import ParryCore
 import SwiftUI
 
 /// Where the banner is on a display: a fraction of the room to move in, and a multiple of its usual size.
@@ -72,7 +73,8 @@ enum BannerButton { case previous, playPause, next, slower, faster, stop }
     var frames = [BannerButton: CGRect]()
 
     func isEnabled(_ button: BannerButton) -> Bool {
-        button == .slower ? speed > 0.6 : button == .faster ? speed < 1.6 : true
+        let range = SpeechSpeed.range
+        return button == .slower ? speed > range.lowerBound : button == .faster ? speed < range.upperBound : true
     }
 }
 

@@ -341,17 +341,17 @@ func keepsDisplayOn() -> Bool {
     func shown() -> Double? { reading.view?.rootView.state.speed }
     try await reading.start()
     await reading.say("It")
-    for _ in 0..<3 { try await reading.click(.faster) }
-    #expect(shown() == 1.6 && reading.view?.rootView.state.isEnabled(.faster) == false)
+    for _ in 0..<7 { try await reading.click(.faster) }
+    #expect(shown() == 2 && reading.view?.rootView.state.isEnabled(.faster) == false)
     // A Mac voice starts over at its next word.
     try #require(try await eventually { reading.voice.stops == [.word] })
     reading.engine.speechSynthesizer(reading.voice, didCancel: reading.voice.queue.last!)
     try #require(try await eventually { reading.voice.queue.count == 2 })
-    #expect(rate() == 1.6)
+    #expect(rate() == 2)
     try await reading.click(.slower)
     try await reading.click(.next)
     try #require(try await eventually { reading.voice.queue.count == 3 })
-    #expect(rate() == 1.5 && shown() == 1.5)
+    #expect(rate() == 1.9 && shown() == 1.9)
     #expect(reader.preferences.speed == 1.4 && Preferences.load(from: reading.store).speed == 1.4)
 
     try await reading.start()
