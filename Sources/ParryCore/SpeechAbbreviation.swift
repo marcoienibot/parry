@@ -5,10 +5,21 @@ enum SpeechAbbreviation {
         "dra.", "sr.", "sra.", "srta.", "sig.", "dott.", "avv.", "ing.", "mme.", "mlle.", "डॉ.", "प्रो.",
     ]
     private static let connectors: Set<String> = ["e.g.", "i.e.", "vs.", "ee."]
+    /// “For example”, as in “p. ej.”, “p.ex.”, “ad es.” and “z. B.”.
+    private static let examples = [
+        "de": (start: "z.", end: "b.", spoken: ("zum", "Beispiel")), "es": ("p.", "ej.", ("por", "ejemplo")),
+        "fr": ("p.", "ex.", ("par", "exemple")), "it": ("p.", "es.", ("per", "esempio")), "pt": ("p.", "ex.", ("por", "exemplo")),
+    ]
+    /// In German, a number before one of these is an ordinal, as in “am 3. Oktober”.
+    private static let germanDates: Set<String> = [
+        "Januar", "Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+        "November", "Dezember", "Jahrhundert", "Jahrhunderts",
+    ]
     /// Part of the number that follows. “no.”, “mar.” and “APR.” are also words.
     private static let numbered: Set<String> = [
         "No.", "n.", "núm.", "fig.", "p.", "pp.", "pag.", "pág.", "ch.", "cap.", "vol.", "art.", "approx.",
         "jan.", "feb.", "Mar.", "Apr.", "jun.", "jul.", "aug.", "sep.", "sept.", "oct.", "nov.", "dec.",
+        "janv.", "févr.", "avr.", "juill.", "déc.", "reg.",
     ]
     /// Exceptions by language, as in “modern art.”, “the next gen.” or “John Smith Sr.”.
     private static let words: [String: Set<String>] = [
@@ -48,12 +59,21 @@ enum SpeechAbbreviation {
     static func continues(_ word: String, after previous: String, before next: String, in language: String) -> Bool {
         let word = String(stem(word)), key = word.lowercased()
         let isWord = words[language]?.contains(word) == true
-        if connectors.contains(key) { return true }
+        // “Conoces otras, p. ej.? Madrid” has a sentence end after the abbreviation.
+        let example = example(word, after: previous, before: next, in: language)
+        if connectors.contains(key) || example?.last?.isLetter == true { return true }
+        if ["pte.", "pty.", "pvt.", "co."].contains(key) && next.hasPrefix("Ltd") || hasTimeZone(word, before: next) { return true }
+        if language == "de", word.wholeMatch(of: #/[0-9]{1,2}\./#) != nil { return germanDates.contains(String(next.prefix { $0.isLetter })) }
+        // “Dort lehrt u. a. Berlin”, but “Äpfel u. a. Die Ernte”.
+        if language == "de", ["u.a.", "v.a.", "d.h."].contains(where: (previous + word).hasSuffix) { return !["Der", "Die", "Das"].contains(next) }
         if !isWord, titles.contains(key) { return next == "He" || !opensSentence(next) }
         guard let first = next.first else { return false }
         if key == "al.", previous.lowercased() == "et" {
             return first.isLowercase || next.prefixMatch(of: #/[12][0-9]{3}(?![0-9])/#) != nil
         }
+        // “(es. 2, 4)” or “(es. senza glutine)”. Before a number, “es.” can also be an exercise. “Arts” and “para” are words elsewhere.
+        if ["en": ["para."], "es": ["ej.", "arts."], "it": ["es."], "pt": ["arts."]][language]?.contains(key) == true,
+           first.isNumber || first.isLowercase { return true }
         if first.isNumber { return !isWord && (numbered.contains(word) || numbered.contains(key)) }
         if first.isLowercase { return isInitials(word) || trailing.contains(key) || word.hasSuffix("...") }
         // “M.” is a French title.
@@ -65,6 +85,9 @@ enum SpeechAbbreviation {
     static func spoken(_ word: String, after previous: String, before next: String, in language: String) -> String? {
         if let number = number(word, in: language) { return number }
         let stem = String(stem(word)), key = stem.lowercased()
+        if let example = example(stem, after: previous, before: next, in: language) { return word.dropLast(stem.count) + example }
+        if language == "pt", word.contains("§") { return word.replacing("§§", with: "parágrafos").replacing("§", with: "parágrafo") }
+        if hasTimeZone(stem, before: next) { return String(word.dropLast()) }
         guard word.last == ".", stem.filter({ $0 == "." }).count == 1, next.first?.isLowercase == false,
               continues(word, after: previous, before: next, in: language) else { return nil }
         // “Main St.”, “with MS.”, “20 ms.” and “mon prof.” can end a sentence. English and French titles have one capital.
@@ -88,6 +111,21 @@ enum SpeechAbbreviation {
 
     private static func isInitial(_ word: String) -> Bool {
         word.count == 2 && word.first!.isUppercase && word.last == "."
+    }
+
+    /// As in “5 a.m. PDT”.
+    private static func hasTimeZone(_ word: String, before next: String) -> Bool {
+        ["a.m.", "p.m."].contains(word) && next.prefixMatch(of: #/(?:[PMCE][SD]?T|CES?T|BST|GMT|UTC)\b/#) != nil
+    }
+
+    /// The full words for one or both parts of “p. ej.”.
+    private static func example(_ word: String, after previous: String, before next: String, in language: String) -> String? {
+        guard let (start, end, spoken) = examples[language] else { return nil }
+        let key = word.lowercased(), previous = previous.lowercased()
+        if key == start, next.lowercased().hasPrefix(end) { return spoken.0 }
+        if key.hasPrefix(start + end) { return "\(spoken.0) \(spoken.1)\(word.dropFirst(start.count + end.count))" }
+        let isEnd = key.hasPrefix(end) && (previous == start || ["ad", "per", "par", "por"].contains(previous))
+        return isEnd ? spoken.1 + word.dropFirst(end.count) : nil
     }
 
     /// Accept “J. K. Rowling” and “Jane A. Smith”. A lone letter after a lowercase

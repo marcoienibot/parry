@@ -23,6 +23,10 @@ private func sentences(_ text: String, language: String = "en") -> [String] {
     // Foundation doesn't stop before a number.
     ("en", ["Sales grew.", "2025 was a record year.", "Profits followed in 2024.", "“2025 was fine.”", "$5 was enough, see No. 5 and Fig. 2 there."]),
     ("en", ["She turned 18.", "2025 was a good year."]), ("de", ["Es regnete.", "30 Boote kamen an."]),
+    ("de", ["Wir feiern am 3. Oktober.", "Im 19. Jahrhundert las man z. B. Bücher.", "Es waren 3.", "Danach kamen 12.", "Oktoberfest ist auch."]),
+    ("de", ["Nenne die Variable x.", "Dann berechne den Wert.", "Das ist alles."]), ("de", ["Dort lehrt u. a. Berlin.", "Es gab Äpfel, Birnen u. a.", "Die Ernte war gut."]),
+    ("es", ["Vive en Europa, p. ej. Madrid.", "¿Y otras, p. ej.?", "Luego sale."]), ("it", ["Vive in Europa, ad es. Milano.", "Poi esce."]),
+    ("fr", ["Il aime une ville (p. ex.).", "Puis il part."]),
     ("cs", ["Přišla 3. 10. 2025 večer.", "Odešla 24. 12. 2025.", "Pak spala."]),
     ("en", ["It rained.", "iPhone sales fell.", "“eBay grew,” said Dr. deGrasse, e.g. in iPad sales, incl. iPhone cases.", "(macOS is a system.)", "We slept."]),
     ("de", ["Es gilt für iPad bzw. iPhone.", "eBay wuchs."]),
@@ -54,6 +58,12 @@ func sentencesFollowEachOtherInAnyLanguage(language: String, expected: [String])
 func sentencesEndWithTheirParagraphButNotWithALine(text: String, expected: [String]) {
     let text = SpeechPhrases.hidingCitations(in: text)
     #expect(sentences(text) == expected)
+}
+
+@Test func aListAfterForExampleIsReadItemByItem() {
+    let text = "Tienes dos opciones, p. ej.:\n1. París\n2. Lima", lines = text.components(separatedBy: "\n")
+    #expect(sentences(text, language: "es") == lines)
+    #expect(SpeechPhrases(text, language: "es").map(\.text) == lines)
 }
 
 @Test func goingBackStartsTheSentenceOverUnlessItHasJustBegun() {
