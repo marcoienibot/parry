@@ -1140,6 +1140,20 @@ func speechLeavesAnAmountAtACutAlone(id: String, source: String) throws {
     #expect(SpeechPhrases("नमस्ते। यह तोता है।").map(\.text) == ["नमस्ते।", "यह तोता है।"])
 }
 
+@Test func speechPausesAtAHyphenBetweenWords() {
+    for (source, expected) in [
+        ("Rome - the city - is old.", "Rome – the city – is old."), ("He left -- “too late” - at 5.", "He left – “too late” – at 5."),
+        ("Chapter 3 - The House", "Chapter 3 – The House"), ("Serie A - Liga (2026) - Roma", "Serie A – Liga (2026) – Roma"), ("Leo -\na cat", "Leo – a cat"),
+        ("Eggs\n- two pears - ripe", "Eggs / - two pears – ripe"),
+    ] {
+        #expect(SpeechPhrases(source).map(spoken).joined(separator: " / ") == expected)
+    }
+    for other in ["5 - 3", "x - y", "n - 1", "size - 1", "won 5 - 3", "17:32 - 18:45", "- eggs", "swift test -- --list", "a well-known cat",
+                  "Then calculate 12 - x = 7.", "12 - x is 7", "2x - y", "size = max - min"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+}
+
 @Test func speechBoundsExpandedInputAndComplexCharacters() {
     for (character, limit) in [("9", 18), ("天", 40)] {
         let token = String(repeating: character, count: 100)
