@@ -342,21 +342,54 @@ func pointingAtAQuoteInAHebrewLineStartsAtItsWord(text: String, quoted: String, 
 
 @Test func captureTranslatesVisionCoordinatesOnASecondaryDisplay() {
     let display = CGRect(x: -2400, y: -400, width: 2400, height: 1440)
-    let crop = CaptureOCR.crop(around: CGPoint(x: -10, y: -390), on: display)
-    #expect(crop == CGRect(x: -1800, y: -400, width: 1800, height: 112))
+    let crop = CaptureOCR.crop(around: CGPoint(x: -10, y: -390), in: display, on: display)
+    #expect(crop == CGRect(x: -1800, y: -400, width: 1800, height: 400))
     let screen = CaptureOCR.screenRect(CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), in: crop)
-    #expect(screen == CGRect(x: -1350, y: -372, width: 900, height: 28))
+    #expect(screen == CGRect(x: -1350, y: -300, width: 900, height: 100))
+    // Only the window, and nothing far above the pointer
+    let window = CGRect(x: -900, y: 100, width: 600, height: 300)
+    #expect(CaptureOCR.crop(around: CGPoint(x: -880, y: 300), in: window, on: display) == CGRect(x: -900, y: 244, width: 600, height: 156))
+    // Nothing beyond the edges of the display
+    let low = CGRect(x: -200, y: 992, width: 900, height: 700)
+    #expect(CaptureOCR.crop(around: CGPoint(x: -20, y: 1010), in: low, on: display) == CGRect(x: -200, y: 992, width: 200, height: 48))
 }
 
-private func makeTextRaster() throws -> CGImage {
-    let context = try #require(CGContext(data: nil, width: 1600, height: 224, bitsPerComponent: 8,
+@Test func captureTakesOnlyMenusFromTheScreen() {
+    // A window or its popover, a panel, an alert, the menu bar, the popover of its item and an open menu
+    #expect([0, 3, 8, 24, 25, 101].filter(CaptureOCR.isMenu) == [24, 101])
+}
+
+@Test func captureReadsOnThroughTheBlockOfAnImage() {
+    let crop = CGRect(x: 0, y: 0, width: 1000, height: 400)
+    func row(_ x: Int, _ y: Int, _ width: Int, _ height: Int = 16) -> CGRect { CGRect(x: x, y: y, width: width, height: height) }
+    func read(_ boxes: [CGRect], from first: Int = 0) -> [Int] { CaptureOCR.block(from: first, in: boxes, crop: crop) }
+    // A title over two columns, each with an indented or a short row
+    let page = [row(300, 10, 200, 30), row(40, 60, 300), row(60, 80, 90), row(40, 110, 310), row(500, 60, 300), row(500, 81, 280), row(500, 111, 40)]
+    #expect(read(page) == [0])
+    #expect(read(page, from: 1) == [1, 2, 3])
+    #expect(read(page, from: 2) == [2, 3])
+    #expect(read(page, from: 5) == [5, 6])
+    // A title that belongs to both columns, below other text
+    #expect(read([row(40, 10, 300), row(40, 30, 760), row(40, 60, 300), row(500, 60, 300)]) == [0, 1])
+    // The next block is far away, and the photo cuts the last row off.
+    #expect(read([row(40, 10, 300), row(40, 30, 300), row(40, 90, 300)]) == [0, 1])
+    #expect(read([row(40, 340, 300), row(40, 362, 300), row(40, 384, 300)]) == [0, 1])
+    // Indented rows after the end of a short one, also from right to left
+    #expect(read([row(40, 10, 8), row(76, 30, 300), row(76, 50, 200), row(40, 70, 8)]) == [0, 1, 2, 3])
+    #expect(read([row(600, 10, 20), row(300, 30, 290), row(300, 50, 320)]) == [0, 1, 2])
+    #expect(read([row(40, 10, 20), row(500, 30, 300)]) == [0])
+}
+
+private func makeTextRaster(width: Int = 1600, height: Int = 224, font name: String = "Helvetica", size: CGFloat = 48,
+                            rows: [(String, Int)] = [("First example", 155), ("Green parrot", 43)]) throws -> CGImage {
+    let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
     context.setFillColor(gray: 1, alpha: 1)
-    context.fill(CGRect(x: 0, y: 0, width: 1600, height: 224))
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.setFillColor(gray: 0, alpha: 1)
-    let font = CTFontCreateWithName("Helvetica" as CFString, 48, nil)
-    for (text, baseline) in [("First example", 155), ("Green parrot", 43)] {
+    let font = CTFontCreateWithName(name as CFString, size, nil)
+    for (text, baseline) in rows {
         let line = NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
         ])
@@ -366,7 +399,7 @@ private func makeTextRaster() throws -> CGImage {
     return try #require(context.makeImage())
 }
 
-private func canRunVisionRasterTest() throws -> Bool {
+func canRunVisionRasterTest() throws -> Bool {
     guard ProcessInfo.processInfo.environment["PARRY_TEST_PROBE_VISION"] == "1" else { return true }
     let image = try makeTextRaster()
     let request = VNRecognizeTextRequest()
@@ -390,7 +423,7 @@ private func canRunVisionRasterTest() throws -> Bool {
 /// screen-recording permission is needed by the fixture.
 @Test(.enabled(if: try canRunVisionRasterTest(),
                "The standalone Vision request in CI returned TextRecognition.CRImageReaderError code 9."))
-func captureRecognizesOnlyThePointedLineAndItsWords() throws {
+func captureRecognizesThePointedLineAndTheNextOne() throws {
     let image = try makeTextRaster()
     let crop = CGRect(x: -800, y: 200, width: 800, height: 112)
     let point = CGPoint(x: -740, y: 282)
@@ -411,6 +444,33 @@ func captureRecognizesOnlyThePointedLineAndItsWords() throws {
     #expect(dwell.words.isEmpty)
     #expect(dwell.lines.first?.rect.contains(point) == true)
     #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -100, y: 280)) == nil)
+    let both = try #require(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -740, y: 226)))
+    #expect(both.text == "First example\nGreen parrot")
+    #expect(both.lines.map(\.range) == [NSRange(location: 0, length: 13), NSRange(location: 14, length: 12)])
+    #expect(both.lines.last?.rect == passage.lines.first?.rect)
+    #expect(both.words.map { (both.text as NSString).substring(with: $0.range) } == ["First", "example", "Green", "parrot"])
+    #expect(both.words.last?.rect == passage.words.last?.rect)
+    #expect(CaptureOCR.read(image: image, in: crop, at: CGPoint(x: -740, y: 226), isControl: true)?.text == "First example")
+}
+
+@Test(.enabled(if: try canRunVisionRasterTest(),
+               "The standalone Vision request in CI returned TextRecognition.CRImageReaderError code 9."))
+func captureFindsSmallTextInALargePicture() throws {
+    // 10 points on a 2× display, in a large and mostly empty window
+    let rows = (0..<29).map { ("Row \($0) of the small print says that the green parrot sat on an old fence and watched the harbour wake up while small boats left one after another", 760 - $0 * 26) }
+    let image = try makeTextRaster(width: 2800, height: 800, font: "Times New Roman", size: 20, rows: rows)
+    let passage = try #require(CaptureOCR.read(image: image, in: CGRect(x: 0, y: 0, width: 1400, height: 400), at: CGPoint(x: 60, y: 43)))
+    #expect(passage.lines.count > 3 && passage.text.hasPrefix("Row 2 of the small print"))
+    #expect(passage.lines.first?.rect.contains(CGPoint(x: 60, y: 43)) == true)
+}
+
+@Test @MainActor func highlightOfAnImageStaysOffAWindowOverAnyPartOfIt() {
+    var passage = Passage(text: "First")
+    passage.window = 1
+    let rect = CGRect(x: 100, y: 10, width: 200, height: 20)
+    func isUncovered(from start: CGFloat, to end: CGFloat) -> Bool { passage.isUncovered(at: rect) { start...end ~= $0.x ? 2 : 1 } }
+    #expect(isUncovered(from: 20, to: 99) && isUncovered(from: 301, to: 400))
+    #expect(!isUncovered(from: 20, to: 120) && !isUncovered(from: 180, to: 220) && !isUncovered(from: 280, to: 400))
 }
 
 @Test func pointerPermissionDenialIsDistinctFromMissingTextAndTimeouts() throws {

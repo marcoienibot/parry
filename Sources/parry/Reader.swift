@@ -544,7 +544,10 @@ struct Dwell {
             keepDisplayOn(false)
             return highlight.hide()
         }
-        guard !marked.passage.sources.isEmpty else { return show(marked.passage.bounds(for: range, scope: preferences.scope)) }
+        guard !marked.passage.sources.isEmpty else {
+            let rect = marked.passage.bounds(for: range, scope: preferences.scope)
+            return show(rect.flatMap { marked.passage.isUncovered(at: $0) ? $0 : nil })
+        }
         // Also late in a pause, the first answer can be missing.
         steady = max(steady, .now)
         // Look for one word at a time, and then for the latest one. A slow app can't answer for every word.
