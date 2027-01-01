@@ -1205,8 +1205,8 @@ private static func phrase(seconds: Int) -> Data {
         try HighlightTests.phrase(seconds: seconds).write(to: audio)
         helper = try FakeHelper("while read request; do cat '\(audio.path)'; done")
         var pressed: () -> Int = { 0 }
-        reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, pressedMouseButtons: { pressed() },
-                        speech: SpeechEngine(contents: helper.contents))
+        reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, pressedMouseButtons: { pressed() },
+                        speech: SpeechEngine(files: helper.files))
         reader.preferences.scope = scope
         pressed = { [unowned self] in pressedMouseButtons }
         reader.lookup(for: trigger) { .found(passage) }
@@ -1289,7 +1289,7 @@ private static func phrase(seconds: Int) -> Data {
     let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try Self.phrase(seconds: 1).write(to: audio)
     let helper = try FakeHelper("while read request; do cat '\(audio.path)'; done")
-    let reader = Reader(store: TestDefaults(), checkAccess: { _ in true }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
     defer { reader.stop(); helper.remove(); try? FileManager.default.removeItem(at: audio) }
     reader.sampleView = sample
     reader.preferences.delay = 0.05

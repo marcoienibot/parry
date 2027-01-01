@@ -54,6 +54,12 @@
 "quality" = "Kvalitāte";
 "fullPrecision" = "Pilna precizitāte";
 "lessMemory" = "Mazāk atmiņas";
+"kokoroHelp" = "Kokoro ir atvērts runas modelis ar 49 balsīm septiņās valodās. Tas tiek lejupielādēts no Hugging Face un pēc tam darbojas bezsaistē. Līdz tam parry lasa ar Mac balsi.";
+"download" = "Lejupielādēt (%@)";
+"installingKokoro" = "Instalē Kokoro…";
+"kokoroFailed" = "Neizdevās instalēt Kokoro. Pārbaudiet interneta savienojumu un mēģiniet vēlreiz. Kokoro nepieciešams %@ brīvas vietas.";
+"downloaded" = "Lejupielādēts";
+"remove" = "Noņemt";
 "speed" = "Ātrums";
 "preview" = "Klausīties";
 "sample" = "Virs jūras lido zaļš papagailis.";

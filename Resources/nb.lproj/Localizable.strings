@@ -54,6 +54,12 @@
 "quality" = "Kvalitet";
 "fullPrecision" = "Full presisjon";
 "lessMemory" = "Mindre minne";
+"kokoroHelp" = "Kokoro er en åpen talemodell med 49 stemmer på sju språk. Den lastes ned fra Hugging Face og fungerer deretter uten nett. Frem til da leser parry med en Mac-stemme.";
+"download" = "Last ned (%@)";
+"installingKokoro" = "Installerer Kokoro…";
+"kokoroFailed" = "Kunne ikke installere Kokoro. Kontroller internettforbindelsen og prøv igjen. Kokoro trenger %@ ledig plass.";
+"downloaded" = "Lastet ned";
+"remove" = "Fjern";
 "speed" = "Hastighet";
 "preview" = "Lytt";
 "sample" = "En grønn papegøye flyr over havet.";

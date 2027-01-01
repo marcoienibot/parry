@@ -62,6 +62,7 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     var device: () -> AudioHardwareDevice? = { try? AudioHardwareSystem.shared.defaultOutputDevice }
     private var recent: [(device: AudioHardwareDevice, uid: String?)] = []
 
+    public let files: KokoroFiles
     private let worker: SpeechWorker
     private var session = UUID()
     private var job: (render: SpeechJob, range: NSRange)?
@@ -82,16 +83,18 @@ public final class SpeechEngine: NSObject, AVSpeechSynthesizerDelegate, AVAudioP
     private var rate = 1.0
     private var quality = KokoroQuality.full
 
-    public init(contents: URL = Bundle.main.bundleURL.appendingPathComponent("Contents")) {
-        worker = SpeechWorker(contents: contents)
+    public init(files: KokoroFiles = KokoroFiles()) {
+        self.files = files
+        worker = SpeechWorker(files: files)
         super.init()
     }
 
-    public func voices(for provider: SpeechProvider) -> [SpeechVoice] {
-        switch provider {
-        case .kokoro: SpeechVoice.kokoro
-        case .system: SpeechVoice.installed()
-        }
+    public func voices(for provider: SpeechProvider, startingWith language: String? = nil) -> [SpeechVoice] {
+        guard provider == .system else { return SpeechVoice.kokoro }
+        guard let language else { return SpeechVoice.installed() }
+        // For just "fr", macOS picks a Canadian voice.
+        let region = Locale.Language(identifier: language).maximalIdentifier
+        return SpeechVoice.installed(for: [region], current: region)
     }
 
     /// Load Kokoro while the text is still being found. The helper exits when idle, even if nothing is spoken.

@@ -54,6 +54,12 @@
 "quality" = "音质";
 "fullPrecision" = "全精度";
 "lessMemory" = "节省内存";
+"kokoroHelp" = "Kokoro 是一款开放的语音模型，提供七种语言的 49 种声音。它从 Hugging Face 下载，之后可离线使用。在此之前，parry 使用 Mac 声音朗读。";
+"download" = "下载（%@）";
+"installingKokoro" = "正在安装 Kokoro…";
+"kokoroFailed" = "无法安装 Kokoro。请检查互联网连接，然后重试。Kokoro 需要 %@ 可用空间。";
+"downloaded" = "已下载";
+"remove" = "移除";
 "speed" = "语速";
 "preview" = "试听";
 "sample" = "一只绿色的鹦鹉飞过海面。";

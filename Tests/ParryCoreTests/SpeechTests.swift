@@ -2,6 +2,7 @@ import AVFoundation
 import CoreAudio
 import Testing
 @testable import ParryCore
+@testable import parry
 
 private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: SpeechVoice.kokoro[0]) }
 
@@ -57,36 +58,47 @@ private func spoken(_ phrase: SpeechPhrase) -> String { phrase.spokenText(for: S
 
 @Test func speechHelperRejectsMissingBundle() {
     #expect(throws: (any Error).self) {
-        _ = try SpeechFilter(contents: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        _ = try SpeechFilter(files: KokoroFiles(contents: .temporaryDirectory.appending(path: UUID().uuidString)))
     }
 }
 
 /// A stand-in for the native helper that needs no model. It logs each launch, then runs a
 /// shell script in which `$launch` counts from 1 and `reply` answers a request with audio.
+/// The script starts in the data folder. `$folder` is the one of the chosen quality.
 struct FakeHelper {
-    let contents = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private let contents = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    var files: KokoroFiles { KokoroFiles(contents: contents, data: contents.appendingPathComponent("Kokoro")) }
     private var log: URL { file("launches") }
     /// A file beside the ones that the script reads and writes
-    func file(_ name: String) -> URL { contents.appendingPathComponent("Resources/Kokoro/\(name)") }
+    func file(_ name: String) -> URL { files.data.appendingPathComponent(name) }
 
-    init(_ script: String) throws {
-        let files = FileManager.default
-        let helper = contents.appendingPathComponent("Helpers/parry-speech")
-        for folder in [helper, log] {
-            try files.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+    init(_ script: String, installed: [KokoroQuality] = KokoroQuality.allCases) throws {
+        for folder in [files.helper.deletingLastPathComponent(), files.resources, files.data] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
+        for quality in installed { try install(quality) }
         try Data("""
         #!/bin/sh
+        folder=$1 resources=$PWD
+        shift
+        cd "$folder/.."
         echo "$@" >> launches
         echo $$ > pid
         launch=$(($(wc -l < launches)))
         reply() { read request && printf '\\054\\0\\0\\0' && head -c 44 /dev/zero; }
         \(script)
-        """.utf8).write(to: helper)
-        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+        """.utf8).write(to: files.helper)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: files.helper.path)
     }
 
-    /// The arguments of each launch, oldest first.
+    func install(_ quality: KokoroQuality) throws {
+        let folder = files.folder(for: quality)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for file in ["voices.bin", "model.ort", "model.int8.onnx"] { try Data([0]).write(to: folder.appending(path: file)) }
+        truncate(folder.appending(path: "voices.bin").path, off_t(KokoroFiles.voicesSize))
+    }
+
+    /// The arguments of each launch after the folder, oldest first.
     var launches: [String] {
         let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
         return text.split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
@@ -114,7 +126,7 @@ struct FakeHelper {
         reply.append(Data("WAVEfmt ".utf8)); add(16, 0x1_0001, 24_000, 48_000, 0x10_0002)
         reply.append(Data("data".utf8)); add(size)
         reply.append(samples.withUnsafeBytes { Data($0) })
-        try reply.write(to: helper.contents.appendingPathComponent("Resources/Kokoro/reply"))
+        try reply.write(to: helper.files.data.appendingPathComponent("reply"))
         return helper
     }
 }
@@ -141,14 +153,14 @@ private func render(_ text: String, with worker: SpeechWorker) async -> Data? {
 func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws {
     let helper = try FakeHelper("[ $launch -gt \(failures) ] || exit 1; reply; cat > /dev/null")
     defer { helper.remove() }
-    #expect((await render("Hello.", with: SpeechWorker(contents: helper.contents)) != nil) == succeeds)
+    #expect((await render("Hello.", with: SpeechWorker(files: helper.files)) != nil) == succeeds)
     #expect(helper.launches.count == 2)
 }
 
 @Test func speechReplacesAHelperThatDiedWhileIdle() async throws {
     let helper = try FakeHelper("reply")
     defer { helper.remove() }
-    let worker = SpeechWorker(contents: helper.contents)
+    let worker = SpeechWorker(files: helper.files)
     #expect(await render("Hello.", with: worker) != nil)
     #expect(await render("Hello again.", with: worker) != nil)
     #expect(helper.launches.count == 2)
@@ -157,7 +169,7 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
 @Test func speechStartsAFreshHelperAfterACancelledPhrase() async throws {
     let helper = try FakeHelper("[ $launch -eq 1 ] || reply; cat > /dev/null")
     defer { helper.remove() }
-    let worker = SpeechWorker(contents: helper.contents)
+    let worker = SpeechWorker(files: helper.files)
     let job = worker.render("Cancelled.", voice: SpeechVoice.kokoro[0], speed: 1, quality: .full) { _ in
         Issue.record("A cancelled phrase must not complete.")
     }
@@ -170,7 +182,7 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
 @Test func speechReadsWithThePreparedHelper() async throws {
     let helper = try FakeHelper("reply; [ $launch -eq 1 ] || cat > /dev/null")
     defer { helper.remove() }
-    let worker = SpeechWorker(contents: helper.contents)
+    let worker = SpeechWorker(files: helper.files)
     for launch in 1...2 {
         // The first helper exits after its reply. Preparing again has to replace it.
         worker.prepare(quality: .full)
@@ -184,7 +196,7 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
 @Test func speechReleasesAPreparedHelperWhenNothingIsRead() async throws {
     let helper = try FakeHelper("cat > /dev/null")
     defer { helper.remove() }
-    let worker = SpeechWorker(contents: helper.contents, idle: 2)
+    let worker = SpeechWorker(files: helper.files, idle: 2)
     worker.prepare(quality: .full)
     #expect(try await eventually { helper.isRunning })
     #expect(try await eventually { !helper.isRunning })
@@ -193,7 +205,7 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
 
 @Test @MainActor func speechStopsWhenItsOutputDeviceDisconnects() async throws {
     let helper = try FakeHelper("cat > /dev/null"), system = AudioHardwareSystem.shared
-    let engine = SpeechEngine(contents: helper.contents)
+    let engine = SpeechEngine(files: helper.files)
     defer {
         engine.stop()
         helper.remove()
@@ -250,13 +262,22 @@ func speechRetriesAFailedPhraseOnce(failures: Int, succeeds: Bool) async throws 
     try system.destroyAggregateDevice(devices[2])
 }
 
+/// All tests share this installation. The first run downloads both models into .work, the way the app does.
+private let realKokoro = Task {
+    let contents = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
+    let files = KokoroFiles(contents: URL(filePath: contents), data: URL(filePath: ".work/speech/Kokoro"))
+    for quality in KokoroQuality.allCases {
+        try await KokoroInstaller(files: files, quality: quality).install { try await $0.download(to: $1) }
+    }
+    return files
+}
+
 /// Opt in by pointing PARRY_TEST_CONTENTS to an app built with prepare-speech.sh.
 /// This exercises the real signed binaries without playing audio on the test Mac.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
       arguments: KokoroQuality.allCases)
-func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) throws {
-    let contents = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
-    let filter = try SpeechFilter(contents: URL(fileURLWithPath: contents).standardizedFileURL, quality: quality)
+func speechRendersOfflineWithLanguageAndSpeedChanges(quality: KokoroQuality) async throws {
+    let filter = try SpeechFilter(files: await realKokoro.value, quality: quality)
     func render(_ id: String, _ text: String, speed: Double = 1) throws -> Int {
         let voice = try #require(SpeechVoice.kokoro.first { $0.id == id })
         let data = try filter.render(text, voice: voice, speed: speed)
@@ -301,21 +322,21 @@ private func speechContents(without missing: String) throws -> URL {
 /// sherpa-onnx exits if its settings file is missing. The failure shows that each model reads its own.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
       arguments: [(KokoroQuality.full, "model.cfg"), (.compact, "model.int8.cfg")])
-func speechHelperReadsTheRuntimeSettingsForItsModel(quality: KokoroQuality, settings: String) throws {
+func speechHelperReadsTheRuntimeSettingsForItsModel(quality: KokoroQuality, settings: String) async throws {
     let fixture = try speechContents(without: settings)
     defer { try? FileManager.default.removeItem(at: fixture) }
-    let filter = try SpeechFilter(contents: fixture, quality: quality)
+    let filter = try SpeechFilter(files: KokoroFiles(contents: fixture, data: await realKokoro.value.data), quality: quality)
     #expect(throws: (any Error).self) { try filter.render("Hello.", voice: SpeechVoice.kokoro[0], speed: 1) }
 }
 
 /// The footprint leaves out a model that is mapped from disk. A copy alone would exceed this limit.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
-func speechMapsTheFullPrecisionModel() throws {
-    let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
-    let contents = URL(fileURLWithPath: path).standardizedFileURL
+func speechMapsTheFullPrecisionModel() async throws {
+    let files = try await realKokoro.value
     let (helper, input, output) = (Process(), Pipe(), Pipe())
-    helper.executableURL = contents.appendingPathComponent("Helpers/parry-speech")
-    helper.currentDirectoryURL = contents.appendingPathComponent("Resources/Kokoro")
+    helper.executableURL = files.helper
+    helper.arguments = [files.folder(for: .full).path]
+    helper.currentDirectoryURL = files.resources
     helper.standardInput = input
     helper.standardOutput = output
     helper.standardError = FileHandle.nullDevice
@@ -337,9 +358,12 @@ func speechMapsTheFullPrecisionModel() throws {
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil))
 func speechChangingQualityReplacesTheWarmHelper() async throws {
     // Expose only compact weights. A stale helper would incorrectly succeed for full.
-    let fixture = try speechContents(without: "model.ort")
-    defer { try? FileManager.default.removeItem(at: fixture) }
-    let worker = SpeechWorker(contents: fixture)
+    let real = try await realKokoro.value, contents = real.resources.deletingLastPathComponent().deletingLastPathComponent()
+    let fixture = KokoroFiles(contents: contents, data: .temporaryDirectory.appending(path: UUID().uuidString))
+    try FileManager.default.createDirectory(at: fixture.data, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: fixture.data) }
+    try FileManager.default.createSymbolicLink(at: fixture.folder(for: .compact), withDestinationURL: real.folder(for: .compact))
+    let worker = SpeechWorker(files: fixture)
     func render(_ quality: KokoroQuality) async -> Data? {
         await withCheckedContinuation { result in
             _ = worker.render("Hello.", voice: SpeechVoice.kokoro[0], speed: 1, quality: quality) {
@@ -354,8 +378,7 @@ func speechChangingQualityReplacesTheWarmHelper() async throws {
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"] != nil),
       arguments: KokoroQuality.allCases)
 func speechCancelsExpensiveWorkWithoutWaitingForTheWholePhrase(quality: KokoroQuality) async throws {
-    let path = try #require(ProcessInfo.processInfo.environment["PARRY_TEST_CONTENTS"])
-    let filter = try SpeechFilter(contents: URL(fileURLWithPath: path).standardizedFileURL, quality: quality)
+    let filter = try SpeechFilter(files: await realKokoro.value, quality: quality)
     let job = SpeechJob()
     let started = ContinuousClock.now
     let render = Task.detached {
@@ -1367,6 +1390,12 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
     override func continueSpeaking() -> Bool { continues += 1; return true }
 }
 
+@MainActor func silentEngine() -> SpeechEngine {
+    let engine = SpeechEngine()
+    engine.synthesizer = SilentSynthesizer()
+    return engine
+}
+
 @Test @MainActor func aPausedMacVoiceStaysQuietUntilItGoesOn() async throws {
     let engine = SpeechEngine(), voice = SilentSynthesizer()
     engine.synthesizer = voice
@@ -1422,7 +1451,7 @@ final class SilentSynthesizer: AVSpeechSynthesizer {
 
 @MainActor private func pausesTwice(after words: Int) async throws {
     let helper = try FakeHelper.silent(seconds: 0.4, silence: 0.5)
-    let engine = SpeechEngine(contents: helper.contents)
+    let engine = SpeechEngine(files: helper.files)
     defer {
         engine.stop()
         helper.remove()

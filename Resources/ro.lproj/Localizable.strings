@@ -54,6 +54,12 @@
 "quality" = "Calitate";
 "fullPrecision" = "Precizie completă";
 "lessMemory" = "Mai puțină memorie";
+"kokoroHelp" = "Kokoro este un model de vorbire deschis, cu 49 de voci în șapte limbi. Se descarcă de pe Hugging Face și apoi funcționează offline. Până atunci, parry citește cu o voce a Mac-ului.";
+"download" = "Descărcați (%@)";
+"installingKokoro" = "Se instalează Kokoro…";
+"kokoroFailed" = "Nu s-a putut instala Kokoro. Verificați conexiunea la internet și încercați din nou. Kokoro are nevoie de %@ de spațiu liber.";
+"downloaded" = "Descărcat";
+"remove" = "Eliminați";
 "speed" = "Viteză";
 "preview" = "Ascultați";
 "sample" = "Un papagal verde zboară deasupra mării.";

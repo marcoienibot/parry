@@ -54,6 +54,12 @@
 "quality" = "음질";
 "fullPrecision" = "전체 정밀도";
 "lessMemory" = "메모리 절약";
+"kokoroHelp" = "Kokoro는 7개 언어의 음성 49개를 갖춘 공개 음성 모델입니다. Hugging Face에서 다운로드한 뒤에는 오프라인으로 작동합니다. 그 전까지 parry는 Mac 음성으로 읽습니다.";
+"download" = "다운로드(%@)";
+"installingKokoro" = "Kokoro 설치 중…";
+"kokoroFailed" = "Kokoro를 설치할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요. Kokoro를 설치하려면 %@의 여유 공간이 필요합니다.";
+"downloaded" = "다운로드됨";
+"remove" = "제거";
 "speed" = "속도";
 "preview" = "미리 듣기";
 "sample" = "초록색 앵무새 한 마리가 바다 위를 날아갑니다.";

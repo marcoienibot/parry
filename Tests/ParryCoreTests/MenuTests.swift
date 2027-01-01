@@ -12,7 +12,7 @@ import Testing
     init(checkAccess: @escaping (String?) -> Bool = { _ in true }) throws {
         _ = NSApplication.shared
         helper = try FakeHelper("cat > /dev/null")
-        reader = Reader(store: TestDefaults(), checkAccess: checkAccess, speech: SpeechEngine(contents: helper.contents))
+        reader = Reader(store: TestDefaults(.kokoro), checkAccess: checkAccess, speech: SpeechEngine(files: helper.files))
         app = AppDelegate(reader: reader)
         open()
     }

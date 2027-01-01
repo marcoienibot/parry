@@ -109,7 +109,7 @@ import Testing
 @Test(.enabled(if: hasAudioOutput)) @MainActor func onlyATryThatWasHeardInTheLastStepWorks() async throws {
     let helper = try FakeHelper.silent(seconds: 1)
     let store = TestDefaults()
-    let reader = Reader(store: store, checkAccess: { _ in false }, speech: SpeechEngine(contents: helper.contents))
+    let reader = Reader(store: store, checkAccess: { _ in false }, speech: SpeechEngine(files: helper.files))
     reader.preferences.provider = .kokoro
     reader.refreshVoices()
     let window = introduction(reader, store), progress = window.progress

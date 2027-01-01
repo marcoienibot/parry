@@ -54,6 +54,12 @@
 "quality" = "الجودة";
 "fullPrecision" = "دقة كاملة";
 "lessMemory" = "ذاكرة أقل";
+"kokoroHelp" = "نموذج Kokoro الصوتي مفتوح ويضم 49 صوتًا بسبع لغات. يتم تنزيله من Hugging Face ثم يعمل دون اتصال بالإنترنت. حتى ذلك الحين، يقرأ parry بأحد أصوات Mac.";
+"download" = "تنزيل (%@)";
+"installingKokoro" = "جارٍ تثبيت Kokoro…";
+"kokoroFailed" = "تعذّر تثبيت Kokoro. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى. يحتاج Kokoro إلى مساحة خالية قدرها %@.";
+"downloaded" = "تم التنزيل";
+"remove" = "إزالة";
 "speed" = "السرعة";
 "preview" = "استماع";
 "sample" = "ببغاء أخضر يحلّق فوق البحر.";

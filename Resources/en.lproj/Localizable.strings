@@ -54,6 +54,12 @@
 "quality" = "Quality";
 "fullPrecision" = "Full precision";
 "lessMemory" = "Less memory";
+"kokoroHelp" = "Kokoro is an open speech model with 49 voices in seven languages. It’s downloaded from Hugging Face and then works offline. Until then, parry reads with a Mac voice.";
+"download" = "Download (%@)";
+"installingKokoro" = "Installing Kokoro…";
+"kokoroFailed" = "Couldn’t install Kokoro. Check your internet connection and try again. Kokoro needs %@ of free space.";
+"downloaded" = "Downloaded";
+"remove" = "Remove";
 "speed" = "Speed";
 "preview" = "Listen";
 "sample" = "A green parrot flies over the sea.";

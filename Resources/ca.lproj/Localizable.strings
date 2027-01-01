@@ -54,6 +54,12 @@
 "quality" = "Qualitat";
 "fullPrecision" = "Precisió completa";
 "lessMemory" = "Menys memòria";
+"kokoroHelp" = "Kokoro és un model de veu obert amb 49 veus en set idiomes. Es descarrega de Hugging Face i després funciona sense connexió. Fins aleshores, parry llegeix amb una veu del Mac.";
+"download" = "Descarrega (%@)";
+"installingKokoro" = "S’està instal·lant Kokoro…";
+"kokoroFailed" = "No s’ha pogut instal·lar Kokoro. Comprova la connexió a internet i torna-ho a provar. Kokoro necessita %@ d’espai lliure.";
+"downloaded" = "Descarregat";
+"remove" = "Elimina";
 "speed" = "Velocitat";
 "preview" = "Escolta";
 "sample" = "Un lloro verd vola sobre el mar.";

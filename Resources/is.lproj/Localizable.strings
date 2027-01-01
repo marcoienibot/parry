@@ -54,6 +54,12 @@
 "quality" = "Gæði";
 "fullPrecision" = "Full nákvæmni";
 "lessMemory" = "Minni minnisnotkun";
+"kokoroHelp" = "Kokoro er opið tallíkan með 49 röddum á sjö tungumálum. Það er sótt af Hugging Face og virkar síðan án nettengingar. Þangað til les parry með rödd á Mac.";
+"download" = "Sækja (%@)";
+"installingKokoro" = "Set upp Kokoro…";
+"kokoroFailed" = "Ekki tókst að setja upp Kokoro. Athugaðu nettenginguna og reyndu aftur. Kokoro þarf %@ af lausu plássi.";
+"downloaded" = "Sótt";
+"remove" = "Fjarlægja";
 "speed" = "Hraði";
 "preview" = "Hlusta";
 "sample" = "Grænn páfagaukur flýgur yfir hafið.";

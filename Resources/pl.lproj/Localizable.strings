@@ -54,6 +54,12 @@
 "quality" = "Jakość";
 "fullPrecision" = "Pełna precyzja";
 "lessMemory" = "Mniej pamięci";
+"kokoroHelp" = "Kokoro to otwarty model mowy z 49 głosami w siedmiu językach. Jest pobierany z Hugging Face, a potem działa offline. Do tego czasu parry czyta głosem Maca.";
+"download" = "Pobierz (%@)";
+"installingKokoro" = "Instalowanie Kokoro…";
+"kokoroFailed" = "Nie udało się zainstalować Kokoro. Sprawdź połączenie z internetem i spróbuj ponownie. Kokoro potrzebuje %@ wolnego miejsca.";
+"downloaded" = "Pobrano";
+"remove" = "Usuń";
 "speed" = "Szybkość";
 "preview" = "Posłuchaj";
 "sample" = "Zielona papuga leci nad morzem.";

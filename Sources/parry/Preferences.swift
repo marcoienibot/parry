@@ -38,7 +38,7 @@ struct Preferences: Codable, Equatable {
     var bannerPlaces: [String: BannerPlace] = [:]
     var shortcut = Shortcut.standard
     var startReadingFrom = ReadingStart.word
-    var providerID = SpeechProvider.kokoro.rawValue
+    var providerID = SpeechProvider.system.rawValue
     var voices: [String: String] = [:]
     var quality = KokoroQuality.full
     var speed = 1.0
@@ -63,7 +63,7 @@ struct Preferences: Codable, Equatable {
         shortcut = (try? c.decode(Shortcut.self, forKey: .shortcut)) ?? shortcut
         startReadingFrom = (try? c.decode(ReadingStart.self, forKey: .startReadingFrom)) ?? startReadingFrom
         providerID = (try? c.decode(String.self, forKey: .providerID)) ?? providerID
-        if SpeechProvider(rawValue: providerID) == nil { providerID = SpeechProvider.kokoro.rawValue }
+        if SpeechProvider(rawValue: providerID) == nil { providerID = SpeechProvider.system.rawValue }
         voices = (try? c.decode([String: String].self, forKey: .voices)) ?? voices
         quality = (try? c.decode(KokoroQuality.self, forKey: .quality)) ?? quality
         speed = (try? c.decode(Double.self, forKey: .speed)) ?? speed
@@ -77,7 +77,7 @@ struct Preferences: Codable, Equatable {
     }
 
     var provider: SpeechProvider {
-        get { SpeechProvider(rawValue: providerID) ?? .kokoro }
+        get { SpeechProvider(rawValue: providerID) ?? .system }
         set { providerID = newValue.rawValue }
     }
 

@@ -89,8 +89,16 @@ struct MenuStatus {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(changedSpace),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        openFirstWindow()
+    }
+
+    func openFirstWindow() {
         if let step = Onboarding.pending(in: store) {
             openOnboarding(at: step)
+        } else if reader.hasAnyAccess, store.integer(forKey: "introduced") == 1 {
+            // Older versions contained Kokoro and stored `true`. Show those people once what reads now.
+            store.set(2, forKey: "introduced")
+            openSettings(.reading)
         } else if !reader.hasAnyAccess || reader.shortcutError != nil {
             openSettings(reader.hasAnyAccess ? .general : .permissions)
         }
@@ -268,7 +276,7 @@ struct MenuStatus {
     func windowDidBecomeKey(_ notification: Notification) {
         reader.retryShortcut()
         reader.refreshPermissions()
-        if navigation.page == .reading || onboarding != nil, reader.preferences.provider == .system { reader.refreshVoices() }
+        if navigation.page == .reading || onboarding != nil { reader.refreshVoices() }
     }
     func windowDidResignKey(_ notification: Notification) { reader.finishRecording() }
     func windowWillClose(_ notification: Notification) {
@@ -282,11 +290,12 @@ struct MenuStatus {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         onboarding?.isQuitting = true
-        guard let installation = navigation.updates.installation else { return .terminateNow }
-        // Let the installer detach the disk image and finish any swap already in progress.
-        installation.cancel()
+        let installations = [navigation.updates.installation].compactMap { $0 } + reader.installations
+        guard !installations.isEmpty else { return .terminateNow }
+        // Let the installers detach the disk image, finish any swap already in progress and remove their files.
+        for installation in installations { installation.cancel() }
         Task {
-            await installation.value
+            for installation in installations { await installation.value }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

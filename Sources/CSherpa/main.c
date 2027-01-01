@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A stand-alone pipe filter. The caller sets its working directory to the model folder.
+// A stand-alone pipe filter. The first argument is the folder with the voices and the model. The caller
+// sets the working directory to the folder with the language data and the settings.
 // Input: "speaker rate-in-hundredths language utf8-size\n" then exactly that many bytes.
 // Output: little-endian uint32 byte count followed by a mono PCM WAV, or zero on failure.
 #include "c-api.h"
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,12 +32,15 @@ static int write_audio(const SherpaOnnxGeneratedAudio *audio) {
 }
 
 int main(int argc, char **argv) {
-    if (argc > 2 || (argc == 2 && strcmp(argv[1], "--compact") != 0)) return 1;
+    if (argc < 2 || argc > 3 || (argc == 3 && strcmp(argv[2], "--compact") != 0)) return 1;
     alarm(30);
-    const int compact = argc == 2;
+    const int compact = argc == 3;
+    char model[PATH_MAX], voices[PATH_MAX];
+    snprintf(model, sizeof model, "%s/%s", argv[1], compact ? "model.int8.onnx" : "model.ort");
+    snprintf(voices, sizeof voices, "%s/voices.bin", argv[1]);
     SherpaOnnxOfflineTtsConfig config = {0};
-    config.model.kokoro.model = compact ? "model.int8.onnx" : "model.ort";
-    config.model.kokoro.voices = "voices.bin";
+    config.model.kokoro.model = model;
+    config.model.kokoro.voices = voices;
     config.model.kokoro.tokens = "tokens.txt";
     config.model.kokoro.data_dir = "espeak-ng-data";
     config.model.kokoro.lexicon = "lexicon-zh.txt";

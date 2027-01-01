@@ -9,6 +9,33 @@ public enum KokoroQuality: String, Codable, CaseIterable, Sendable {
     case full, compact
 }
 
+/// The app contains the helper, its language data and settings. The voices and a model are installed on request,
+/// into one folder per quality.
+public struct KokoroFiles: Sendable {
+    public let helper: URL
+    public let resources: URL
+    public let data: URL
+
+    public init(contents: URL = Bundle.main.bundleURL.appendingPathComponent("Contents"),
+                data: URL = .applicationSupportDirectory.appending(components: Bundle.main.bundleIdentifier ?? "parry", "Kokoro")) {
+        helper = contents.appendingPathComponent("Helpers/parry-speech")
+        resources = contents.appendingPathComponent("Resources/Kokoro")
+        self.data = data
+    }
+
+    public func folder(for quality: KokoroQuality) -> URL { data.appending(path: quality.rawValue) }
+
+    static let voicesSize = 28_200_960
+
+    public func isInstalled(_ quality: KokoroQuality) -> Bool {
+        func size(_ name: String) -> Int {
+            let file = try? folder(for: quality).appending(path: name).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            return file?.isRegularFile == true ? file?.fileSize ?? 0 : 0
+        }
+        return size("voices.bin") == Self.voicesSize && size(quality == .full ? "model.ort" : "model.int8.onnx") > 0
+    }
+}
+
 public struct SpeechVoice: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
@@ -42,8 +69,14 @@ public struct SpeechVoice: Identifiable, Hashable, Sendable {
         return result
     }()
 
-    static func installed() -> [SpeechVoice] {
-        let preferred = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())?.identifier
+    /// The first voice is for the first of these languages that has one, or else for English.
+    static func installed(for languages: [String] = Locale.preferredLanguages,
+                          current: String = AVSpeechSynthesisVoice.currentLanguageCode()) -> [SpeechVoice] {
+        func code(_ voice: AVSpeechSynthesisVoice?) -> Substring? { voice?.language.prefix { $0 != "-" } }
+        let first = (languages + ["en-US"]).lazy.compactMap { AVSpeechSynthesisVoice(language: $0) }.first
+        // macOS knows the right region for its current language, but falls back to Arabic.
+        let regional = AVSpeechSynthesisVoice(language: current)
+        let preferred = (code(regional) == code(first) ? regional : first)?.identifier
         return AVSpeechSynthesisVoice.speechVoices().map {
             SpeechVoice(id: $0.identifier, name: $0.name, language: $0.language, phonemizer: "",
                         quality: $0.quality, isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))

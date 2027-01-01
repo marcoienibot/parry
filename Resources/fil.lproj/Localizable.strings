@@ -54,6 +54,12 @@
 "quality" = "Kalidad";
 "fullPrecision" = "Buong katumpakan";
 "lessMemory" = "Mas kaunting memory";
+"kokoroHelp" = "Ang Kokoro ay isang bukas na speech model na may 49 na boses sa pitong wika. Dina-download ito mula sa Hugging Face at pagkatapos ay gumagana offline. Hanggang doon, nagbabasa ang parry gamit ang boses ng Mac.";
+"download" = "I-download (%@)";
+"installingKokoro" = "Ini-install ang Kokoro…";
+"kokoroFailed" = "Hindi ma-install ang Kokoro. Tingnan ang koneksiyon mo sa internet at subukang muli. Kailangan ng Kokoro ng %@ na bakanteng espasyo.";
+"downloaded" = "Na-download na";
+"remove" = "Alisin";
 "speed" = "Bilis";
 "preview" = "Makinig";
 "sample" = "Lumilipad sa ibabaw ng dagat ang isang berdeng loro.";

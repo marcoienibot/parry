@@ -54,6 +54,12 @@
 "quality" = "Qualität";
 "fullPrecision" = "Volle Präzision";
 "lessMemory" = "Weniger Speicher";
+"kokoroHelp" = "Kokoro ist ein offenes Sprachmodell mit 49 Stimmen in sieben Sprachen. Es wird von Hugging Face geladen und funktioniert danach offline. Bis dahin liest parry mit einer Mac-Stimme.";
+"download" = "Laden (%@)";
+"installingKokoro" = "Kokoro wird installiert…";
+"kokoroFailed" = "Kokoro konnte nicht installiert werden. Prüfe deine Internetverbindung und versuche es erneut. Kokoro benötigt %@ freien Speicherplatz.";
+"downloaded" = "Geladen";
+"remove" = "Entfernen";
 "speed" = "Tempo";
 "preview" = "Anhören";
 "sample" = "Ein grüner Papagei fliegt über das Meer.";
