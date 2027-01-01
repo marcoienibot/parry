@@ -505,9 +505,10 @@ struct Dwell {
         moveHighlight()
     }
 
-    func changedApp() {
+    func changedApp(to app: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
         resetHover()
-        if active == .hover || pendingRead != nil { stop() }
+        if active == .hover { stop() }
+        if app == "com.apple.loginwindow" { cancelLookup() }
         // A shortcut starts explicit playback. Keep listening while working
         // in another app, without drawing over the newly active window.
         moveHighlight()
@@ -670,10 +671,11 @@ struct Dwell {
             }
             return
         }
-        guard canRead(.frontmost, trigger: trigger) else { return }
+        guard canRead(.frontmost, trigger: trigger), let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        let target = trigger == .shortcut ? TextCapture.Target(front: front, pointed: point.flatMap { TextCapture.windowOwner(at: $0)?.pid }) : nil
         let previous = dwell.selectionToSkip(for: trigger)
-        lookup(for: trigger, pointedApp: { point.flatMap { ReadingTarget.at($0) } }) { [capture, screen] in
-            await capture.readResult(at: point, allowOCR: screen, detail: detail, ignoringSelection: previous)
+        lookup(for: trigger, front: front, pointedApp: { point.flatMap { ReadingTarget.at($0) } }) { [capture, screen] in
+            await capture.readResult(at: point, allowOCR: screen, detail: detail, ignoringSelection: previous, target: target)
         }
     }
 
@@ -691,9 +693,8 @@ struct Dwell {
         return true
     }
 
-    func lookup(for trigger: Trigger, pointedApp: @escaping () -> ReadingTarget? = { nil },
-                fetch: @escaping () async -> CaptureResult) {
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    func lookup(for trigger: Trigger, front: pid_t? = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                pointedApp: @escaping () -> ReadingTarget? = { nil }, fetch: @escaping () async -> CaptureResult) {
         pendingRead?.cancel()
         notice.hide()
         if active == nil { active = trigger; onStatusChange?() }
@@ -707,8 +708,12 @@ struct Dwell {
             let result = await ChromeCapture.$isHover.withValue(trigger == .hover) { await fetch() }
             guard !Task.isCancelled, let self else { return }
             self.pendingRead = nil
-            let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == front
-            if sameApp, case .found(let passage) = result, self.dwell.remember(passage, trigger: trigger) {
+            let app = NSWorkspace.shared.frontmostApplication
+            let sameApp = app?.processIdentifier == front
+            // Only a shortcut's selection or accessible text can follow the reader into another app.
+            if case .found(let passage) = result, app?.bundleIdentifier != "com.apple.loginwindow",
+               sameApp || trigger == .shortcut && (passage.isSelection || !passage.sources.isEmpty),
+               self.dwell.remember(passage, trigger: trigger) {
                 self.play(passage, trigger: trigger, source: .external)
                 return
             }

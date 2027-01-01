@@ -19,24 +19,27 @@ enum CaptureAccessibility {
 
     static func read(at point: CGPoint?, detail: CaptureDetail, trusted: Bool,
                      previous: ChromeCapture? = nil, ignoringSelection: Int? = nil,
-                     system: AXUIElement = AXUIElementCreateSystemWide(),
+                     target: TextCapture.Target? = nil, system: AXUIElement = AXUIElementCreateSystemWide(),
                      hitTest: (AXUIElement, Float, Float, UnsafeMutablePointer<AXUIElement?>) -> AXError = AXUIElementCopyElementAtPosition,
                      front: pid_t? = NSWorkspace.shared.frontmostApplication?.processIdentifier,
                      isBrowser: (pid_t) -> Bool = ChromeCapture.isBrowser) -> Attempt {
         guard trusted else { return .complete(.blocked) }
         // An unresponsive app should not stall subsequent shortcuts for six seconds.
         AXUIElementSetMessagingTimeout(system, 0.2)
+        // The selection and the point can belong to different apps.
+        let target = target?.front == front ? nil : target, focus = target.map { AXUIElementCreateApplication($0.front) }
+        let point = target != nil && target?.pointed == nil ? nil : point
         var hit: AXUIElement?
-        let status = point.map { hitTest(system, Float($0.x), Float($0.y), &hit) } ?? .success
+        let status = point.map { hitTest(target?.pointed.map(AXUIElementCreateApplication) ?? system, Float($0.x), Float($0.y), &hit) } ?? .success
         var chrome: ChromeCapture
         do {
             let attempt = try checkedRead(at: point, hit: hit, status: status, detail: detail, previous: previous,
-                                          ignoringSelection: ignoringSelection, system: system, isBrowser: isBrowser)
+                                          ignoringSelection: ignoringSelection, system: system, focus: focus, isBrowser: isBrowser)
             guard case .pending(let target) = attempt else { return attempt }
             chrome = target
         } catch {
             // Chrome can be too busy to answer while it prepares a page.
-            guard error is NoAnswer, let pid = previous?.pid ?? front, isBrowser(pid) else {
+            guard error is NoAnswer, let pid = previous?.pid ?? target?.front ?? front, isBrowser(pid) else {
                 // A timeout or stale element leaves selection/protection unknown.
                 return .complete(error is AccessDenied ? .pointAccessDenied : .blocked)
             }
@@ -49,7 +52,7 @@ enum CaptureAccessibility {
     }
 
     private static func checkedRead(at point: CGPoint?, hit: AXUIElement?, status: AXError, detail: CaptureDetail,
-                                    previous: ChromeCapture?, ignoringSelection: Int?, system: AXUIElement,
+                                    previous: ChromeCapture?, ignoringSelection: Int?, system: AXUIElement, focus: AXUIElement?,
                                     isBrowser: (pid_t) -> Bool) throws -> Attempt {
         // Another app, tab or window under the pointer must not be read. Until the hit confirms
         // that it's still the same one, the selection could belong to another page too.
@@ -62,8 +65,8 @@ enum CaptureAccessibility {
                 guard current == page else { return .complete(.blocked) }
             }
         }
-        var focused = try system.element(kAXFocusedUIElementAttribute)
-        if focused == nil, let app = try system.element(kAXFocusedApplicationAttribute) {
+        var focused = try focus == nil ? system.element(kAXFocusedUIElementAttribute) : nil
+        if focused == nil, let app = try focus ?? system.element(kAXFocusedApplicationAttribute) {
             focused = try app.element(kAXFocusedUIElementAttribute)
             // A cold Chrome tab may already have a selection even when the
             // pointer is over the toolbar or a different app. A chat app often stays in front without a window.

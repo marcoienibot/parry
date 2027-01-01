@@ -412,6 +412,51 @@ import Testing
     #expect(loading)
 }
 
+@Test @MainActor func switchingAppsWhileFindingTextKeepsOnlyTheShortcutReading() async throws {
+    _ = NSApplication.shared
+    let helper = try FakeHelper("cat > /dev/null")
+    defer { helper.remove() }
+    let reader = Reader(store: TestDefaults(.kokoro), checkAccess: { _ in true }, speech: SpeechEngine(files: helper.files))
+    defer { reader.stop() }
+    func attempt(_ trigger: Trigger, _ result: CaptureResult, to app: String = "other") async {
+        await withCheckedContinuation { done in
+            reader.lookup(for: trigger, front: -1, pointedApp: { Issue.record("Asked the new app"); return nil }) {
+                reader.changedApp(to: app)
+                done.resume()
+                return result
+            }
+        }
+    }
+    let selection = Passage(text: "From the first app", isSelection: true)
+    await attempt(.hover, .found(selection))
+    #expect(reader.active == nil)
+    await attempt(.shortcut, .pointAccessDenied)
+    #expect(reader.notice.text == nil && reader.active == nil)
+    await attempt(.shortcut, .found(Passage(text: "Image")))
+    #expect(reader.active == nil)
+    await attempt(.shortcut, .found(selection), to: "com.apple.loginwindow")
+    #expect(reader.active == nil)
+    await attempt(.shortcut, .found(selection))
+    #expect(reader.marked?.passage.text == selection.text)
+    reader.stop()
+    var page = Passage(text: "From the first page")
+    page.sources = [TextSource(element: AXUIElementCreateApplication(getpid()), text: page.text, location: 0, start: 0)]
+    await attempt(.shortcut, .found(page))
+    #expect(reader.marked?.passage.text == page.text)
+}
+
+@Test func afterAnAppSwitchTheShortcutOnlyAsksTheOriginalApps() {
+    let system = AXUIElementCreateSystemWide(), app = AXUIElementCreateApplication(getpid())
+    for (front, pointed, expected) in [(getpid(), getpid(), [system]), (-1, getpid(), [app]), (-1, nil, [])] as [(pid_t, pid_t?, [AXUIElement])] {
+        for previous in [nil, ChromeCapture(pid: getpid(), need: .positions)] {
+            var asked = [AXUIElement]()
+            _ = CaptureAccessibility.read(at: .zero, detail: .lines, trusted: true, previous: previous, target: .init(front: getpid(), pointed: pointed),
+                                          hitTest: { element, _, _, _ in asked.append(element); return .noValue }, front: front)
+            #expect(asked == expected)
+        }
+    }
+}
+
 /// Chrome can take a while to answer, and shares more until it quits.
 @Test @MainActor func selectionAsksChromeForPositionsOnlyForTheHighlightAndWhileTheVoiceStarts() async throws {
     _ = NSApplication.shared
