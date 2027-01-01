@@ -80,9 +80,11 @@ package struct ChromeCapture: Equatable {
         return ChromeCapture(pid: pid, need: .element)
     }
 
-    /// A selection can be read without positions, but not highlighted. Chrome needs about two seconds for them.
+    /// A selection, or a question and its answer, can be read without positions, but not highlighted. Chrome needs about two
+    /// seconds for them.
     static func requestPositions(of passage: Passage, isBrowser: (pid_t) -> Bool = isBrowser, request: (ChromeCapture) async -> Void) async {
-        guard passage.isSelection, let source = passage.sources.first, let pid = source.element.pid, isBrowser(pid),
+        guard passage.isSelection || passage.sources.first?.attribute == kAXTitleAttribute,
+              let source = passage.sources.first(where: { $0.attribute != kAXTitleAttribute }), let pid = source.element.pid, isBrowser(pid),
               (try? CaptureAccessibility.unprotectedPath(from: source.element)) != nil,
               source.element.bounds(for: source.own(CapturePage.visible(source.part(source.spoken), in: source.text as NSString))) == nil
         else { return }

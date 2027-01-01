@@ -13,7 +13,7 @@ enum CapturePage {
     private static let editable: Set<String> = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole]
     private static let containers: Set<String> = [
         kAXGroupRole, "AXLink", "AXHeading", "AXParagraph", "AXSection", "AXArticle",
-        kAXListRole, "AXListItem", kAXTableRole, kAXRowRole, kAXCellRole, kAXScrollAreaRole
+        kAXListRole, "AXListItem", kAXTableRole, kAXRowRole, kAXCellRole, kAXScrollAreaRole, kAXDisclosureTriangleRole
     ]
 
     /// Infer spaces and paragraph breaks from the enclosing roles and gaps
@@ -232,20 +232,21 @@ enum CapturePage {
             return CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
                 ?? staticText(in: hit, at: point, character: character, detail: detail)
         }
-        guard selection != nil || hit.role == kAXStaticTextRole else { return nil }
+        guard selection != nil || hit.role == kAXStaticTextRole || isQuestion(hit, role: hit.role) else { return nil }
         var ancestors = [(element: AXUIElement, role: String)]()
         for ancestor in path.dropFirst() {
             guard let role = ancestor.role, !Task.isCancelled else { return nil }
             ancestors.append((ancestor, role))
             // A reading that starts in an editor ends there. A selection can go on, and any other reading skips it.
             if documents.contains(role) || selection == nil && editable.contains(role) { break }
-            guard containers.contains(role) || editable.contains(role) else { return nil }
+            guard containers.contains(role) || editable.contains(role) || isQuestion(ancestor, role: role) else { return nil }
         }
         guard let root = ancestors.last, !containers.contains(root.role) else { return nil }
         guard var first = selection.map({ _ in Passage(text: "", isSelection: true) })
                 ?? CaptureAccessibility.pointedText(in: hit, at: point, character: character, detail: detail)
                 ?? CaptureAccessibility.label(in: hit, at: point, character: character, detail: detail)
-                ?? staticText(in: hit, at: point, character: character, detail: detail) else { return nil }
+                ?? staticText(in: hit, at: point, character: character, detail: detail)
+                ?? title(of: hit) else { return nil }
 
         var text = first.text
         var length = text.utf16.count
@@ -293,9 +294,10 @@ enum CapturePage {
             length += part.utf16.count
         }
 
-        func append(_ element: AXUIElement, frame: CGRect?, flow: Flow) {
+        func append(_ element: AXUIElement, role: String, frame: CGRect?, flow: Flow) {
+            let attribute = role == kAXButtonRole ? kAXTitleAttribute : kAXValueAttribute
             let part = selection?.last, next = selection?.next(in: element, isField: flow.isField)
-            guard let value = selection != nil ? next?.value : element.value(kAXValueAttribute) as? String, !value.isEmpty else { return }
+            guard let value = selection != nil ? next?.value : element.value(attribute) as? String, !value.isEmpty else { return }
             let run = next?.run ?? value, skipped = next?.skipped ?? ""
             if selection == nil, let frame, frame.width < 4, frame.height < 4, isHidden(value, in: element) { return }
             defer { (left, apart, last) = (false, false, run.last) }
@@ -321,7 +323,7 @@ enum CapturePage {
                    value.first?.isWhitespace == true { separator = " " }
             }
             add(separator)
-            var source = TextSource(element: element, text: run, location: next?.place.location ?? 0, start: length)
+            var source = TextSource(element: element, text: run, location: next?.place.location ?? 0, start: length, attribute: attribute)
             if let next, selection?.isSafari == true { (source.rest, source.extra) = (next.value.utf16.count - NSMaxRange(next.place), next.extra) }
             sources.append(source)
             add(run)
@@ -339,19 +341,25 @@ enum CapturePage {
             text.append(blank(run))
         }
 
-        func isText(_ element: AXUIElement, role: String) -> Bool {
+        func isText(_ element: AXUIElement, role: String, flow: Flow) -> Bool {
             role == kAXStaticTextRole || selection != nil && editable.contains(role) && element.isLeaf
+                || selection == nil && flow.paragraph && role == kAXButtonRole && element.isLeaf && isQuestion(element, role: role)
         }
 
-        func hasText(_ role: String) -> Bool { containers.contains(role) || selection != nil && editable.contains(role) }
+        func hasText(_ element: AXUIElement, role: String) -> Bool {
+            containers.contains(role) || selection != nil && editable.contains(role) || isQuestion(element, role: role, inHeading: false)
+        }
+
+        func enter(_ element: AXUIElement) -> (role: String, subrole: String?, frame: CGRect?)? {
+            canContinue && seen.insert(element).inserted ? try? element.pageAttributes() : nil
+        }
 
         func visit(_ element: AXUIElement, depth: Int, flow: Flow) {
             // Descending uses the worker's stack, so keep this small. The iterative ancestry walk can go deeper.
-            guard depth < 96, canContinue, seen.insert(element).inserted,
-                  let attributes = try? element.pageAttributes() else { selection?.isDone = true; return }
-            if isText(element, role: attributes.role) {
-                append(element, frame: attributes.frame, flow: flow)
-            } else if hasText(attributes.role) {
+            guard depth < 96, let attributes = enter(element) else { selection?.isDone = true; return }
+            if isText(element, role: attributes.role, flow: flow) {
+                append(element, role: attributes.role, frame: attributes.frame, flow: flow)
+            } else if hasText(element, role: attributes.role) {
                 let inline = inline(role: attributes.role, subrole: attributes.subrole)
                 let start = selection == nil && attributes.subrole == superscript ? text.utf8.count : nil
                 if isArticle(attributes.role, attributes.subrole) { article = nil }
@@ -403,8 +411,8 @@ enum CapturePage {
         if selection != nil { visit(hit, depth: 0, flow: previous) }
         var current = hit
         for (parent, flow) in zip(ancestors, flows.reversed()) {
-            // A text field in Chrome doesn't list its text, but a selection can start at the end of it.
-            guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow)
+            // Chrome finds the text of a button, but doesn't list it. The same goes for a text field, and a selection can start at the end of it.
+            guard children(of: parent.element, role: parent.role, after: current, depth: 0, flow: flow) || parent.role == kAXButtonRole
                     || selection?.isSafari == false && editable.contains(parent.role) else { break }
             current = parent.element
             let subrole = parent.role == kAXGroupRole ? parent.element.value(kAXSubroleAttribute) as? String : nil
@@ -437,6 +445,26 @@ enum CapturePage {
         let role: String
         let before: [AXUIElement]
         var after: [AXUIElement]
+    }
+
+    /// The question of a collapsible answer belongs to the text: a button on its own in a heading, or a `<summary>`. Chrome calls that
+    /// a button too, with its text inside. It says that any button is closed, but only lists the attribute for one that can open.
+    private static func isQuestion(_ element: AXUIElement, role: String?, inHeading: Bool = true) -> Bool {
+        var names: CFArray?
+        guard role == kAXButtonRole, AXUIElementCopyAttributeNames(element, &names) == .success,
+              (names as? [String])?.contains(kAXExpandedAttribute) == true else { return false }
+        if !element.isLeaf, element.value("ChromeAXNodeId") != nil { return true }
+        guard inHeading, let parent = try? element.element(kAXParentAttribute), parent.role == "AXHeading" else { return false }
+        return parent.value(kAXChildrenAttribute) as? [AXUIElement] == [element]
+    }
+
+    /// Browsers only share the title of a button.
+    private static func title(of question: AXUIElement) -> Passage? {
+        guard question.role == kAXButtonRole, let text = question.value(kAXTitleAttribute) as? String, !text.isEmpty,
+              let frame = question.frame else { return nil }
+        var passage = Passage(text: text, lines: [TextBox(range: NSRange(location: 0, length: text.utf16.count), rect: frame)])
+        passage.sources = [TextSource(element: question, text: text, location: 0, start: 0, attribute: kAXTitleAttribute)]
+        return passage
     }
 
     /// Links and inline styles belong to the text around them. Any other group

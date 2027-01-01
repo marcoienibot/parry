@@ -1716,6 +1716,77 @@ private final class Focus: NSView {
     #expect(breaks > 300 && spaces > 10)
 }
 
+/// Safari and Chrome only share the title of a button. Chrome calls a `<summary>` a button too, but with its text inside.
+@available(*, deprecated) @Test @MainActor func captureReadsTheQuestionsOfCollapsibleAnswers() async throws {
+    final class Button: NSView {
+        var isChrome = false, expands = true
+        override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] {
+            super.accessibilityAttributeNames() + (expands ? [.expanded] : [])
+        }
+        override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+            isChrome && attribute.rawValue == "ChromeAXNodeId" ? "7" : super.accessibilityAttributeValue(attribute)
+        }
+    }
+    let window = hiddenWindow(), page = NSView(), focus = Focus(), top = Int(window.frame.maxY)
+    defer { window.close() }
+    show(page, "AXWebArea", in: window.contentView, frame: window.frame)
+    show(focus, kAXGroupRole, in: window.contentView)
+    var y = 0
+    func group(_ role: String = kAXGroupRole, in parent: NSView? = nil) -> NSView {
+        let view = NSView()
+        show(view, role, in: parent ?? page, frame: window.frame)
+        return view
+    }
+    @discardableResult func text(_ value: String, in parent: NSView) -> NSView {
+        y += 30
+        let view = SelectedText()
+        show(view, kAXStaticTextRole, in: parent, frame: CGRect(x: 200, y: top - y, width: 200, height: 18))
+        view.setAccessibilityValue(value)
+        return view
+    }
+    @discardableResult func button(_ title: String, in parent: NSView, isChrome: Bool = false, expands: Bool = true) -> Button {
+        y += 30
+        let view = Button()
+        (view.isChrome, view.expands) = (isChrome, expands)
+        show(view, kAXButtonRole, in: parent, frame: CGRect(x: 200, y: top - y, width: 200, height: 18))
+        view.setAccessibilityTitle(title)
+        return view
+    }
+    let first = text("Questions", in: group())
+    let details = group(), summary = text("What does it do?", in: button("What does it do?", in: details, isChrome: true))
+    text("It reads.", in: group(in: details))
+    let question = button("Is it free?", in: group("AXHeading"), isChrome: true)
+    text("Yes.", in: group())
+    let heading = group("AXHeading")
+    text("Help", in: heading)
+    button("Edit", in: heading)
+    button("Menu", in: page)
+    // Chrome also shares what's inside of a button if it has a click handler of its own.
+    text("Accept all", in: button("Accept all", in: page, isChrome: true, expands: false))
+    button("Show more", in: group("AXHeading"), isChrome: true, expands: false)
+    text("Other browser", in: button("Other browser", in: page))
+    text("And in Safari?", in: group(kAXDisclosureTriangleRole))
+    text("Too.", in: group())
+    // Chrome finds the text of a button under the pointer, but the button doesn't list it.
+    let hidden = text("Is it free?", in: window.contentView!)
+    hidden.setAccessibilityParent(question)
+    window.orderFrontRegardless()
+    let all = ["Questions", "What does it do?", "It reads.", "Is it free?", "Yes.", "Help", "And in Safari?", "Too."]
+    let title = window.title, height = Int(NSScreen.screens[0].frame.height)
+    let windows = try #require(AXUIElementCreateApplication(getpid()).value(kAXWindowsAttribute) as? [AXUIElement])
+    let target = try #require(windows.first { $0.value(kAXTitleAttribute) as? String == title })
+    let system = try #require((target.value(kAXChildrenAttribute) as? [AXUIElement])?.first { (try? $0.element(kAXFocusedUIElementAttribute)) != nil || $0.role == kAXGroupRole })
+    for (view, start) in [(first, 0), (summary, 1), (question, 3), (hidden, 3)] {
+        focus.element = view
+        let hit = try #require(try system.element(kAXFocusedUIElementAttribute)), frame = view.accessibilityFrame()
+        let point = CGPoint(x: Int(frame.midX), y: height - Int(frame.midY))
+        guard case .complete(.found(let passage)) = try CaptureAccessibility.pointed(at: point, hit: hit, detail: .lines)
+        else { Issue.record("Missing question"); continue }
+        #expect(passage.text == all[start...].joined(separator: "\n\n"))
+        #expect(passage.lines.first?.rect.contains(point) == true)
+    }
+}
+
 @Test func captureDistinguishesAWebCaretFromAnUnreadableSelection() throws {
     func marker(_ offset: UInt8) -> AXTextMarker {
         var byte = offset
