@@ -2,6 +2,8 @@
 
 parry reads with installed macOS voices or with [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) in [two precisions](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html). The app contains the helper that runs Kokoro and its language data. It downloads the model and the voices when you ask for them in Settings. Nothing is downloaded or uploaded while reading.
 
+English Kokoro voices read phone numbers such as “(202) 555-0123”, “202-555-0123” and “+44 20 7946 0999” one digit at a time, pausing between groups.
+
 In English recipes, Kokoro reads “1/2 cup” as “one half cup” and “1 1/2 cups” as “one and one half cups”.
 Kokoro and macOS voices skip phonetic spellings such as “[ˈlɪzbən]” but read single sounds such as “[ə]”.
 

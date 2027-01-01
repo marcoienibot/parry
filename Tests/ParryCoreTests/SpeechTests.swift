@@ -623,7 +623,7 @@ private func highlighted(_ source: String) -> [String] {
     for other in ["Choose from 1024 or 4096 bytes.", "Use 1080 by 1920 pixels.", "Return values in 1080 by 1920 pixels.",
                   "Multiply 1536 by 1024 and round down.", "Choose from 1024 and 4096 bytes.", "from 1024 to 4096 bytes",
                   "Use --timeout=1440s to retry.", "Wait 1200–1440s.", "1000", "1009", "from 1000 to 5000", "1024 is a power of two", "1500 to 2000 people came",
-                  "from 1024 to 2048 bytes", "code 1984", "555-1984", "+1 212 555 1984", "1889 miles", "in 1905.25",
+                  "from 1024 to 2048 bytes", "code 1984", "555-1984", "1889 miles", "in 1905.25",
                   "at 1905 hours", "in 1250 dollars", "in 1984:30", "in 1984%", "in 1500 2000", "1984-05-01"] {
         let expected = other == "1984-05-01" ? "May 1st, 19 84" : other
         #expect(SpeechPhrases(other).map(spoken) == [expected])
@@ -633,6 +633,32 @@ private func highlighted(_ source: String) -> [String] {
     #expect(SpeechNumber.spoken("in 1889", in: "it", isCut: (false, false)) == "in 1889")
     #expect(SpeechNumber.spoken("1889", in: "en", isCut: (true, false)) == "1889")
     #expect(SpeechNumber.spoken("in 1889", in: "en", isCut: (false, true)) == "in 1889")
+}
+
+@Test func speechReadsEnglishPhoneNumbersDigitByDigit() throws {
+    let source = "Call +1 (202) 555-0123."
+    let local = "2 0 2, 5 5 5, 0 1 2 3"
+    #expect(SpeechPhrases(source).map(spoken) == ["Call plus 1, \(local)."])
+    #expect(highlighted(source) == ["Call", "1", "202", "555", "0123"])
+    #expect(SpeechPhrases("+1-202-555-0123").map(spoken) == ["plus 1, \(local)"])
+    #expect(SpeechPhrases("(202) 555-0123").map(spoken) == [local])
+    #expect(SpeechPhrases("202-555-0123 ext 46").map(spoken) == ["\(local) ext 46"])
+    #expect(SpeechPhrases("+1 212 555 1984").map(spoken) == ["plus 1, 2 1 2, 5 5 5, 1 9 8 4"])
+    let british = try #require(SpeechVoice.kokoro.first { $0.language == "en-GB" })
+    #expect(SpeechPhrases("+44 20 7946 0999").map { $0.spokenText(for: british) } == ["plus 4 4, 2 0, 7 9 4 6, 0 9 9 9"])
+    #expect(SpeechPhrases("+44 1865 270000").map(spoken) == ["plus 4 4, 1 8 6 5, 2 7 0 0 0 0"])
+    #expect(SpeechPhrases("+61 412 345 678").map(spoken) == ["plus 6 1, 4 1 2, 3 4 5, 6 7 8"])
+    #expect(SpeechPhrases("(1-202-555-0123)").map(spoken) == ["(1, \(local))"])
+    // Other numbers can follow, also on the next line.
+    #expect(SpeechPhrases("(202) 555-0123\n(202) 555-0123 24/7").map(spoken) == ["\(local), \(local), 24/7"])
+    for other in ["555-0123", "202 555 0123", "2025-03-04T13:00Z", "978-3-16-148410-0", "0-202-555-0123",
+                  "ABC-202-555-0123", "202-555-0123.txt", "Score 27-24", "1234 5678 9012 3456", "38 12 8 +12 10 22 3 45",
+                  "+1 000 000 000", "+44 20 7946 0999 12345", "+1 000-123-1234", "+2 3 4", "3-5"] {
+        #expect(SpeechPhrases(other).map(spoken) == [other])
+    }
+    #expect(SpeechNumber.spoken(source, in: "fr", isCut: (false, false)) == source)
+    #expect(SpeechNumber.spoken("(202) 555-0123", in: "en", isCut: (true, true)) == local)
+    #expect(SpeechNumber.spoken("Call +44 20 7946", in: "en", isCut: (false, true)) == "Call +44 20 7946")
 }
 
 @Test func speechReadsRangesOfTimeAndPercentages() throws {
