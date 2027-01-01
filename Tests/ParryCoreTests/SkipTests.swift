@@ -18,6 +18,7 @@ private func sentences(_ text: String, language: String = "en") -> [String] {
 @Test(arguments: [
     ("en", ["It rained.", "The river rose!", "Was it late?", "Yes."]),
     ("en", ["Mr. Smith met J. K. Rowling, e.g. in May.", "She left at 5.30 p.m. with him..."]),
+    ("en", ["Lt. Hill read about Roe v. Wade on Mt. Etna.", "Then it rained."]),
     ("en", ["“Really?” he asked.", "“We should go.”", "The boat (was it red?) left.", "It cost $5.50!"]),
     ("ja", ["今日は晴れです。", "公園へ行きますか？", "はい！"]), ("zh", ["今天天气很好。", "我们去公园！"]),
     // Foundation doesn't stop before a number.
