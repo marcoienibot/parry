@@ -240,7 +240,9 @@ enum SpeechNumber {
         }
         // Check what follows the whole pair, as in “from 1024 to 2048 bytes”.
         let pair = #/\b((?:1[0-9]|20)[0-9]{2})(?:( to | and | or | ?[-–] ?)((?:1[0-9]|20)[0-9]{2}))?\b/#
-        let lead = #/\b(?:in|by|since|from|until|during|before|after|around) $/#.ignoresCase()
+        let lead = #/\b(?:in|by|since|from|until|during|before|after|around|between|(?:^|as |class |quarter |start |end |spring |summer |autumn |fall |winter )of) $/#.ignoresCase()
+        // “1080 by 1920” and “divide the result by 1024”.
+        let calculation = #/(?:\d|\b(?:divid(?:e[ds]?|ing)|multipl(?:y|ying|ied|ies))(?: \p{L}+){0,2}) by $/#.ignoresCase()
         let date = #/\b(?:early |late |mid-|(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:[0-9]{1,2}, )?)$/#.ignoresCase()
         return text.replacing(pair) { match in
             let before = text[..<match.range.lowerBound], after = text[match.range.upperBound...]
@@ -249,8 +251,9 @@ enum SpeechNumber {
                 return "\(say(match.1)) to \(say(end))"
             }
             let dated = before.contains(date)
-            guard dated || before.contains(lead), !before.contains(#/\d by $/#.ignoresCase()), !(isCut.end && after.isEmpty),
-                  after.isEmpty || dated && after.prefixMatch(of: #/:(?!\d)| [–—(]| (?:at|in|to|with|while|that)\b/#) != nil
+            guard dated || before.contains(lead), !before.contains(calculation), !(isCut.end && after.isEmpty),
+                  before.contains(#/\bin $/#.ignoresCase()) && after.prefixMatch(of: #/ (?:to|as|at|with)\b(?! \d)/#) != nil
+                    || after.isEmpty || dated && after.prefixMatch(of: #/:(?!\d)| [–—(]| (?:at|in|to|with|while|that)\b/#) != nil
                     || after.prefixMatch(of: #/[.,!?;)\]](?!\d)| (?:(?:by|and|or)(?! \d)|was|is|when|the|we|he|she|they|it)\b/#) != nil
             else { return String(match.0) }
             return say(match.1) + (match.3.map { String(match.2!) + say($0) } ?? "")
